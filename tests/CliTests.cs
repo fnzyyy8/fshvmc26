@@ -18,7 +18,7 @@ static partial class Tests
         Environments();
         SyncRules();
         await Host();
-        Installer();
+        await Installer();
         await DockerProgram();
     }
 

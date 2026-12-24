@@ -30,6 +30,10 @@ static class Program
             using var pipe = await Connect();
             return await Talk(pipe, args);
         }
+        catch (System.ComponentModel.Win32Exception e)
+        {
+            return Fail("Program yang dibutuhkan tidak bisa dijalankan: " + e.Message);
+        }
         catch (Exception e) when (e is IOException || e is TimeoutException || e is UnauthorizedAccessException || e is InvalidOperationException)
         {
             return Fail(e is InvalidOperationException ? e.Message : "Tidak bisa menghubungi VM Control (" + e.Message + "). Buka VM Control, lalu ulangi.");

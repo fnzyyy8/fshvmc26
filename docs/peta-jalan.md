@@ -105,13 +105,13 @@ Ukuran relatif: K = kecil, S = sedang, B = besar.
 
 ### Tahap 1: perintah `docker`
 
-- [ ] **1.1** (K) Container dari subfolder dikenali
-- [ ] **1.2** (S) Mengenali proyek dari folder
-- [ ] **1.3** (S) Memahami argumen Docker
-- [ ] **1.4** (K) Variabel lingkungan
+- [x] **1.1** (K) Container dari subfolder dikenali
+- [x] **1.2** (S) Mengenali proyek dari folder
+- [x] **1.3** (S) Memahami argumen Docker
+- [x] **1.4** (K) Variabel lingkungan
 - [ ] **1.5** (B) Aturan salin dan sinkronisasi yang bisa dipercaya
 - [ ] **1.6** (B) Protokol dan pelayan perintah
-- [ ] **1.7** (S) Memasang `docker.exe` ke PATH pengguna
+- [x] **1.7** (S) Memasang `docker.exe` ke PATH pengguna
 - [ ] **1.8** (S) Program `docker.exe`
 - [ ] **1.9** (S) Uji menyeluruh dan dokumentasi
 

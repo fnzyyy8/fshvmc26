@@ -3,13 +3,14 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Threading.Tasks;
 using Microsoft.Win32;
 using VmControl;
 
 /// <summary>Memasang docker.exe ke PATH, memakai kunci registry sementara dan bukan PATH sungguhan.</summary>
 static partial class Tests
 {
-    static void Installer()
+    static async Task Installer()
     {
         var root = TempDir();
         var name = @"Software\VMControlTes-" + Guid.NewGuid().ToString("N");
@@ -58,7 +59,7 @@ static partial class Tests
                 running.WaitForExit();
             }
             cli.Update();
-            Ok(Directory.GetFiles(bin).Length == 2, "sisa docker.exe lama dibersihkan: " + string.Join(", ", Directory.GetFiles(bin).Select(Path.GetFileName)));
+            Ok(await Eventually(() => Directory.GetFiles(bin).Length == 2), "sisa docker.exe lama dibersihkan: " + string.Join(", ", Directory.GetFiles(bin).Select(Path.GetFileName)));
 
             var other = Path.Combine(root, "lain");
             Directory.CreateDirectory(other);
