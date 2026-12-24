@@ -15,6 +15,7 @@ static partial class Tests
         Ok(!toko.Owns("/home/dev/toko-2") && !toko.Owns("") && !toko.Owns(null), "folder bernama mirip bukan milik proyek");
         Finder();
         CommandLine();
+        Environments();
         await Task.CompletedTask;
     }
 
