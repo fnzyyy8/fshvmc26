@@ -17,11 +17,21 @@ public partial class ProjectEditViewModel : ObservableObject
     /// <param name="original">null untuk proyek baru.</param>
     public ProjectEditViewModel(AppConfig config, ProjectConfig original, IDialogs dialogs)
     {
-        this.config = config; this.original = original; this.dialogs = dialogs;
+        this.config = config;
+        this.original = original;
+        this.dialogs = dialogs;
         var p = original ?? new ProjectConfig();
         Title = original == null ? "Tambah proyek" : "Ubah " + original.Name;
-        Name = p.Name; WindowsDir = p.WindowsDir; VmDir = p.VmDir; ComposeFiles = p.ComposeFiles; Url = p.Url; Ports = p.Ports;
-        Exclude = p.Exclude; FirstCopyOnly = p.FirstCopyOnly; AutoSync = p.AutoSync; AutoStart = p.AutoStart;
+        Name = p.Name;
+        WindowsDir = p.WindowsDir;
+        VmDir = p.VmDir;
+        ComposeFiles = p.ComposeFiles;
+        Url = p.Url;
+        Ports = p.Ports;
+        Exclude = p.Exclude;
+        FirstCopyOnly = p.FirstCopyOnly;
+        AutoSync = p.AutoSync;
+        AutoStart = p.AutoStart;
     }
 
     public string Title { get; }
@@ -45,27 +55,41 @@ public partial class ProjectEditViewModel : ObservableObject
     void Browse()
     {
         var dir = dialogs.PickFolder(WindowsDir);
-        if (dir == null) return;
+        if (dir == null)
+            return;
         WindowsDir = dir;
         var name = Path.GetFileName(dir);
-        if (string.IsNullOrEmpty(Name)) Name = name;
-        if (string.IsNullOrEmpty(VmDir)) VmDir = "/home/" + config.User + "/" + Regex.Replace(name.ToLowerInvariant(), "[^a-z0-9._-]+", "-").Trim('-', '.');
+        if (string.IsNullOrEmpty(Name))
+            Name = name;
+        if (string.IsNullOrEmpty(VmDir))
+            VmDir = "/home/" + config.User + "/" + Regex.Replace(name.ToLowerInvariant(), "[^a-z0-9._-]+", "-").Trim('-', '.');
     }
 
     [RelayCommand]
     void Save()
     {
         var p = original == null ? new ProjectConfig() : original.Clone();
-        p.Name = Trim(Name); p.WindowsDir = Trim(WindowsDir); p.VmDir = Trim(VmDir).TrimEnd('/'); p.ComposeFiles = Trim(ComposeFiles);
-        p.Url = Trim(Url); p.Ports = Trim(Ports); p.Exclude = Exclude ?? ""; p.FirstCopyOnly = FirstCopyOnly ?? "";
-        p.AutoSync = AutoSync; p.AutoStart = AutoStart;
+        p.Name = Trim(Name);
+        p.WindowsDir = Trim(WindowsDir);
+        p.VmDir = Trim(VmDir).TrimEnd('/');
+        p.ComposeFiles = Trim(ComposeFiles);
+        p.Url = Trim(Url);
+        p.Ports = Trim(Ports);
+        p.Exclude = Exclude ?? "";
+        p.FirstCopyOnly = FirstCopyOnly ?? "";
+        p.AutoSync = AutoSync;
+        p.AutoStart = AutoStart;
         var others = config.Projects.Where(x => x != original).ToList();
         Error = p.Validate(config.User);
-        if (Error == null && others.Any(x => x.Name.Equals(p.Name, StringComparison.OrdinalIgnoreCase))) Error = "Nama proyek sudah dipakai.";
-        if (Error == null && others.Any(x => (x.VmDir + "/").StartsWith(p.VmDir + "/") || (p.VmDir + "/").StartsWith(x.VmDir + "/"))) Error = "Folder VM bertumpuk dengan proyek lain.";
-        if (Error != null) return;
-        Result = p; Saved?.Invoke();
+        if (Error == null && others.Any(x => x.Name.Equals(p.Name, StringComparison.OrdinalIgnoreCase)))
+            Error = "Nama proyek sudah dipakai.";
+        if (Error == null && others.Any(x => (x.VmDir + "/").StartsWith(p.VmDir + "/") || (p.VmDir + "/").StartsWith(x.VmDir + "/")))
+            Error = "Folder VM bertumpuk dengan proyek lain.";
+        if (Error != null)
+            return;
+        Result = p;
+        Saved?.Invoke();
     }
 
-    static string Trim(string s) { return (s ?? "").Trim(); }
+    static string Trim(string s) => (s ?? "").Trim();
 }

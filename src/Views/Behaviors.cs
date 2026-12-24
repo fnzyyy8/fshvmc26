@@ -13,24 +13,31 @@ public static class LogText
 {
     public static readonly DependencyProperty SourceProperty =
         DependencyProperty.RegisterAttached("Source", typeof(TextLog), typeof(LogText), new PropertyMetadata(null, OnSource));
-    public static void SetSource(DependencyObject o, TextLog v) { o.SetValue(SourceProperty, v); }
-    public static TextLog GetSource(DependencyObject o) { return (TextLog)o.GetValue(SourceProperty); }
+    public static void SetSource(DependencyObject o, TextLog v) => o.SetValue(SourceProperty, v);
+    public static TextLog GetSource(DependencyObject o) => (TextLog)o.GetValue(SourceProperty);
 
     static void OnSource(DependencyObject o, DependencyPropertyChangedEventArgs e)
     {
         // Sumbernya satu per kotak selama aplikasi hidup, jadi tidak perlu dilepas.
-        var box = (TextBox)o; var log = (TextLog)e.NewValue;
-        if (log == null) return;
-        box.Text = log.Text; box.ScrollToEnd();
+        var box = (TextBox)o;
+        var log = (TextLog)e.NewValue;
+        if (log == null)
+            return;
+        box.Text = log.Text;
+        box.ScrollToEnd();
         log.Appended += line => { box.AppendText(line); box.ScrollToEnd(); };
         log.Replaced += () =>
         {
             var text = log.Text;
-            if (box.Text == text) return;
+            if (box.Text == text)
+                return;
             bool bottom = box.VerticalOffset + box.ViewportHeight >= box.ExtentHeight - 30;
             double at = box.VerticalOffset;
             box.Text = text;
-            if (bottom) box.ScrollToEnd(); else box.ScrollToVerticalOffset(at);
+            if (bottom)
+                box.ScrollToEnd();
+            else
+                box.ScrollToVerticalOffset(at);
         };
     }
 }
@@ -42,14 +49,16 @@ public static class FollowTail
 {
     public static readonly DependencyProperty FollowProperty = DependencyProperty.RegisterAttached("Follow", typeof(bool?), typeof(FollowTail),
         new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault, OnFollow));
-    public static void SetFollow(DependencyObject o, bool? v) { o.SetValue(FollowProperty, v); }
-    public static bool? GetFollow(DependencyObject o) { return (bool?)o.GetValue(FollowProperty); }
+    public static void SetFollow(DependencyObject o, bool? v) => o.SetValue(FollowProperty, v);
+    public static bool? GetFollow(DependencyObject o) => (bool?)o.GetValue(FollowProperty);
 
     static void OnFollow(DependencyObject o, DependencyPropertyChangedEventArgs e)
     {
         var list = (ListBox)o;
-        if (e.OldValue == null) Attach(list);
-        if (GetFollow(list) == true) ScrollToEnd(list);
+        if (e.OldValue == null)
+            Attach(list);
+        if (GetFollow(list) == true)
+            ScrollToEnd(list);
     }
 
     static void Attach(ListBox list)
@@ -66,17 +75,19 @@ public static class FollowTail
         bool waiting = false; // satu kali gulir untuk banyak baris sekaligus
         ((INotifyCollectionChanged)list.Items).CollectionChanged += (s, e) =>
         {
-            if (waiting || GetFollow(list) != true) return;
+            if (waiting || GetFollow(list) != true)
+                return;
             waiting = true;
             list.Dispatcher.BeginInvoke(new Action(() => { waiting = false; if (GetFollow(list) == true) Scroll(list); }), DispatcherPriority.Background);
         };
     }
 
-    static void ScrollToEnd(ListBox list) { list.Dispatcher.BeginInvoke(new Action(() => Scroll(list)), DispatcherPriority.Background); }
+    static void ScrollToEnd(ListBox list) => list.Dispatcher.BeginInvoke(new Action(() => Scroll(list)), DispatcherPriority.Background);
 
     static void Scroll(ListBox list)
     {
         var sv = list.Template == null ? null : list.Template.FindName("sv", list) as ScrollViewer;
-        if (sv != null) sv.ScrollToEnd();
+        if (sv != null)
+            sv.ScrollToEnd();
     }
 }

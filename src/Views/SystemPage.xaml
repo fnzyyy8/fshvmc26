@@ -1,9 +1,24 @@
-<UserControl x:Class="VmControl.SystemPage" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:v="clr-namespace:VmControl">
- <DockPanel>
-  <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,10">
-    <Button CommandParameter="{x:Static v:UnitCommand.Start}" Command="{Binding RunUnitCommand}">Start</Button><Button CommandParameter="{x:Static v:UnitCommand.Stop}" Command="{Binding RunUnitCommand}">Stop</Button><Button CommandParameter="{x:Static v:UnitCommand.Restart}" Command="{Binding RunUnitCommand}">Restart</Button><Button Command="{Binding ShowLogCommand}">Lihat log</Button><Button Command="{Binding ReloadCommand}">Muat ulang daftar</Button></WrapPanel>
-  <WrapPanel DockPanel.Dock="Bottom" Margin="0,10,0,0"><Button Command="{Binding UpgradeCommand}">Perbarui paket Ubuntu</Button><Button Command="{Binding PruneCommand}">Bersihkan cache Docker</Button><Button Command="{Binding DiskUsageCommand}">Rincian disk</Button></WrapPanel>
-  <DataGrid ItemsSource="{Binding Services}" SelectedItem="{Binding Selected}" SelectionMode="Single"><DataGrid.Columns>
-    <DataGridTextColumn Header="Layanan" Binding="{Binding Name}" Width="1.3*"/><DataGridTextColumn Header="Status" Binding="{Binding State}" Width="0.7*"/><DataGridTextColumn Header="Keterangan" Binding="{Binding Desc}" Width="2*"/></DataGrid.Columns></DataGrid>
-   </DockPanel>
+<UserControl x:Class="VmControl.SystemPage" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:v="clr-namespace:VmControl">
+  <DockPanel>
+    <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+      <Button CommandParameter="{x:Static v:UnitCommand.Start}" Command="{Binding RunUnitCommand}">Start</Button>
+      <Button CommandParameter="{x:Static v:UnitCommand.Stop}" Command="{Binding RunUnitCommand}">Stop</Button>
+      <Button CommandParameter="{x:Static v:UnitCommand.Restart}" Command="{Binding RunUnitCommand}">Restart</Button>
+      <Button Command="{Binding ShowLogCommand}">Lihat log</Button>
+      <Button Command="{Binding ReloadCommand}">Muat ulang daftar</Button>
+    </WrapPanel>
+    <WrapPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+      <Button Command="{Binding UpgradeCommand}">Perbarui paket Ubuntu</Button>
+      <Button Command="{Binding PruneCommand}">Bersihkan cache Docker</Button>
+      <Button Command="{Binding DiskUsageCommand}">Rincian disk</Button>
+    </WrapPanel>
+    <DataGrid ItemsSource="{Binding Services}" SelectedItem="{Binding Selected}" SelectionMode="Single">
+      <DataGrid.Columns>
+        <DataGridTextColumn Header="Layanan" Binding="{Binding Name}" Width="1.3*"/>
+        <DataGridTextColumn Header="Status" Binding="{Binding State}" Width="0.7*"/>
+        <DataGridTextColumn Header="Keterangan" Binding="{Binding Desc}" Width="2*"/>
+      </DataGrid.Columns>
+    </DataGrid>
+  </DockPanel>
 </UserControl>

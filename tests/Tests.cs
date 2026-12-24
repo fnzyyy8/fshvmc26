@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
-using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
@@ -12,19 +11,32 @@ using VmControl;
 static partial class Tests
 {
     static int fail;
-    static void Ok(bool c, string n) { Console.WriteLine((c ? "ok    " : "GAGAL ") + n); if (!c) fail++; }
+    static void Ok(bool c, string n)
+    {
+        Console.WriteLine((c ? "ok    " : "GAGAL ") + n);
+        if (!c)
+            fail++;
+    }
 
     static bool Throws(Action a) { try { a(); return false; } catch (Exception) { return true; } }
 
     static async Task<int> Main(string[] a)
     {
-        if (a.Length == 0) { Unit(); await ViewModels(); } else await Live(a[0]);
+        if (a.Length == 0)
+        {
+            Unit();
+            await ViewModels();
+        }
+        else if (a[0] == "ui")
+            RunUi(a[1]);
+        else
+            await Live(a[0]);
         Console.WriteLine(fail == 0 ? "SEMUA LULUS" : fail + " GAGAL");
         return fail;
     }
 
-    static ContainerInfo C(string n, string st, string status) { return new ContainerInfo { Name = n, State = st, Status = status }; }
-    static VmStatus S(params ContainerInfo[] c) { return new VmStatus { VmRunning = true, SshOk = true, DockerOk = true, Containers = c.ToList() }; }
+    static ContainerInfo C(string n, string st, string status) => new ContainerInfo { Name = n, State = st, Status = status };
+    static VmStatus S(params ContainerInfo[] c) => new VmStatus { VmRunning = true, SshOk = true, DockerOk = true, Containers = c.ToList() };
 
     static void Unit()
     {
@@ -40,8 +52,7 @@ static partial class Tests
 
         var l = new Dictionary<string, FileEntry> { { "baru", E(1, 10) }, { "sama", E(1, 10) }, { "win", E(1, 99) }, { "vm", E(1, 10) } };
         var r = new Dictionary<string, FileEntry> { { "sama", E(1, 10.4) }, { "win", E(1, 10) }, { "vm", E(2, 99) } };
-        List<string> nw;
-        Ok(string.Join(",", ProjectSync.Plan(l, r, false, out nw)) == "baru,win" && nw.Single() == "vm", "rencana sinkron tidak menimpa file VM yang lebih baru");
+        Ok(string.Join(",", ProjectSync.Plan(l, r, false, out List<string> nw)) == "baru,win" && nw.Single() == "vm", "rencana sinkron tidak menimpa file VM yang lebih baru");
         Ok(ProjectSync.Plan(l, r, true, out nw).Count == 3, "rencana paksa menimpa");
 
         var w = new Watchdog();
@@ -56,7 +67,9 @@ static partial class Tests
         w.Reset(new VmStatus());
         Ok(w.Check(new VmStatus()).Count == 0, "VM dimatikan sengaja tidak dilaporkan");
         Func<bool, VmStatus> u = ok => { var s = S(); s.Urls["web"] = ok; return s; };
-        w.Check(u(true)); w.Check(u(false)); w.Check(u(false));
+        w.Check(u(true));
+        w.Check(u(false));
+        w.Check(u(false));
         Ok(w.Check(u(false)).Count == 1, "URL gagal 3 kali dilaporkan");
         Func<VmStatus> boot = () => { var s = u(false); s.Starting.Add("web"); return s; };
         w.Check(u(true));
@@ -70,10 +83,14 @@ static partial class Tests
         Ok(web("", "3000") == "http://127.0.0.1:3000/" && web("", "") == "" && web("file:///C:/x.exe", "") == "", "tombol browser: hanya port, kosong, dan alamat bukan web");
         Ok(SshClient.Refused(255, "Connection closed by 127.0.0.1 port 2222") && !SshClient.Refused(255, "Connection to 127.0.0.1 closed by remote host.") && !SshClient.Refused(1, "x"), "hanya koneksi yang belum login yang diulang");
         // File yang ditulis versi C# 5 (JavaScriptSerializer) harus tetap terbaca.
-        var cfgDir = Path.Combine(Path.GetTempPath(), "vmc-cfg-" + Guid.NewGuid().ToString("N")); var cfgFile = Path.Combine(cfgDir, "config.json");
+        var cfgDir = Path.Combine(Path.GetTempPath(), "vmc-cfg-" + Guid.NewGuid().ToString("N"));
+        var cfgFile = Path.Combine(cfgDir, "config.json");
         Directory.CreateDirectory(cfgDir);
         File.WriteAllText(cfgFile, "{\"QemuDir\":\"C:\\\\q\",\"User\":\"dev\",\"SshPort\":2222,\"Cpus\":3,\"MemoryMb\":4096,\"DockerTunnel\":false,\"Notify\":true,\"Projects\":[{\"Name\":\"A\\u0026B é\",\"WindowsDir\":\"C:\\\\a b\",\"VmDir\":\"/home/dev/a\",\"ComposeFiles\":null,\"Ports\":\"\",\"AutoSync\":false,\"AutoStart\":true}]}");
-        var c1 = AppConfig.Load(cfgFile); c1.Save(); c1.Save(); var c2 = AppConfig.Load(cfgFile);
+        var c1 = AppConfig.Load(cfgFile);
+        c1.Save();
+        c1.Save();
+        var c2 = AppConfig.Load(cfgFile);
         Ok(c2.QemuDir == "C:\\q" && c2.Cpus == 3 && !c2.DockerTunnel && c2.Projects.Single().Name == "A&B é" && c2.Projects[0].WindowsDir == "C:\\a b" && !c2.Projects[0].AutoSync && c2.Projects[0].AutoStart
             && c2.Projects[0].Exclude == ProjectConfig.DefaultExclude && !File.ReadAllText(cfgFile).Contains("FilePath") && File.Exists(cfgFile + ".bak"), "pengaturan versi lama terbaca dan tersimpan");
         Directory.Delete(cfgDir, true);
@@ -81,7 +98,8 @@ static partial class Tests
         Ok(DockerInfo.Of(ci("running", "Up 3 minutes (healthy)")) == Health.Ok && DockerInfo.Of(ci("running", "Up 3 seconds (health: starting)")) == Health.Warn
             && DockerInfo.Of(ci("exited", "Exited (1) 2 hours ago")) == Health.Bad && DockerInfo.Of(ci("exited", "Exited (137) 2 hours ago")) == Health.Off
             && DockerInfo.Of(ci("exited", "Exited (0) 1 hour ago")) == Health.Off && DockerInfo.Of(ci("restarting", "Restarting (1)")) == Health.Bad, "warna status container");
-        var up = ci("running", "Up 1 hour"); var off = ci("exited", "Exited (0) 1 hour ago");
+        var up = ci("running", "Up 1 hour");
+        var off = ci("exited", "Exited (0) 1 hour ago");
         Ok(DockerInfo.Of(new List<ContainerInfo> { up }, true) == Health.Ok && DockerInfo.Of(new List<ContainerInfo> { up, off }, null) == Health.Warn
             && DockerInfo.Of(new List<ContainerInfo> { up }, false) == Health.Warn && DockerInfo.Of(new List<ContainerInfo> { off }, null) == Health.Off && DockerInfo.Of(new List<ContainerInfo>(), null) == Health.Off, "warna status proyek");
         Ok(DockerInfo.LevelOf("SQLSTATE error: x") == LogLevel.Error && DockerInfo.LevelOf("found 0 errors") == LogLevel.Normal && DockerInfo.LevelOf("npm warn deprecated x") == LogLevel.Warn
@@ -104,43 +122,57 @@ static partial class Tests
             "cd '/home/dev/a' && docker compose -f 'a.yml' -f 'b.yml' up -d", "perintah compose");
 
         var tmp = Path.Combine(Path.GetTempPath(), "vmc-" + Guid.NewGuid().ToString("N"), "config.json");
-        var c = AppConfig.Load(tmp); c.Projects.Add(new ProjectConfig { Name = "Toko é" }); c.Save(); c.Save();
+        var c = AppConfig.Load(tmp);
+        c.Projects.Add(new ProjectConfig { Name = "Toko é" });
+        c.Save();
+        c.Save();
         Ok(AppConfig.Load(tmp).Projects.Single().Name == "Toko é", "simpan dan baca pengaturan");
         Directory.Delete(Path.GetDirectoryName(tmp), true);
     }
-    static FileEntry E(long s, double m) { return new FileEntry { Size = s, Mtime = m }; }
+    static FileEntry E(long s, double m) => new FileEntry { Size = s, Mtime = m };
 
     static async Task Live(string part)
     {
         var root = Path.Combine(Path.GetTempPath(), "vmc-live-" + Guid.NewGuid().ToString("N").Substring(0, 8));
-        var src = Path.Combine(root, "proyek uji"); Directory.CreateDirectory(Path.Combine(src, "node_modules"));
+        var src = Path.Combine(root, "proyek uji");
+        Directory.CreateDirectory(Path.Combine(src, "node_modules"));
         var cfg = AppConfig.Load(Path.Combine(root, "data", "config.json"));
         cfg.DockerTunnel = false;
         var name = "vmc-test-" + Guid.NewGuid().ToString("N").Substring(0, 8);
         var p = new ProjectConfig { Name = "Uji", WindowsDir = src, VmDir = "/home/dev/" + name, Ports = "18765" };
         cfg.Projects.Add(p);
-        var ssh = new SshClient(cfg); var qemu = new QemuService(cfg, ssh); var docker = new DockerService(ssh); var status = new StatusService(cfg, ssh, qemu);
+        var ssh = new SshClient(cfg);
+        var qemu = new QemuService(cfg, ssh);
+        var docker = new DockerService(ssh);
+        var status = new StatusService(cfg, ssh, qemu);
         Func<string, string> file = f => Path.Combine(src, f);
         try
         {
             if (part == "basic")
             {
-            using (var q = qemu.FindProcess())
-            using (var s = new System.Management.ManagementObjectSearcher("select CommandLine from Win32_Process where ProcessId=" + q.Id))
-                foreach (var o in s.Get()) { var cl = Regex.Replace((string)o["CommandLine"], " +", " ").Trim(); var old = ",hostfwd=tcp:127.0.0.1:8000-:8000,hostfwd=tcp:127.0.0.1:5173-:5173,hostfwd=tcp:127.0.0.1:8080-:8080"; Ok(cl.Replace(old, "").EndsWith(qemu.QemuArgs()), "argumen QEMU sama dengan VM yang berjalan, tanpa penerus port web"); }
-            var logs = new List<string>();
-            await qemu.Start(logs.Add);
-            Ok(logs.Single() == "VM siap.", "Start saat VM sudah menyala tidak menyalakan ulang");
-            Ok((await ssh.Run("id -u; echo \"kutip ' \\\" $HOME é\"", 30, true)).Out.StartsWith("0\nkutip ' \" "), "perintah root dan tanda kutip");
-            Ok((await ssh.Run("exit 7")).Code == 7, "kode keluar diteruskan");
-            var st = await status.Get();
-            Ok(st.SshOk && st.DockerOk && st.MemTotal > 5000 && st.DiskTotal > 1000, "status: " + st.Containers.Count + " container, RAM " + st.MemUsed + "/" + st.MemTotal);
+                using (var q = qemu.FindProcess())
+                using (var s = new System.Management.ManagementObjectSearcher("select CommandLine from Win32_Process where ProcessId=" + q.Id))
+                    foreach (var o in s.Get())
+                    {
+                        var cl = Regex.Replace((string)o["CommandLine"], " +", " ").Trim();
+                        var old = ",hostfwd=tcp:127.0.0.1:8000-:8000,hostfwd=tcp:127.0.0.1:5173-:5173,hostfwd=tcp:127.0.0.1:8080-:8080";
+                        Ok(cl.Replace(old, "").EndsWith(qemu.QemuArgs()), "argumen QEMU sama dengan VM yang berjalan, tanpa penerus port web");
+                    }
+                var logs = new List<string>();
+                await qemu.Start(logs.Add);
+                Ok(logs.Single() == "VM siap.", "Start saat VM sudah menyala tidak menyalakan ulang");
+                Ok((await ssh.Run("id -u; echo \"kutip ' \\\" $HOME é\"", 30, true)).Out.StartsWith("0\nkutip ' \" "), "perintah root dan tanda kutip");
+                Ok((await ssh.Run("exit 7")).Code == 7, "kode keluar diteruskan");
+                var st = await status.Get();
+                Ok(st.SshOk && st.DockerOk && st.MemTotal > 5000 && st.DiskTotal > 1000, "status: " + st.Containers.Count + " container, RAM " + st.MemUsed + "/" + st.MemTotal);
 
-            return;
+                return;
             }
 
-            File.WriteAllText(file("a b's é日.txt"), "satu"); File.WriteAllText(file("hapus.txt"), "x");
-            File.WriteAllText(file("node_modules\\n.js"), "x"); File.WriteAllText(file("compose.yml"), "services: {}\n");
+            File.WriteAllText(file("a b's é日.txt"), "satu");
+            File.WriteAllText(file("hapus.txt"), "x");
+            File.WriteAllText(file("node_modules\\n.js"), "x");
+            File.WriteAllText(file("compose.yml"), "services: {}\n");
             if (part == "log")
             {
                 // Container sepi: justru kasus yang meninggalkan proses di VM jika tidak ditutup benar.
@@ -150,22 +182,30 @@ static partial class Tests
                 var mark = "vmc" + Guid.NewGuid().ToString("N").Substring(0, 8);
                 using (var ls = new LogStream(ssh, "docker logs -f --tail " + tail + " portainer; echo " + mark, got.Enqueue))
                 {
-                    for (int i = 0; i < 120 && got.Count < 3; i++) await Task.Delay(250); // login SSH bisa lama saat VM sibuk
+                    for (int i = 0; i < 120 && got.Count < 3; i++)
+                        await Task.Delay(250); // login SSH bisa lama saat VM sibuk
                     Ok(got.Count >= 3 && !ls.Ended, "log langsung: " + got.Count + " baris, tetap tersambung");
                 }
                 int before = 1;
-                for (int i = 0; i < 8 && before > 0; i++) { await Task.Delay(500); before = await count("[d]ocker logs -f --tail " + tail + " portainer"); }
+                for (int i = 0; i < 8 && before > 0; i++)
+                {
+                    await Task.Delay(500);
+                    before = await count("[d]ocker logs -f --tail " + tail + " portainer");
+                }
                 Ok(before == 0, "proses log di VM berhenti saat ditutup");
                 // Aplikasi mati mendadak: koneksi terbuka tetapi tidak ada tanda hidup.
                 using (var q = Process.Start(ProcessRunner.Hidden(SshClient.SshExe, ssh.Options(true) + " " + ssh.Target + " " + SshClient.RemoteCommand(LogStream.Script("sleep 40", 4), false))))
                 {
-                    var t0 = DateTime.UtcNow; bool ended = await Task.Run(() => q.WaitForExit(25000)); ProcessRunner.TryKill(q);
+                    var t0 = DateTime.UtcNow;
+                    bool ended = await Task.Run(() => q.WaitForExit(25000));
+                    ProcessRunner.TryKill(q);
                     Ok(ended, "log tanpa tanda hidup berhenti sendiri: " + (int)(DateTime.UtcNow - t0).TotalSeconds + " dtk");
                 }
                 got = new System.Collections.Concurrent.ConcurrentQueue<string>();
                 using (var ls = new LogStream(ssh, "echo satu; echo dua >&2; echo tiga", got.Enqueue))
                 {
-                    for (int i = 0; i < 40 && !ls.Ended; i++) await Task.Delay(250);
+                    for (int i = 0; i < 40 && !ls.Ended; i++)
+                        await Task.Delay(250);
                     await Task.Delay(300);
                     Ok(ls.Ended && string.Join(",", got.OrderBy(x => x)) == "dua,satu,tiga", "log container berhenti: lengkap lalu selesai");
                 }
@@ -182,7 +222,8 @@ static partial class Tests
                     for (int i = 0; i < 8; i++)
                     {
                         var r = await ssh.Run("ps -eo args | grep -cE '^sshd: .*[[](net|accepted)[]]'", 30);
-                        int n; if (int.TryParse(r.Out.Trim(), out n)) return n;
+                        if (int.TryParse(r.Out.Trim(), out int n))
+                            return n;
                     }
                     throw new Exception("SSH terus menolak koneksi");
                 };
@@ -191,7 +232,11 @@ static partial class Tests
                 await Task.Delay(1500);
                 // Tes lain yang berjalan bersamaan juga membuka koneksi, tetapi cepat selesai. Yang menggantung bertahan sampai 2 menit.
                 int after = await pending();
-                for (int i = 0; i < 6 && after - before > 2; i++) { await Task.Delay(3000); after = await pending(); }
+                for (int i = 0; i < 6 && after - before > 2; i++)
+                {
+                    await Task.Delay(3000);
+                    after = await pending();
+                }
                 Ok(after - before <= 2, "cek status tidak meninggalkan koneksi menggantung (" + before + " -> " + after + ")");
                 return;
             }
@@ -199,7 +244,8 @@ static partial class Tests
             if (part == "compose")
             {
                 File.WriteAllText(file("compose.yml"), "services:\n  uji:\n    image: portainer/portainer-ce:latest\n");
-                using (var s1 = new ProjectSync(ssh, p, m => { })) await s1.Full(false);
+                using (var s1 = new ProjectSync(ssh, p, m => { }))
+                    await s1.Full(false);
                 Ok((await ssh.Run(DockerService.ComposeScript(p, "up -d --pull never"), 120)).Ok, "compose up");
                 try
                 {
@@ -217,9 +263,12 @@ static partial class Tests
                 {
                     string pid = null;
                     var run = ssh.Run("echo \"@@PID $$\"; sleep 50; echo x", 60, root2, l => { if (l.StartsWith("@@PID ")) pid = l.Substring(6).Trim(); });
-                    while (pid == null && !run.IsCompleted) await Task.Delay(200);
+                    while (pid == null && !run.IsCompleted)
+                        await Task.Delay(200);
                     var t0 = DateTime.UtcNow; // sejak prosesnya berjalan: lamanya login SSH saat VM sibuk tidak ikut diukur
-                    var k = await ssh.Run("kill -TERM -- -" + pid, 20, true); var rr = await run; double took = (DateTime.UtcNow - t0).TotalSeconds;
+                    var k = await ssh.Run("kill -TERM -- -" + pid, 20, true);
+                    var rr = await run;
+                    double took = (DateTime.UtcNow - t0).TotalSeconds;
                     var left = await ssh.Run("kill -0 -- -" + pid + " 2>/dev/null", 20, true);
                     Ok(took < 30 && left.Code == 1, "pembatalan menghentikan proses di VM (root=" + root2 + ") pid=" + pid + " kill=" + k.Code + " " + k.Message + " run=" + rr.Code + " sisa=" + left.Code + " " + left.Message + " " + (int)took + "s");
                 }
@@ -236,29 +285,43 @@ static partial class Tests
                 Ok(r.Sent == 0 && r.Conflicts.Count == 1 && r.Conflicts[0] == "compose.yml", "perubahan di VM tidak ditimpa; isi sama bukan konflik");
                 Ok((await sync.Full(true)).Sent == 2, "timpa paksa");
 
-                sync.Watch(); await sync.Pump();
-                File.WriteAllText(file("live.txt"), "live"); File.Delete(file("hapus.txt"));
-                Directory.CreateDirectory(file("sub\\dalam")); File.WriteAllText(file("sub\\dalam\\z.txt"), "z");
-                await Task.Delay(1200); await sync.Pump();
+                sync.Watch();
+                await sync.Pump();
+                File.WriteAllText(file("live.txt"), "live");
+                File.Delete(file("hapus.txt"));
+                Directory.CreateDirectory(file("sub\\dalam"));
+                File.WriteAllText(file("sub\\dalam\\z.txt"), "z");
+                await Task.Delay(1200);
+                await sync.Pump();
                 Ok((await ssh.Run("cd " + p.VmDir + "; cat live.txt sub/dalam/z.txt; ls hapus.txt node_modules 2>/dev/null")).Out.Trim() == "livez", "perubahan langsung: kirim, hapus, subfolder");
             }
             using (var t = new TunnelService(cfg, ssh) { UseWebPorts = false })
             {
                 var ct = new CancellationTokenSource();
                 var srv = ssh.Run("cd " + p.VmDir + " && timeout 40 python3 -m http.server 18765 --bind 127.0.0.1", 60, false, null, ct.Token);
-                                bool ok = false;
-                for (int i = 0; i < 12 && !ok; i++) { t.Ensure(); await Task.Delay(1500); ok = StatusService.CheckUrl("http://127.0.0.1:18765/live.txt"); }
+                bool ok = false;
+                for (int i = 0; i < 12 && !ok; i++)
+                {
+                    t.Ensure();
+                    await Task.Delay(1500);
+                    ok = StatusService.CheckUrl("http://127.0.0.1:18765/live.txt");
+                }
                 Ok(ok, "port baru terbuka lewat tunnel");
                 var many = await Task.WhenAll(Enumerable.Range(0, 24).Select(i => Task.Factory.StartNew(() => StatusService.CheckUrl("http://127.0.0.1:18765/live.txt"), TaskCreationOptions.LongRunning)));
                 Ok(many.All(x => x), "24 permintaan bersamaan lewat tunnel: " + many.Count(x => x) + " berhasil");
-                ct.Cancel(); await srv;
+                ct.Cancel();
+                await srv;
             }
         }
         finally
         {
             ssh.Run("rm -rf -- /home/dev/" + name).Wait();
             for (int i = 1; ; i++)
-                try { Directory.Delete(root, true); break; }
+                try
+                {
+                    Directory.Delete(root, true);
+                    break;
+                }
                 catch (IOException) { if (i == 10) throw; Thread.Sleep(300); } // pemindai Windows bisa masih memegang file
         }
     }

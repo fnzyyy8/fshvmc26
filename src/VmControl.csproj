@@ -12,14 +12,13 @@
     <!-- DPI diatur di app.manifest karena jendela utamanya WPF. -->
     <NoWarn>$(NoWarn);WFO0003</NoWarn>
 
-    <!-- Satu file exe yang berjalan tanpa memasang .NET. -->
-    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
-    <SelfContained>true</SelfContained>
+    <!-- Satu file exe. Build.ps1 menambahkan .NET ke dalamnya, supaya berjalan tanpa memasang apa pun. -->
     <PublishSingleFile>true</PublishSingleFile>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <DebugType>embedded</DebugType>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="Tests" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <EmbeddedResource Include="..\assets\app.ico" LogicalName="app.ico" />
   </ItemGroup>

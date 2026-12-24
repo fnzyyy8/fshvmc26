@@ -1,0 +1,33 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+indent_style = space
+indent_size = 4
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.{csproj,props,slnx,xaml,json,manifest}]
+indent_size = 2
+
+[*.cs]
+# Satu pernyataan per baris. Blok pendek seperti { get; set; } boleh satu baris.
+csharp_preserve_single_line_statements = false
+csharp_preserve_single_line_blocks = true
+
+dotnet_sort_system_directives_first = true
+csharp_style_namespace_declarations = file_scoped:warning
+csharp_style_inlined_variable_declaration = true:warning
+
+# Isi yang hanya satu ekspresi ditulis dengan =>
+csharp_style_expression_bodied_accessors = true:warning
+csharp_style_expression_bodied_properties = true:warning
+csharp_style_expression_bodied_methods = when_on_single_line:warning
+
+dotnet_diagnostic.IDE0005.severity = warning
+dotnet_diagnostic.IDE0018.severity = warning
+dotnet_diagnostic.IDE0022.severity = warning
+dotnet_diagnostic.IDE0025.severity = warning
+dotnet_diagnostic.IDE0027.severity = warning
+dotnet_diagnostic.IDE0161.severity = warning

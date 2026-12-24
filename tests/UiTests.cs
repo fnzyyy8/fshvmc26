@@ -1,0 +1,409 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Automation.Peers;
+using System.Windows.Automation.Provider;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using VmControl;
+
+static partial class Tests
+{
+    /// <summary>
+    /// Membuka aplikasi sungguhan terhadap VM yang menyala, menekan tombolnya, dan menyimpan gambar tiap halaman.
+    /// Tombol yang mengubah sesuatu hanya ditekan pada proyek dan container sementara.
+    /// </summary>
+    static void RunUi(string dir)
+    {
+        Directory.CreateDirectory(dir);
+        var name = "vmc-ui-" + Guid.NewGuid().ToString("N").Substring(0, 8);
+        var config = UiConfig(dir, name);
+        var ssh = new SshClient(config);
+        var setup = "mkdir -p ~/NAME && printf 'services:\\n  uji:\\n    image: portainer/portainer-ce:latest\\n    pull_policy: never\\n' > ~/NAME/compose.yml"
+            + " && docker run -d --name NAME --pull never portainer/portainer-ce:latest";
+        var ready = ssh.Run(setup.Replace("NAME", name), 90).GetAwaiter().GetResult();
+        try
+        {
+            Ok(ready.Ok, "VM menyala dan proyek sementara siap" + (ready.Ok ? "" : ": " + ready.Message));
+            if (!ready.Ok)
+                return;
+            var thread = new Thread(() => OpenApp(config, dir, name)) { IsBackground = true };
+            thread.SetApartmentState(ApartmentState.STA);
+            thread.Start();
+            Ok(thread.Join(TimeSpan.FromMinutes(5)), "uji tampilan selesai sebelum 5 menit");
+        }
+        finally
+        {
+            var clean = "docker rm -f -v NAME; cd ~/NAME && docker compose down -v; cd ~; rm -f NAME/compose.yml; rmdir NAME; ! docker ps -a --format '{{.Names}}' | grep NAME";
+            var r = ssh.Run(clean.Replace("NAME", name), 90).GetAwaiter().GetResult();
+            Ok(r.Ok, "proyek sementara dihapus lagi dari VM");
+        }
+    }
+
+    /// <summary>Salinan pengaturan pengguna. Sinkronisasi dimatikan supaya file proyek asli di VM tidak berubah.</summary>
+    static AppConfig UiConfig(string dir, string name)
+    {
+        var user = AppConfig.DefaultPath();
+        var path = Path.Combine(dir, "config.json");
+        File.Delete(path);
+        File.Delete(Path.Combine(dir, "app.log"));
+        if (File.Exists(user))
+            File.Copy(user, path);
+        var c = AppConfig.Load(path);
+        c.DockerTunnel = false;
+        c.Notify = false;
+        foreach (var p in c.Projects)
+        {
+            p.AutoSync = false;
+            p.AutoStart = false;
+        }
+        c.Projects.Add(new ProjectConfig { Name = name, WindowsDir = dir, VmDir = "/home/" + c.User + "/" + name, AutoSync = false });
+        c.Save();
+        return c;
+    }
+
+    static void OpenApp(AppConfig config, string dir, string trial)
+    {
+        try
+        {
+            var app = Program.CreateApplication();
+            var bindings = new BindingErrors();
+            PresentationTraceSources.Refresh();
+            PresentationTraceSources.DataBindingSource.Listeners.Add(bindings);
+            PresentationTraceSources.DataBindingSource.Switch.Level = SourceLevels.Error;
+            var parts = Program.Open(app, config, false);
+            new UiTest(parts, dir, trial).Run();
+            app.Run();
+            var errors = bindings.Text.ToString();
+            Ok(errors.Length == 0, "semua binding XAML menemukan datanya " + errors);
+        }
+        catch (Exception e) { Ok(false, "aplikasi terbuka: " + e); }
+    }
+
+    class BindingErrors : TraceListener
+    {
+        public readonly StringBuilder Text = new StringBuilder();
+        public override void Write(string message) => Text.Append(message);
+        public override void WriteLine(string message) => Text.AppendLine(message);
+    }
+
+    class UiTest
+    {
+        readonly MainWindow w;
+        readonly MainViewModel main;
+        readonly AppState app;
+        readonly Action quit;
+        readonly string dir, trial;
+
+        public UiTest(Program.Parts parts, string dir, string trial)
+        {
+            w = parts.Window;
+            main = parts.Main;
+            app = main.App;
+            quit = parts.Quit;
+            this.dir = dir;
+            this.trial = trial;
+        }
+
+        public async void Run()
+        {
+            try
+            {
+                Ok(await Until(40, () => app.Loaded && app.Status.DockerOk), "status VM terbaca");
+                var project = app.Config.Projects.FirstOrDefault(p => app.ContainersOf(p).Any(c => c.Running));
+                Ok(project != null, "ada proyek yang sedang berjalan");
+                Ok(main.Projects.SelectedKey == NavRow.KeyOf(app.Config.Projects[0]), "proyek pertama terpilih otomatis");
+                if (project != null)
+                    await Projects(project);
+                await TrialProject();
+                await TrialContainer();
+                await EditWindow();
+                Autostart();
+                await VmPage();
+                await ConsolePage();
+                await SystemPage();
+                await SettingsPage();
+                await Locking();
+                Ok(!app.Activity.Text.Contains("Kesalahan:"), "tidak ada kesalahan yang tercatat di Aktivitas");
+            }
+            catch (Exception e) { Ok(false, "uji tampilan berhenti: " + e); }
+            finally
+            {
+                if (app.IsBusy)
+                    app.CancelCommand.Execute(null);
+                await Until(60, () => !app.IsBusy);
+                quit();
+            }
+        }
+
+        // ---------- alat bantu ----------
+
+        static async Task<bool> Until(int seconds, Func<bool> ok)
+        {
+            for (int i = 0; i < seconds * 5 && !ok(); i++)
+                await Task.Delay(200);
+            return ok();
+        }
+
+        static IEnumerable<T> Find<T>(DependencyObject d) where T : DependencyObject
+        {
+            if (d is T)
+                yield return (T)d;
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(d); i++)
+                foreach (var x in Find<T>(VisualTreeHelper.GetChild(d, i)))
+                    yield return x;
+        }
+
+        static bool Clickable(Button b) => b.IsEnabled && b.IsVisible;
+
+        /// <summary>Menekan tombol seperti pengguna, termasuk Command-nya.</summary>
+        static async Task Press(Button b)
+        {
+            ((IInvokeProvider)new ButtonAutomationPeer(b)).Invoke();
+            await Task.Delay(300);
+        }
+
+        UIElement Page(int index) => (UIElement)((TabItem)w.Tabs.Items[index]).Content;
+
+        /// <summary>Tombol di dalam satu halaman. Tombol daya di atas punya tulisan yang sama, jadi harus dibedakan.</summary>
+        Button ButtonOn(int page, string label) => Find<Button>(Page(page)).First(b => b.IsVisible && label.Equals(b.Content));
+
+        async Task PressAndWait(int page, string label)
+        {
+            await Task.Delay(300);
+            await Press(ButtonOn(page, label));
+            await Until(60, () => !app.IsBusy);
+        }
+
+        async Task Open(int page)
+        {
+            w.Tabs.SelectedIndex = page;
+            await Task.Delay(300);
+        }
+
+        async Task Shot(string file)
+        {
+            await Task.Delay(500);
+            var root = (FrameworkElement)w.Content;
+            var area = new Rect(0, 0, root.ActualWidth, root.ActualHeight);
+            var visual = new DrawingVisual();
+            using (var c = visual.RenderOpen())
+            {
+                c.DrawRectangle(w.Background, null, area);
+                c.DrawRectangle(new VisualBrush(root), null, area);
+            }
+            var bitmap = new RenderTargetBitmap((int)area.Width, (int)area.Height, 96, 96, PixelFormats.Pbgra32);
+            bitmap.Render(visual);
+            var png = new PngBitmapEncoder();
+            png.Frames.Add(BitmapFrame.Create(bitmap));
+            using (var f = File.Create(Path.Combine(dir, file)))
+                png.Save(f);
+        }
+
+        // ---------- halaman Proyek ----------
+
+        async Task Projects(ProjectConfig project)
+        {
+            var page = main.Projects;
+            var log = page.Log;
+            var list = Find<ListBox>(w).First(l => l.Name == "LogList");
+            var containers = app.ContainersOf(project);
+
+            page.SelectKey(NavRow.KeyOf(project));
+            Ok(await Until(30, () => log.Lines.Count > 5), "log gabungan proyek: " + log.Lines.Count + " baris");
+            await Shot("project-log.png");
+
+            var container = containers.First(c => c.Running);
+            page.SelectKey(NavRow.KeyOf(container));
+            Ok(await Until(30, () => log.Lines.Count > 5), "log container " + container.Name + ": " + log.Lines.Count + " baris");
+            await Shot("container-log.png");
+            await LogScrolling(log, list);
+
+            page.SelectedTab = ProjectsViewModel.InfoTab;
+            Ok(await Until(30, () => page.Info != null && page.Info.Count > 8), "info container");
+            Ok(!log.Streaming, "log dihentikan saat tidak dilihat");
+            await Shot("container-info.png");
+
+            page.SelectKey(NavRow.KeyOf(project));
+            page.SelectedTab = ProjectsViewModel.UsageTab;
+            Ok(await Until(30, () => page.Usage != null && page.Usage.Count == containers.Count(c => c.Running)), "pemakaian tiap container");
+            await Shot("project-stats.png");
+
+            page.Search = trial;
+            bool found = page.Rows.Any(r => r.Key == "c:" + trial) && page.Rows.All(r => r.Key != NavRow.KeyOf(project));
+            page.Search = "";
+            Ok(found, "pencarian container");
+            var row = page.Rows.First(r => r.Key == NavRow.KeyOf(project));
+            page.ToggleCommand.Execute(row);
+            int closed = page.Rows.Count;
+            page.ToggleCommand.Execute(row);
+            Ok(page.Rows.Count - closed == containers.Count && page.SelectedRow == row, "melipat proyek, pilihan tetap");
+        }
+
+        static async Task LogScrolling(LogViewModel log, ListBox list)
+        {
+            var sv = (ScrollViewer)list.Template.FindName("sv", list);
+            Ok(sv.VerticalOffset + sv.ViewportHeight >= sv.ExtentHeight - 2, "log berada di baris terakhir");
+            log.Follow = false;
+            sv.ScrollToVerticalOffset(0);
+            await Task.Delay(300);
+            log.Receive(log.Generation, "\x1b[31mERROR contoh-uji baris merah");
+            log.Receive(log.Generation - 1, "log lama yang harus diabaikan");
+            await Task.Delay(700);
+            Ok(sv.VerticalOffset < 5, "log tidak melompat saat dibaca");
+            Ok(!log.Lines.Any(l => l.Text.StartsWith("log lama")), "baris dari log sebelumnya diabaikan");
+            sv.ScrollToEnd();
+            await Task.Delay(300);
+            Ok(log.Follow, "mengikuti lagi setelah digulir ke bawah");
+            log.Search = "contoh-uji";
+            await Task.Delay(300);
+            Ok(log.Lines.Count == 1 && log.Lines[0].Level == LogLevel.Error && list.Items.Count == 1, "pencarian log");
+            log.Search = "";
+        }
+
+        async Task TrialProject()
+        {
+            var project = app.Config.Projects.First(p => p.Name == trial);
+            Func<int> running = () => app.ContainersOf(project).Count(c => c.Running);
+            main.Projects.SelectKey(NavRow.KeyOf(project));
+            main.Projects.SelectedTab = ProjectsViewModel.LogTab;
+            await PressAndWait(0, "Jalankan");
+            Ok(running() == 1, "proyek, Jalankan: " + app.StatusText);
+            await PressAndWait(0, "Stop");
+            Ok(running() == 0, "proyek, Stop: " + app.StatusText);
+            await Task.Delay(300);
+            Ok(!ButtonOn(0, "Restart").IsEnabled, "Restart terkunci saat proyek berhenti");
+            await PressAndWait(0, "Build ulang");
+            Ok(running() == 1, "proyek, Build ulang: " + app.StatusText);
+            await PressAndWait(0, "Restart");
+            Ok(running() == 1 && app.StatusText.EndsWith("selesai"), "proyek, Restart: " + app.StatusText);
+        }
+
+        async Task TrialContainer()
+        {
+            var log = main.Projects.Log;
+            Func<bool> running = () => app.Status.Containers.Any(c => c.Name == trial && c.Running);
+            main.Projects.SelectKey("c:" + trial);
+            Ok(await Until(30, () => log.Total > 0), "log container sementara");
+            await PressAndWait(0, "Stop");
+            Ok(!running() && !log.Streaming && log.Total > 0, "container, Stop: log selesai dan tetap tampil");
+            foreach (var label in new[] { "Start", "Restart" })
+            {
+                await PressAndWait(0, label);
+                Ok(running() && await Until(30, () => log.Streaming && log.Total > 0), "container, " + label + ": log tersambung lagi");
+            }
+        }
+
+        /// <summary>Membuka jendela Tambah/Ubah tanpa menyimpan.</summary>
+        async Task EditWindow()
+        {
+            var p = app.Config.Projects[0];
+            var edit = new ProjectEditViewModel(app.Config, p, app.Dialogs);
+            var d = new ProjectWindow(edit) { Owner = w, Icon = w.Icon };
+            d.Show();
+            await Task.Delay(400);
+            var texts = Find<TextBox>(d).Select(b => b.Text).ToList();
+            Ok(d.Title == "Ubah " + p.Name && texts.Contains(p.Name) && texts.Contains(p.VmDir) && texts.Contains(p.WindowsDir), "jendela Ubah terisi");
+            edit.Name = "";
+            await Press(Find<Button>(d).First(b => "Simpan".Equals(b.Content)));
+            Ok(edit.Result == null && !string.IsNullOrEmpty(edit.Error), "jendela Ubah menolak nama kosong");
+            d.Close();
+        }
+
+        // ---------- halaman lain ----------
+
+        void Autostart()
+        {
+            var lnk = Path.Combine(dir, "uji.lnk");
+            File.Delete(lnk);
+            var a = new Autostart(lnk) { Enabled = true };
+            dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
+            Ok((string)shell.CreateShortcut(lnk).TargetPath == Environment.ProcessPath, "shortcut autostart menunjuk aplikasi ini");
+            a.Enabled = false;
+            Ok(!File.Exists(lnk), "shortcut autostart bisa dilepas");
+        }
+
+        async Task VmPage()
+        {
+            await Open(1);
+            main.Vm.SelectedTab = 1;
+            Ok(await Until(15, () => main.Vm.SystemLog.Text.Length > 100), "log booting terbaca");
+            await Shot("vm-log.png");
+            main.Vm.SelectedTab = 0;
+            await Shot("vm.png");
+        }
+
+        async Task ConsolePage()
+        {
+            await Open(2);
+            main.Console.Input = "id; uname -r";
+            main.Console.AsRoot = true;
+            await PressAndWait(2, "Jalankan");
+            Ok(main.Console.Output.Text.Contains("uid=0"), "konsol sebagai root");
+            await Shot("console.png");
+        }
+
+        async Task SystemPage()
+        {
+            await Open(3);
+            var page = main.System;
+            Ok(await Until(20, () => page.Services != null && page.Services.Count > 5), "daftar layanan");
+            var buttons = Find<Button>(Page(3)).Where(b => b.Content is string).ToList();
+            Ok(buttons.Count == 8 && buttons.All(b => b.IsEnabled), "tombol layanan aktif");
+            // Layanan yang dipakai aplikasi ini harus ditolak, jadi aman ditekan.
+            page.Selected = page.Services.First(s => s.Name == "ssh");
+            if (SystemService.ControlsVm("ssh"))
+                await Press(ButtonOn(3, "Stop"));
+            Ok(!app.IsBusy && app.StatusText.StartsWith("Layanan ini dipakai"), "Stop pada layanan SSH ditolak");
+            await Shot("system.png");
+        }
+
+        async Task SettingsPage()
+        {
+            await Open(4);
+            Ok(main.Settings.Cpus == app.Config.Cpus.ToString() && main.Settings.Memory == app.Config.MemoryMb.ToString(), "setelan terisi");
+            await Shot("settings.png");
+        }
+
+        // ---------- penguncian ----------
+
+        async Task Locking()
+        {
+            var tabs = w.Tabs;
+            await Open(0);
+            await Task.Delay(1200);
+            var job = app.Run("Uji kunci", ct => app.Ssh.Stream("sleep 40", false, 60, app.LogOutput, ct));
+            await Task.Delay(5000);
+            var active = Find<Button>(w).Where(Clickable).Select(b => "" + b.Content)
+                .Concat(tabs.Items.Cast<TabItem>().Where(t => t.IsEnabled).Select(t => "tab " + t.Header));
+            Ok(string.Join(", ", active) == "Batalkan", "selama proses berjalan hanya ini yang aktif: " + string.Join(", ", active));
+            for (int i = 0; i < tabs.Items.Count; i++)
+            {
+                // Paksa tiap halaman tampil untuk memastikan isinya ikut terkunci.
+                tabs.SelectedIndex = i;
+                await Task.Delay(150);
+                int n = Find<Control>(Page(i)).Count(c => !(c is ScrollViewer) && !(c is UserControl) && c.IsEnabled);
+                Ok(n == 0, "halaman " + ((TabItem)tabs.Items[i]).Header + " terkunci: " + n + " yang bisa diklik");
+            }
+            await Open(0);
+            Ok(Clickable(w.BtnCancel) && w.BusyPanel.IsVisible, "Batalkan dan progres tampil");
+            await Shot("lock.png");
+            var start = DateTime.UtcNow;
+            var pressing = Press(w.BtnCancel);
+            await Task.Delay(50);
+            Ok(!Clickable(w.BtnCancel), "Batalkan tidak bisa ditekan dua kali");
+            await pressing;
+            await job;
+            await Task.Delay(100);
+            Ok((DateTime.UtcNow - start).TotalSeconds < 25, "pembatalan menghentikan proses");
+            Ok(Clickable(w.BtnStart) && tabs.IsEnabled && !w.BtnCancel.IsVisible && !w.BusyPanel.IsVisible, "semua terbuka lagi setelah dibatalkan");
+        }
+    }
+}

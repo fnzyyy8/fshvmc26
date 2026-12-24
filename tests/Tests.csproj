@@ -1,13 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <NoWarn>$(NoWarn);WFO0003</NoWarn>
   </PropertyGroup>
   <ItemGroup>
-    <!-- Bagian yang tidak bergantung pada tampilan. -->
-    <Compile Include="..\src\Models\*.cs" LinkBase="Models" />
-    <Compile Include="..\src\Services\*.cs" LinkBase="Services" />
-    <Compile Include="..\src\ViewModels\*.cs" LinkBase="ViewModels" />
-    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <ProjectReference Include="..\src\VmControl.csproj" />
     <PackageReference Include="System.Management" Version="10.0.0" />
   </ItemGroup>
 </Project>

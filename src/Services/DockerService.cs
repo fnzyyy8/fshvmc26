@@ -44,10 +44,7 @@ public class DockerService
         return ssh.Stream(ComposeScript(p, Arguments(command)), false, timeoutSec ?? (slow ? 7200 : 600), onLine, ct);
     }
 
-    public LogStream Logs(ProjectConfig p, Action<string> onLine)
-    {
-        return new LogStream(ssh, ComposeScript(p, "logs -f --tail 200 --no-color"), onLine);
-    }
+    public LogStream Logs(ProjectConfig p, Action<string> onLine) => new LogStream(ssh, ComposeScript(p, "logs -f --tail 200 --no-color"), onLine);
 
     // ---------- container ----------
 
@@ -64,43 +61,39 @@ public class DockerService
         return "docker " + verb + " " + Safe(container);
     }
 
-    public Task Run(ContainerCommand command, string container, Action<string> onLine, CancellationToken ct)
-    {
-        return ssh.Stream(Script(command, container), false, 300, onLine, ct);
-    }
+    public Task Run(ContainerCommand command, string container, Action<string> onLine, CancellationToken ct) =>
+        ssh.Stream(Script(command, container), false, 300, onLine, ct);
 
-    public LogStream Logs(string container, Action<string> onLine)
-    {
-        return new LogStream(ssh, "docker logs -f --tail 1000 " + Safe(container), onLine);
-    }
+    public LogStream Logs(string container, Action<string> onLine) => new LogStream(ssh, "docker logs -f --tail 1000 " + Safe(container), onLine);
 
     public async Task<List<InfoRow>> Inspect(string container)
     {
         var r = await ssh.Run("docker inspect " + Safe(container), 40);
-        if (!r.Ok) throw new Exception(r.Message);
+        if (!r.Ok)
+            throw new Exception(r.Message);
         return await Task.Run(() => DockerInfo.ParseInspect(r.Out));
     }
 
     public async Task<List<StatRow>> Stats(IEnumerable<string> containers)
     {
         var r = await ssh.Run("docker stats --no-stream --format '" + DockerInfo.StatsFormat + "' " + string.Join(" ", containers.Select(Safe)), 40);
-        if (!r.Ok) throw new Exception(r.Message);
+        if (!r.Ok)
+            throw new Exception(r.Message);
         return DockerInfo.ParseStats(r.Out);
     }
 
-    public void OpenShell(string container)
-    {
-        ssh.OpenTerminal("docker exec -it " + Safe(container) + " sh -c 'command -v bash >/dev/null && exec bash || exec sh'");
-    }
+    public void OpenShell(string container) => ssh.OpenTerminal("docker exec -it " + Safe(container) + " sh -c 'command -v bash >/dev/null && exec bash || exec sh'");
 
     // ---------- konsol ----------
 
-    public static readonly ConsoleCommand Prune = new ConsoleCommand("docker image prune && docker builder prune", "docker image prune -f && docker builder prune -f", false);
+    public static readonly ConsoleCommand Prune =
+        new ConsoleCommand("docker image prune && docker builder prune", "docker image prune -f && docker builder prune -f", false);
     public static readonly ConsoleCommand DiskUsage = new ConsoleCommand("df -h && docker system df", "df -h -x tmpfs -x overlay; echo; docker system df", false);
 
     static string Safe(string container)
     {
-        if (!Shell.SafeName(container)) throw new ArgumentException("Nama container tidak aman: " + container);
+        if (!Shell.SafeName(container))
+            throw new ArgumentException("Nama container tidak aman: " + container);
         return container;
     }
 }

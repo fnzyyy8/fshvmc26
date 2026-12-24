@@ -11,12 +11,10 @@ public class Dialogs : IDialogs
     public Window Owner;
     public Action<string> OnNotify;
 
-    public bool Ask(string question)
-    {
-        return MessageBox.Show(Owner, question, "VM Control", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes;
-    }
+    public bool Ask(string question) =>
+        MessageBox.Show(Owner, question, "VM Control", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes;
 
-    public void Notify(string message) { OnNotify?.Invoke(message); }
+    public void Notify(string message) => OnNotify?.Invoke(message);
 
     public string PickFolder(string start)
     {
@@ -24,14 +22,15 @@ public class Dialogs : IDialogs
             return f.ShowDialog() == WF.DialogResult.OK ? f.SelectedPath : null;
     }
 
-    public bool EditProject(ProjectEditViewModel project)
-    {
-        return new ProjectWindow(project) { Owner = Owner, Icon = Owner.Icon }.ShowDialog() == true;
-    }
+    public bool EditProject(ProjectEditViewModel project) => new ProjectWindow(project) { Owner = Owner, Icon = Owner.Icon }.ShowDialog() == true;
 
     public bool Copy(string text)
     {
-        try { Clipboard.SetDataObject(text, true); return true; }
+        try
+        {
+            Clipboard.SetDataObject(text, true);
+            return true;
+        }
         catch (COMException) { return false; }
     }
 }

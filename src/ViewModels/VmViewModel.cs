@@ -17,12 +17,14 @@ public partial class VmViewModel : PageViewModel
 
     public VmViewModel(AppState app) : base(app)
     {
-        LogSource = Boot; Follow = true;
-        app.Refreshed += RefreshTiles; RefreshTiles();
+        LogSource = Boot;
+        Follow = true;
+        app.Refreshed += RefreshTiles;
+        RefreshTiles();
         app.Every(4000, () => { if (Follow && app.WindowVisible) _ = LoadLog(); });
     }
 
-    public TextLog Activity { get { return app.Activity; } }
+    public TextLog Activity => app.Activity;
     public TextLog SystemLog { get; } = new TextLog();
     public string[] LogSources { get; } = { Boot, Ubuntu, Own };
 
@@ -42,28 +44,32 @@ public partial class VmViewModel : PageViewModel
             new Tile("Disk", s.SshOk ? Gb(s.DiskUsed) + " / " + Gb(s.DiskTotal) + " GB" : "-", Level(s.DiskUsed, s.DiskTotal)) };
     }
 
-    static string Gb(int mb) { return (mb / 1024.0).ToString("0.0"); }
-    static Health Level(int used, int total) { return total == 0 ? Health.Off : used > total * 0.92 ? Health.Bad : used > total * 0.8 ? Health.Warn : Health.Ok; }
+    static string Gb(int mb) => (mb / 1024.0).ToString("0.0");
+    static Health Level(int used, int total) => total == 0 ? Health.Off : used > total * 0.92 ? Health.Bad : used > total * 0.8 ? Health.Warn : Health.Ok;
 
-    [RelayCommand] void Terminal() { app.Ssh.OpenTerminal(null); }
-    [RelayCommand] void RootTerminal() { app.Ssh.OpenTerminal("sudo -i"); }
-    [RelayCommand] void Portainer() { Desktop.OpenUrl("https://127.0.0.1:9443"); }
-    [RelayCommand] void RemoteDesktop() { Desktop.OpenRemoteDesktop(); }
+    [RelayCommand] void Terminal() => app.Ssh.OpenTerminal(null);
+    [RelayCommand] void RootTerminal() => app.Ssh.OpenTerminal("sudo -i");
+    [RelayCommand] void Portainer() => Desktop.OpenUrl("https://127.0.0.1:9443");
+    [RelayCommand] void RemoteDesktop() => Desktop.OpenRemoteDesktop();
 
-    protected override void OnSelected() { _ = LoadLog(); }
+    protected override void OnSelected() => _ = LoadLog();
     partial void OnSelectedTabChanged(int value) { _ = LoadLog(); }
     partial void OnLogSourceChanged(string value) { _ = LoadLog(); }
 
     [RelayCommand]
     async Task LoadLog()
     {
-        if (loading || LogSource == null || SelectedTab != 1 || !IsSelected) return;
+        if (loading || LogSource == null || SelectedTab != 1 || !IsSelected)
+            return;
         loading = true;
         string source, text;
         do
         {
             source = LogSource;
-            try { text = await Read(source); }
+            try
+            {
+                text = await Read(source);
+            }
             catch (Exception e) { text = "Gagal membaca log: " + e.Message; }
         } while (source != LogSource); // sumbernya diganti saat sedang dibaca
         loading = false;
@@ -72,8 +78,10 @@ public partial class VmViewModel : PageViewModel
 
     async Task<string> Read(string source)
     {
-        if (source == Boot) return await Task.Run(() => app.Qemu.ReadConsole(60000));
-        if (source == Own) return string.Join("\n", File.ReadAllLines(app.LogFile).TakeLast(400));
+        if (source == Boot)
+            return await Task.Run(() => app.Qemu.ReadConsole(60000));
+        if (source == Own)
+            return string.Join("\n", File.ReadAllLines(app.LogFile).TakeLast(400));
         return app.Status.SshOk ? await app.System.Journal() : "VM belum siap.";
     }
 }

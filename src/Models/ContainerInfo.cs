@@ -11,8 +11,8 @@ public class ContainerInfo
     public string WorkingDir { get; set; }
     public string Ports { get; set; }
     public string Project { get; set; }
-    public bool Running { get { return State == "running"; } }
+    public bool Running => State == "running";
     /// <summary>Baru menyala kurang dari 10 menit: dependensi atau migrasi mungkin masih berjalan.</summary>
-    public bool Young { get { return Regex.IsMatch(Status ?? "", @"^Up (Less than a second|\d+ seconds?|About a minute|\d minutes)\b"); } }
-    public bool Unhealthy { get { return (Status ?? "").Contains("(unhealthy)"); } }
+    public bool Young => Regex.IsMatch(Status ?? "", @"^Up (Less than a second|\d+ seconds?|About a minute|\d minutes)\b");
+    public bool Unhealthy => (Status ?? "").Contains("(unhealthy)");
 }

@@ -2,78 +2,109 @@ using System;
 using System.IO;
 using System.Text;
 
-namespace VmControl
+namespace VmControl;
+
+/// <summary>Penulis tar minimal. tar.exe bawaan Windows salah membaca daftar file dengan nama Unicode.</summary>
+public class TarWriter
 {
-    /// <summary>Penulis tar minimal. tar.exe bawaan Windows salah membaca daftar file dengan nama Unicode.</summary>
-    public class TarWriter
+    readonly Stream o;
+    readonly byte[] buf = new byte[131072];
+    public TarWriter(Stream output) { o = output; }
+
+    /// <summary>false jika file hilang atau terkunci saat dibaca.</summary>
+    public bool Add(string rel, string path)
     {
-        readonly Stream o;
-        readonly byte[] buf = new byte[131072];
-        public TarWriter(Stream output) { o = output; }
-
-        /// <summary>false jika file hilang atau terkunci saat dibaca.</summary>
-        public bool Add(string rel, string path)
+        FileStream f;
+        try
         {
-            FileStream f;
-            try { f = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete); }
-            catch (IOException) { return false; }
-            catch (UnauthorizedAccessException) { return false; }
-            using (f)
+            f = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        }
+        catch (IOException) { return false; }
+        catch (UnauthorizedAccessException) { return false; }
+        using (f)
+        {
+            long size = f.Length;
+            long mtime = (long)(File.GetLastWriteTimeUtc(path) - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalSeconds;
+            int n = f.Read(buf, 0, buf.Length);
+            bool exec = n > 1 && buf[0] == '#' && buf[1] == '!';
+            var name = Encoding.UTF8.GetBytes(rel);
+            if (name.Length > 99 || name.Length != rel.Length || size >= 8L << 30)
             {
-                long size = f.Length;
-                long mtime = (long)(File.GetLastWriteTimeUtc(path) - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalSeconds;
-                int n = f.Read(buf, 0, buf.Length);
-                bool exec = n > 1 && buf[0] == '#' && buf[1] == '!';
-                var name = Encoding.UTF8.GetBytes(rel);
-                if (name.Length > 99 || name.Length != rel.Length || size >= 8L << 30)
-                {
-                    var pax = Concat(Record("path", rel), Record("size", size.ToString()));
-                    Header(Encoding.ASCII.GetBytes("pax"), pax.Length, mtime, 'x', false);
-                    o.Write(pax, 0, pax.Length); Pad(pax.Length);
-                    name = Encoding.ASCII.GetBytes("file");
-                }
-                Header(name, size >= 8L << 30 ? 0 : size, mtime, '0', exec);
-                // Tulis tepat sebanyak "size" walau file berubah saat dibaca.
-                long left = size;
-                while (left > 0)
-                {
-                    if (n <= 0) { Array.Clear(buf, 0, buf.Length); n = buf.Length; }
-                    int w = (int)Math.Min(n, left);
-                    o.Write(buf, 0, w); left -= w;
-                    n = left > 0 ? f.Read(buf, 0, buf.Length) : 0;
-                }
-                Pad(size);
-                return true;
+                var pax = Concat(Record("path", rel), Record("size", size.ToString()));
+                Header(Encoding.ASCII.GetBytes("pax"), pax.Length, mtime, 'x', false);
+                o.Write(pax, 0, pax.Length);
+                Pad(pax.Length);
+                name = Encoding.ASCII.GetBytes("file");
             }
+            Header(name, size >= 8L << 30 ? 0 : size, mtime, '0', exec);
+            // Tulis tepat sebanyak "size" walau file berubah saat dibaca.
+            long left = size;
+            while (left > 0)
+            {
+                if (n <= 0)
+                {
+                    Array.Clear(buf, 0, buf.Length);
+                    n = buf.Length;
+                }
+                int w = (int)Math.Min(n, left);
+                o.Write(buf, 0, w);
+                left -= w;
+                n = left > 0 ? f.Read(buf, 0, buf.Length) : 0;
+            }
+            Pad(size);
+            return true;
         }
-
-        public void Finish() { o.Write(new byte[1024], 0, 1024); o.Flush(); }
-
-        void Pad(long size) { int p = (int)((512 - size % 512) % 512); o.Write(new byte[512], 0, p); }
-
-        static byte[] Concat(byte[] a, byte[] b) { var r = new byte[a.Length + b.Length]; a.CopyTo(r, 0); b.CopyTo(r, a.Length); return r; }
-
-        static byte[] Record(string key, string value)
-        {
-            int body = Encoding.UTF8.GetByteCount(" " + key + "=" + value + "\n");
-            int len = body + 1;
-            while (body + len.ToString().Length != len) len = body + len.ToString().Length;
-            return Encoding.UTF8.GetBytes(len + " " + key + "=" + value + "\n");
-        }
-
-        void Header(byte[] name, long size, long mtime, char type, bool exec)
-        {
-            var h = new byte[512];
-            name.CopyTo(h, 0);
-            Put(h, 100, exec ? "0000755" : "0000644"); Put(h, 108, "0000000"); Put(h, 116, "0000000");
-            Put(h, 124, Convert.ToString(size, 8).PadLeft(11, '0'));
-            Put(h, 136, Convert.ToString(Math.Max(0, mtime), 8).PadLeft(11, '0'));
-            Put(h, 148, "        "); h[156] = (byte)type;
-            Put(h, 257, "ustar"); Put(h, 263, "00");
-            int sum = 0; foreach (var b in h) sum += b;
-            Put(h, 148, Convert.ToString(sum, 8).PadLeft(6, '0')); h[154] = 0; h[155] = (byte)' ';
-            o.Write(h, 0, 512);
-        }
-        static void Put(byte[] h, int at, string s) { Encoding.ASCII.GetBytes(s).CopyTo(h, at); }
     }
+
+    public void Finish()
+    {
+        o.Write(new byte[1024], 0, 1024);
+        o.Flush();
+    }
+
+    void Pad(long size)
+    {
+        int p = (int)((512 - size % 512) % 512);
+        o.Write(new byte[512], 0, p);
+    }
+
+    static byte[] Concat(byte[] a, byte[] b)
+    {
+        var r = new byte[a.Length + b.Length];
+        a.CopyTo(r, 0);
+        b.CopyTo(r, a.Length);
+        return r;
+    }
+
+    static byte[] Record(string key, string value)
+    {
+        int body = Encoding.UTF8.GetByteCount(" " + key + "=" + value + "\n");
+        int len = body + 1;
+        while (body + len.ToString().Length != len)
+            len = body + len.ToString().Length;
+        return Encoding.UTF8.GetBytes(len + " " + key + "=" + value + "\n");
+    }
+
+    void Header(byte[] name, long size, long mtime, char type, bool exec)
+    {
+        var h = new byte[512];
+        name.CopyTo(h, 0);
+        Put(h, 100, exec ? "0000755" : "0000644");
+        Put(h, 108, "0000000");
+        Put(h, 116, "0000000");
+        Put(h, 124, Convert.ToString(size, 8).PadLeft(11, '0'));
+        Put(h, 136, Convert.ToString(Math.Max(0, mtime), 8).PadLeft(11, '0'));
+        Put(h, 148, "        ");
+        h[156] = (byte)type;
+        Put(h, 257, "ustar");
+        Put(h, 263, "00");
+        int sum = 0;
+        foreach (var b in h)
+            sum += b;
+        Put(h, 148, Convert.ToString(sum, 8).PadLeft(6, '0'));
+        h[154] = 0;
+        h[155] = (byte)' ';
+        o.Write(h, 0, 512);
+    }
+    static void Put(byte[] h, int at, string s) => Encoding.ASCII.GetBytes(s).CopyTo(h, at);
 }

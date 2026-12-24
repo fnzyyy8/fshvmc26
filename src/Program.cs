@@ -20,25 +20,26 @@ static class Program
         return i >= 0 && i + 1 < a.Length ? a[i + 1] : null;
     }
 
-    public static Stream Logo() { return Assembly.GetExecutingAssembly().GetManifestResourceStream("app.ico"); }
+    public static Stream Logo() => Assembly.GetExecutingAssembly().GetManifestResourceStream("app.ico");
 
     [STAThread]
     static void Main(string[] args)
     {
         var path = Path.GetFullPath(Arg(args, "--config") ?? AppConfig.DefaultPath());
         var id = "VMControl-" + BitConverter.ToString(SHA256.HashData(Encoding.UTF8.GetBytes(path.ToLowerInvariant())), 0, 8);
-        bool first;
-        using (var mutex = new Mutex(true, "Local\\" + id, out first))
+        using (var mutex = new Mutex(true, "Local\\" + id, out bool first))
         using (var show = new EventWaitHandle(false, EventResetMode.AutoReset, "Local\\" + id + "-show"))
         {
-            if (!first) { show.Set(); return; }
+            if (!first)
+            {
+                show.Set();
+                return;
+            }
             try
             {
-                // Supaya kelanjutan await kembali ke thread tampilan, termasuk yang dimulai sebelum app.Run().
-                SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
-                var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
-                app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/VMControl;component/Views/Theme.xaml") });
-                Start(app, show, AppConfig.Load(path), args.Contains("--tray"), Arg(args, "--shots"));
+                var app = CreateApplication();
+                var parts = Open(app, AppConfig.Load(path), args.Contains("--tray"));
+                ThreadPool.RegisterWaitForSingleObject(show, (o, t) => app.Dispatcher.BeginInvoke(new Action(parts.Window.Open)), null, -1, false);
                 app.Run();
                 GC.KeepAlive(mutex);
             }
@@ -46,22 +47,36 @@ static class Program
         }
     }
 
-    static void Start(Application app, WaitHandle show, AppConfig config, bool hidden, string shots)
+    internal static Application CreateApplication()
+    {
+        // Supaya kelanjutan await kembali ke thread tampilan, termasuk yang dimulai sebelum app.Run().
+        SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
+        var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/VMControl;component/Views/Theme.xaml") });
+        return app;
+    }
+
+    internal record Parts(MainWindow Window, MainViewModel Main, Action Quit);
+
+    /// <summary>Dipakai juga oleh uji tampilan di proyek tes.</summary>
+    internal static Parts Open(Application app, AppConfig config, bool hidden)
     {
         var dialogs = new Dialogs();
         var main = new MainViewModel(new AppState(config, dialogs), new Autostart());
         app.DispatcherUnhandledException += (s, e) => { e.Handled = true; main.App.Log("Kesalahan: " + e.Exception.Message); };
 
         var window = new MainWindow(main);
-        using (var s = Logo()) window.Icon = BitmapFrame.Create(s, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
+        using (var s = Logo())
+            window.Icon = BitmapFrame.Create(s, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
         TrayIcon tray = null;
         Action quit = () => { if (main.Quit()) { tray.Dispose(); app.Shutdown(); } };
         tray = new TrayIcon(window, main, quit);
-        dialogs.Owner = window; dialogs.OnNotify = tray.Warn;
+        dialogs.Owner = window;
+        dialogs.OnNotify = tray.Warn;
 
-        ThreadPool.RegisterWaitForSingleObject(show, (o, t) => app.Dispatcher.BeginInvoke(new Action(window.Open)), null, -1, false);
-        if (!hidden) window.Open();
+        if (!hidden)
+            window.Open();
         main.Begin();
-        if (shots != null) new SelfTest(window, main, quit).Run(shots);
+        return new Parts(window, main, quit);
     }
 }

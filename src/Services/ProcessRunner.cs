@@ -13,12 +13,13 @@ public class CmdResult
     public string Out = "";
     public string Err = "";
     public bool TimedOut;
-    public bool Ok { get { return Code == 0 && !TimedOut; } }
+    public bool Ok => Code == 0 && !TimedOut;
     public string Message
     {
         get
         {
-            if (TimedOut) return "Waktu habis.";
+            if (TimedOut)
+                return "Waktu habis.";
             var s = (Err.Trim().Length > 0 ? Err : Out).Trim();
             return s.Length > 1500 ? s.Substring(s.Length - 1500) : s;
         }
@@ -33,7 +34,8 @@ public static class ProcessRunner
         return Task.Run(() =>
         {
             var r = new CmdResult();
-            var so = new StringBuilder(); var se = new StringBuilder();
+            var so = new StringBuilder();
+            var se = new StringBuilder();
             using (var p = new Process())
             {
                 p.StartInfo = Hidden(exe, args);
@@ -41,15 +43,21 @@ public static class ProcessRunner
                 p.ErrorDataReceived += (s, e) => { if (e.Data != null) { lock (se) se.Append(e.Data).Append('\n'); if (onLine != null) onLine(e.Data); } };
                 p.Start();
                 p.StandardInput.Close();
-                p.BeginOutputReadLine(); p.BeginErrorReadLine();
+                p.BeginOutputReadLine();
+                p.BeginErrorReadLine();
                 using (ct.Register(() => TryKill(p)))
                 {
-                    if (!p.WaitForExit(timeoutMs)) { r.TimedOut = true; TryKill(p); }
+                    if (!p.WaitForExit(timeoutMs))
+                    {
+                        r.TimedOut = true;
+                        TryKill(p);
+                    }
                     p.WaitForExit();
                 }
                 r.Code = p.ExitCode;
             }
-            r.Out = so.ToString(); r.Err = se.ToString();
+            r.Out = so.ToString();
+            r.Err = se.ToString();
             return r;
         });
     }
@@ -58,15 +66,23 @@ public static class ProcessRunner
     {
         return new ProcessStartInfo(exe, args)
         {
-            UseShellExecute = false, CreateNoWindow = true,
-            RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,
-            StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            StandardOutputEncoding = Encoding.UTF8,
+            StandardErrorEncoding = Encoding.UTF8
         };
     }
 
     public static void TryKill(Process p)
     {
-        try { if (!p.HasExited) p.Kill(); }
+        try
+        {
+            if (!p.HasExited)
+                p.Kill();
+        }
         catch (InvalidOperationException) { }
         catch (Win32Exception) { }
     }

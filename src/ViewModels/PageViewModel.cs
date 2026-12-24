@@ -11,7 +11,7 @@ public abstract class PageViewModel : ObservableObject
     public bool IsSelected { get; private set; }
 
     /// <summary>Halaman terlihat oleh pengguna: dipilih di menu dan jendelanya terbuka.</summary>
-    protected bool IsVisible { get { return IsSelected && app.WindowVisible; } }
+    protected bool IsVisible => IsSelected && app.WindowVisible;
 
     public void Select(bool on)
     {

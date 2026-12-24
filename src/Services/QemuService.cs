@@ -16,12 +16,16 @@ public class QemuService
 {
     readonly AppConfig Cfg;
     readonly SshClient ssh;
-    public QemuService(AppConfig cfg, SshClient ssh) { Cfg = cfg; this.ssh = ssh; }
+    public QemuService(AppConfig cfg, SshClient ssh)
+    {
+        Cfg = cfg;
+        this.ssh = ssh;
+    }
 
-    public string QemuExe { get { return Path.Combine(Cfg.QemuDir, "qemu", "qemu-system-x86_64.exe"); } }
-    public string QemuImg { get { return Path.Combine(Cfg.QemuDir, "qemu", "qemu-img.exe"); } }
-    public string Disk { get { return Path.Combine(Cfg.QemuDir, "vm", "ubuntu.qcow2"); } }
-    public string ConsoleLog { get { return Path.Combine(Cfg.QemuDir, "vm", "console.log"); } }
+    public string QemuExe => Path.Combine(Cfg.QemuDir, "qemu", "qemu-system-x86_64.exe");
+    public string QemuImg => Path.Combine(Cfg.QemuDir, "qemu", "qemu-img.exe");
+    public string Disk => Path.Combine(Cfg.QemuDir, "vm", "ubuntu.qcow2");
+    public string ConsoleLog => Path.Combine(Cfg.QemuDir, "vm", "console.log");
 
     public Process FindProcess()
     {
@@ -29,7 +33,8 @@ public class QemuService
         {
             try
             {
-                if (string.Equals(p.MainModule.FileName, QemuExe, StringComparison.OrdinalIgnoreCase)) return p;
+                if (string.Equals(p.MainModule.FileName, QemuExe, StringComparison.OrdinalIgnoreCase))
+                    return p;
             }
             catch (Win32Exception) { }
             catch (InvalidOperationException) { }
@@ -51,16 +56,18 @@ public class QemuService
 
     public string ReadConsole(int maxBytes)
     {
-        if (!File.Exists(ConsoleLog)) return "";
+        if (!File.Exists(ConsoleLog))
+            return "";
         using (var f = new FileStream(ConsoleLog, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
         {
-            if (f.Length > maxBytes) f.Seek(-maxBytes, SeekOrigin.End);
+            if (f.Length > maxBytes)
+                f.Seek(-maxBytes, SeekOrigin.End);
             using (var r = new StreamReader(f, Encoding.UTF8))
                 return Regex.Replace(Regex.Replace(r.ReadToEnd().Replace("\0", ""), "\r+\n?", "\n"), @"\x1b\[[0-9;?]*[a-zA-Z]", "");
         }
     }
 
-    public static bool HasPanic(string log) { return log.Contains("Kernel panic - not syncing"); }
+    public static bool HasPanic(string log) => log.Contains("Kernel panic - not syncing");
 
     public async Task Start(Action<string> log, CancellationToken ct = default(CancellationToken))
     {
@@ -68,8 +75,10 @@ public class QemuService
         {
             if (!IsRunning)
             {
-                if (!File.Exists(QemuExe)) throw new FileNotFoundException("QEMU tidak ditemukan: " + QemuExe);
-                if (!File.Exists(Disk)) throw new FileNotFoundException("Disk VM tidak ditemukan: " + Disk);
+                if (!File.Exists(QemuExe))
+                    throw new FileNotFoundException("QEMU tidak ditemukan: " + QemuExe);
+                if (!File.Exists(Disk))
+                    throw new FileNotFoundException("Disk VM tidak ditemukan: " + Disk);
                 log("Menyalakan VM (percobaan " + attempt + " dari 3)...");
                 // ShellExecute: VM tidak mewarisi pipa aplikasi ini dan tetap hidup saat aplikasi ditutup.
                 Process.Start(new ProcessStartInfo(QemuExe, QemuArgs()) { UseShellExecute = true, WindowStyle = ProcessWindowStyle.Hidden });
@@ -79,17 +88,31 @@ public class QemuService
             bool panic = false;
             while (DateTime.UtcNow < limit)
             {
-                if (ct.IsCancellationRequested) { log("Berhenti menunggu. VM tetap menyala."); return; }
-                if (!IsRunning) throw new Exception("QEMU berhenti sendiri. Port mungkin sudah dipakai program lain, atau RAM tidak cukup.");
+                if (ct.IsCancellationRequested)
+                {
+                    log("Berhenti menunggu. VM tetap menyala.");
+                    return;
+                }
+                if (!IsRunning)
+                    throw new Exception("QEMU berhenti sendiri. Port mungkin sudah dipakai program lain, atau RAM tidak cukup.");
                 // QEMU selalu menerima koneksi walau Ubuntu belum siap, jadi hanya login SSH yang membuktikan VM hidup.
                 var r = await ssh.Run("echo READY", 25);
-                if (r.Out.Contains("READY")) { log("VM siap."); return; }
+                if (r.Out.Contains("READY"))
+                {
+                    log("VM siap.");
+                    return;
+                }
                 if (r.Err.Contains("Permission denied") || r.Err.Contains("HOST IDENTIFICATION"))
                     throw new Exception("SSH menolak koneksi: " + r.Message);
-                if (HasPanic(ReadConsole(200000))) { panic = true; break; }
+                if (HasPanic(ReadConsole(200000)))
+                {
+                    panic = true;
+                    break;
+                }
                 await Task.Delay(2000);
             }
-            if (!panic) throw new Exception("VM menyala, tetapi SSH belum merespons setelah 5 menit. Lihat log booting.");
+            if (!panic)
+                throw new Exception("VM menyala, tetapi SSH belum merespons setelah 5 menit. Lihat log booting.");
             log("Kernel panic saat booting. VM dihentikan untuk dicoba lagi.");
             await ForceStop();
         }
@@ -101,7 +124,8 @@ public class QemuService
     {
         using (var p = FindProcess())
         {
-            if (p == null) return true;
+            if (p == null)
+                return true;
             log("Mematikan VM dengan rapi...");
             await ssh.Run("poweroff", 30, true);
             return await Task.Run(() => p.WaitForExit(120000));
@@ -112,9 +136,11 @@ public class QemuService
     {
         using (var p = FindProcess())
         {
-            if (p == null) return;
+            if (p == null)
+                return;
             ProcessRunner.TryKill(p);
-            if (!await Task.Run(() => p.WaitForExit(15000))) throw new Exception("Proses QEMU tidak bisa dihentikan.");
+            if (!await Task.Run(() => p.WaitForExit(15000)))
+                throw new Exception("Proses QEMU tidak bisa dihentikan.");
         }
     }
 
@@ -123,7 +149,8 @@ public class QemuService
     public async Task<List<string>> Snapshots()
     {
         var r = await ProcessRunner.Exec(QemuImg, "snapshot -U -l \"" + Disk + "\"", 30000, null, CancellationToken.None);
-        if (!r.Ok) throw new Exception(r.Message);
+        if (!r.Ok)
+            throw new Exception(r.Message);
         return ParseSnapshots(r.Out);
     }
 
@@ -135,9 +162,12 @@ public class QemuService
 
     public async Task Snapshot(string flag, string name)
     {
-        if (IsRunning) throw new Exception("Matikan VM dulu. Snapshot saat VM menyala bisa merusak disk.");
-        if (!Regex.IsMatch(name, @"^[A-Za-z][A-Za-z0-9_-]{0,60}\z")) throw new Exception("Nama snapshot: diawali huruf, lalu huruf, angka, minus, atau garis bawah.");
+        if (IsRunning)
+            throw new Exception("Matikan VM dulu. Snapshot saat VM menyala bisa merusak disk.");
+        if (!Regex.IsMatch(name, @"^[A-Za-z][A-Za-z0-9_-]{0,60}\z"))
+            throw new Exception("Nama snapshot: diawali huruf, lalu huruf, angka, minus, atau garis bawah.");
         var r = await ProcessRunner.Exec(QemuImg, "snapshot " + flag + " " + name + " \"" + Disk + "\"", 600000, null, CancellationToken.None);
-        if (!r.Ok) throw new Exception(r.Message);
+        if (!r.Ok)
+            throw new Exception(r.Message);
     }
 }

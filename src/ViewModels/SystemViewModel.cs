@@ -20,10 +20,12 @@ public partial class SystemViewModel : PageViewModel
     [RelayCommand]
     async Task Reload()
     {
-        if (!app.NeedVm()) return;
+        if (!app.NeedVm())
+            return;
         try
         {
-            var rows = await app.System.List(); var keep = Selected;
+            var rows = await app.System.List();
+            var keep = Selected;
             Services = rows;
             Selected = keep == null ? null : rows.FirstOrDefault(r => r.Name == keep.Name);
         }
@@ -32,8 +34,10 @@ public partial class SystemViewModel : PageViewModel
 
     bool NeedSelection()
     {
-        if (!app.NeedVm()) return false;
-        if (Selected != null && Shell.SafeName(Selected.Name)) return true;
+        if (!app.NeedVm())
+            return false;
+        if (Selected != null && Shell.SafeName(Selected.Name))
+            return true;
         app.StatusText = "Pilih layanan dulu.";
         return false;
     }
@@ -41,14 +45,17 @@ public partial class SystemViewModel : PageViewModel
     [RelayCommand]
     async Task RunUnit(UnitCommand command)
     {
-        if (!NeedSelection()) return;
+        if (!NeedSelection())
+            return;
         var name = Selected.Name;
         if (command == UnitCommand.Stop && SystemService.ControlsVm(name))
         {
             app.Log(name + " tidak bisa dihentikan dari sini, karena aplikasi ini terhubung lewat layanan itu.");
-            app.StatusText = "Layanan ini dipakai untuk mengendalikan VM."; return;
+            app.StatusText = "Layanan ini dipakai untuk mengendalikan VM.";
+            return;
         }
-        if (command != UnitCommand.Start && !app.Dialogs.Ask((command == UnitCommand.Stop ? "Hentikan" : "Restart") + " layanan " + name + " di VM?")) return;
+        if (command != UnitCommand.Start && !app.Dialogs.Ask((command == UnitCommand.Stop ? "Hentikan" : "Restart") + " layanan " + name + " di VM?"))
+            return;
         await app.Run("systemctl " + command.ToString().ToLowerInvariant() + " " + name, ct => app.System.Run(command, name, app.LogOutput, ct));
         await Reload();
     }
@@ -59,15 +66,17 @@ public partial class SystemViewModel : PageViewModel
     [RelayCommand]
     async Task Upgrade()
     {
-        if (app.Dialogs.Ask("Perbarui semua paket Ubuntu di VM? Docker dan container bisa ikut restart.")) await console.Run(SystemService.Upgrade);
+        if (app.Dialogs.Ask("Perbarui semua paket Ubuntu di VM? Docker dan container bisa ikut restart."))
+            await console.Run(SystemService.Upgrade);
     }
 
     [RelayCommand]
     async Task Prune()
     {
-        if (app.Dialogs.Ask("Hapus cache build dan image tanpa nama? Container, volume, dan database tidak disentuh.")) await console.Run(DockerService.Prune);
+        if (app.Dialogs.Ask("Hapus cache build dan image tanpa nama? Container, volume, dan database tidak disentuh."))
+            await console.Run(DockerService.Prune);
     }
 
     [RelayCommand]
-    Task DiskUsage() { return console.Run(DockerService.DiskUsage); }
+    Task DiskUsage() => console.Run(DockerService.DiskUsage);
 }

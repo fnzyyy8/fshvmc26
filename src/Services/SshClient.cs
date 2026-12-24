@@ -18,8 +18,8 @@ public class SshClient
     readonly AppConfig Cfg;
     public SshClient(AppConfig cfg) { Cfg = cfg; }
 
-    public string User { get { return Cfg.User; } }
-    public string Key { get { return Path.Combine(Cfg.QemuDir, "vm", "id_ed25519"); } }
+    public string User => Cfg.User;
+    public string Key => Path.Combine(Cfg.QemuDir, "vm", "id_ed25519");
 
     public string Options(bool batch)
     {
@@ -30,7 +30,7 @@ public class SshClient
             (batch ? " -o BatchMode=yes" : "");
     }
 
-    public string Target { get { return Cfg.User + "@127.0.0.1"; } }
+    public string Target => Cfg.User + "@127.0.0.1";
 
     /// <summary>Skrip dikirim sebagai base64 agar tidak terpengaruh aturan tanda kutip Windows.</summary>
     public static string RemoteCommand(string script, bool root)
@@ -45,25 +45,24 @@ public class SshClient
         for (int attempt = 1; ; attempt++)
         {
             var r = await ProcessRunner.Exec(SshExe, Options(true) + " " + Target + " " + RemoteCommand(script, root), timeoutSec * 1000, onLine, ct);
-            if (attempt == 4 || r.TimedOut || ct.IsCancellationRequested || !Refused(r.Code, r.Err)) return r;
+            if (attempt == 4 || r.TimedOut || ct.IsCancellationRequested || !Refused(r.Code, r.Err))
+                return r;
             await Task.Delay(500 * attempt);
         }
     }
 
     /// <summary>Ditutup sebelum login, jadi perintahnya pasti belum berjalan dan aman diulang.</summary>
-    public static bool Refused(int code, string err)
-    {
-        return code == 255 && (err.Contains("Connection closed by 127.0.0.1") || err.Contains("kex_exchange_identification"));
-    }
+    public static bool Refused(int code, string err) => code == 255 && (err.Contains("Connection closed by 127.0.0.1") || err.Contains("kex_exchange_identification"));
 
     public void OpenTerminal(string remoteCommand)
     {
         var args = Options(false) + " -t " + Target;
-        if (!string.IsNullOrEmpty(remoteCommand)) args += " \"" + remoteCommand + "\"";
+        if (!string.IsNullOrEmpty(remoteCommand))
+            args += " \"" + remoteCommand + "\"";
         Process.Start(new ProcessStartInfo(SshExe, args) { UseShellExecute = true });
     }
 
-    public void OpenTerminalAt(string dir) { OpenTerminal("cd " + dir + " && exec bash -l"); }
+    public void OpenTerminalAt(string dir) => OpenTerminal("cd " + dir + " && exec bash -l");
 
     /// <summary>
     /// Untuk perintah panjang: meneruskan tiap baris keluaran, dan menghentikan prosesnya di VM jika dibatalkan.
@@ -74,13 +73,19 @@ public class SshClient
         string pid = null;
         Action<string> line = l =>
         {
-            if (l.StartsWith("@@PID ")) { pid = l.Substring(6).Trim(); return; }
-            if (ct.IsCancellationRequested && l.StartsWith("setsid: child")) return;
+            if (l.StartsWith("@@PID "))
+            {
+                pid = l.Substring(6).Trim();
+                return;
+            }
+            if (ct.IsCancellationRequested && l.StartsWith("setsid: child"))
+                return;
             onLine(l);
         };
         using (ct.Register(() =>
         {
-            if (pid != null && Regex.IsMatch(pid, @"^\d+\z")) _ = Run("kill -TERM -- -" + pid, 20, true);
+            if (pid != null && Regex.IsMatch(pid, @"^\d+\z"))
+                _ = Run("kill -TERM -- -" + pid, 20, true);
         }))
         {
             // Beri waktu proses di VM berhenti sendiri sebelum koneksinya diputus.
@@ -88,7 +93,8 @@ public class SshClient
             using (ct.Register(() => late.CancelAfter(15000)))
             {
                 var r = await Run("echo \"@@PID $$\"\n" + script, timeoutSec, root, line, late.Token);
-                if (!ct.IsCancellationRequested && !r.Ok) throw new Exception(r.TimedOut ? "Waktu habis." : "Kode keluar " + r.Code + ". " + r.Message.Split('\n').Last());
+                if (!ct.IsCancellationRequested && !r.Ok)
+                    throw new Exception(r.TimedOut ? "Waktu habis." : "Kode keluar " + r.Code + ". " + r.Message.Split('\n').Last());
             }
         }
     }

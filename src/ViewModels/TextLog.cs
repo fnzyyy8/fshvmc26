@@ -12,14 +12,22 @@ public class TextLog
     public event Action<string> Appended;
     public event Action Replaced;
 
-    public string Text { get { return text.ToString(); } }
+    public string Text => text.ToString();
 
     public void Append(string line)
     {
-        if (text.Length > Max) { text.Remove(0, text.Length - Max / 2); Replaced?.Invoke(); }
+        if (text.Length > Max)
+        {
+            text.Remove(0, text.Length - Max / 2);
+            Replaced?.Invoke();
+        }
         text.Append(line).Append('\n');
         Appended?.Invoke(line + "\n");
     }
 
-    public void Set(string value) { text.Clear().Append(value); Replaced?.Invoke(); }
+    public void Set(string value)
+    {
+        text.Clear().Append(value);
+        Replaced?.Invoke();
+    }
 }

@@ -15,13 +15,19 @@ public partial class MainWindow : Window
         IsVisibleChanged += (s, e) => main.App.WindowVisible = IsVisible;
         Closing += (s, e) =>
         {
-            if (main.App.Quitting) return;
-            e.Cancel = true; Hide(); HiddenByUser?.Invoke();
+            if (main.App.Quitting)
+                return;
+            e.Cancel = true;
+            Hide();
+            HiddenByUser?.Invoke();
         };
     }
 
     public void Open()
     {
-        Show(); if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal; Activate();
+        Show();
+        if (WindowState == WindowState.Minimized)
+            WindowState = WindowState.Normal;
+        Activate();
     }
 }
