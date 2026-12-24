@@ -184,7 +184,7 @@ static partial class Tests
                 Ok(await Until(40, () => app.Loaded && app.Status.DockerOk), "status VM terbaca");
                 var project = app.Config.Projects.FirstOrDefault(p => app.ContainersOf(p).Any(c => c.Running));
                 Ok(project != null, "ada proyek yang sedang berjalan");
-                Ok(main.Projects.SelectedKey == NavRow.KeyOf(app.Config.Projects[0]), "proyek pertama terpilih otomatis");
+                Ok(await Until(10, () => main.Projects.SelectedKey == NavRow.KeyOf(app.Config.Projects[0])), "proyek pertama terpilih otomatis");
                 if (project != null)
                     await Projects(project);
                 await TrialProject();
