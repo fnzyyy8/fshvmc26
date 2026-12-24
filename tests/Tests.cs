@@ -268,6 +268,12 @@ static partial class Tests
                 return;
             }
 
+            if (part == "cli")
+            {
+                await CliLive(ssh, root, name);
+                return;
+            }
+
             if (part == "cancel")
             {
                 foreach (var root2 in new[] { false, true, false, true, false, true })

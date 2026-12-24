@@ -28,12 +28,41 @@ Di halaman Proyek:
    Port web dibuka lewat tunnel SSH, jadi hanya bisa diakses selama VM Control berjalan (boleh tersembunyi di system tray).
 3. Tekan **Jalankan**. Gunakan `127.0.0.1` di browser, bukan `localhost`.
 
+## Perintah docker di terminal Windows
+
+Aktifkan sekali di **Setelan** > **Aktifkan perintah docker di terminal Windows**, lalu buka terminal baru. Tidak memerlukan admin. Setelah itu, pakai `docker` dari folder proyek mana pun di Windows Terminal, VS Code, atau Git Bash:
+
+```powershell
+cd C:\Kerja\toko
+docker compose up -d
+docker compose exec app php artisan migrate
+docker compose logs -f
+docker compose down
+```
+
+- VM Control terbuka dan VM menyala sendiri jika belum.
+- Folder yang berisi `.git`, file Compose, atau `Dockerfile` didaftarkan sebagai proyek saat pertama kali dipakai. Salinan pertama di atas 1 GB atau 50.000 file ditanyakan dulu.
+- File terbaru dikirim ke VM sebelum perintahnya berjalan. Jika ada file yang gagal dikirim, perintahnya dibatalkan.
+- Pesan dari VM Control diawali `[VM Control]`. Sisanya adalah keluaran Docker.
+- Menutup terminal menghentikan perintahnya di VM. Container yang dijalankan dengan `-d` tetap berjalan.
+- Path di luar folder proyek, misalnya `-v D:\lain:/x`, ditolak karena tidak ada di VM.
+
+Yang belum bisa:
+
+| Belum ada | Sementara ini |
+| --- | --- |
+| Port otomatis | Isi port di jendela Ubah proyek |
+| File buatan container muncul di Windows | File tetap di VM |
+| `docker cp` dari container ke Windows, `save -o`, `export -o`, `load -i` | Ditolak dengan pesan yang jelas |
+| Folder proyek bisa ditulis container non-root | Tergantung image |
+
 ## Sinkronisasi
 
 - Arahnya hanya dari Windows ke VM. Edit kode di Windows.
 - Saat membandingkan semua file, file yang lebih baru di VM tidak ditimpa, kecuali lewat **Timpa VM**.
 - File yang Anda simpan di Windows saat aplikasi berjalan langsung menggantikan versi di VM.
-- File yang dihapus di Windows ikut dihapus di VM hanya jika aplikasi sedang berjalan.
+- File yang dihapus di Windows ikut dihapus di VM. Tanpa pilihan **Lewati folder yang ada di .gitignore**, itu hanya terjadi jika aplikasi sedang berjalan.
+- Dengan pilihan itu, folder yang diabaikan `.gitignore` tidak disalin, sedangkan file seperti `.env` tetap disalin. Pilihan ini menyala untuk proyek yang didaftarkan lewat terminal.
 
 ## Perlu diketahui
 
@@ -71,12 +100,14 @@ Butuh .NET 10 SDK (versinya dikunci di `global.json`). Tanpa admin, SDK dipasang
 | `src/ViewModels/` | Isi dan tombol tiap halaman, tanpa kode tampilan |
 | `src/Models/` | Data: pengaturan, proyek, container, status VM |
 | `src/Services/` | Semua yang berhubungan dengan VM, tanpa kode tampilan |
+| `cli/` | `docker.exe`: meneruskan perintah ke VM Control. Disimpan di dalam `VMControl.exe` |
 | `tests/Tests.cs` | Tes service, tanpa VM dan ke VM |
 | `tests/ViewModelTests.cs` | Tes isi dan tombol halaman, tanpa jendela |
+| `tests/CliTests.cs`, `tests/Cli*Tests.cs`, `tests/DockerExeTests.cs` | Tes perintah docker. `CliLiveTests.cs` berjalan ke VM |
 | `tests/UiTests.cs` | Membuka aplikasi sungguhan, menekan tombolnya, dan menyimpan gambar ke `artifacts/ui` |
 | `tests/UiActionTests.cs` | Tombol yang mengubah sesuatu, terminal, snapshot, dan daya VM |
 | `.editorconfig` | Aturan format kode |
-| `Directory.Build.props` | Pengaturan bersama kedua proyek |
+| `Directory.Build.props` | Pengaturan bersama semua proyek |
 | `artifacts/`, `dist/` | Hasil build, tidak disimpan di Git |
 
 Aplikasinya memakai pola MVVM. Kalau terbiasa dengan Laravel: View = Blade, ViewModel = controller, Service = service class.
@@ -106,6 +137,10 @@ Service utama:
 | `StatusService` | Membaca keadaan VM, container, dan alamat aplikasi |
 | `TunnelService` | Membuka port VM di Windows |
 | `SyncService`, `ProjectSync` | Menyalin file proyek ke VM |
+| `ProjectFinder`, `DockerCommandLine`, `ComposeEnvironment` | Menerjemahkan folder, argumen, dan variabel perintah docker ke VM |
+| `CliInstaller` | Memasang `docker.exe` dan PATH pengguna |
+
+`ViewModels/CliHost.cs` melayani `docker.exe` lewat named pipe yang hanya bisa dibuka akun Windows yang sama.
 
 Perintah VM hanya ditulis di `Services/`. ViewModel memanggil service, bukan menyusun perintah sendiri, dan tidak menyentuh jendela secara langsung (lewat `IDialogs`).
 

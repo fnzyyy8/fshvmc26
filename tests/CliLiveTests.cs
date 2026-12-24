@@ -1,0 +1,164 @@
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows.Threading;
+using VmControl;
+
+/// <summary>docker.exe sungguhan ke VM sungguhan, dengan aplikasi tanpa jendela dan pengaturan sementara.</summary>
+static partial class Tests
+{
+    /// <summary>Aplikasi tanpa jendela. Memakai satu thread tampilan seperti aslinya, karena CliHost bergantung padanya.</summary>
+    sealed class HeadlessApp : IDisposable
+    {
+        readonly Dispatcher ui;
+        readonly CliHost host;
+        public readonly AppState App;
+        public readonly FakeDialogs Dialogs = new FakeDialogs();
+
+        public HeadlessApp(string config)
+        {
+            var ready = new TaskCompletionSource<Dispatcher>();
+            var t = new Thread(() =>
+            {
+                var d = Dispatcher.CurrentDispatcher;
+                SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(d));
+                ready.SetResult(d);
+                Dispatcher.Run();
+            })
+            { IsBackground = true };
+            t.Start();
+            ui = ready.Task.Result;
+            (App, host) = ui.Invoke(() =>
+            {
+                var app = new AppState(AppConfig.Load(config), Dialogs);
+                app.Config.DockerTunnel = false;
+                app.Tunnels.UseWebPorts = false;
+                var h = new CliHost(app, CliProtocol.InstanceId(config));
+                h.Start();
+                return (app, h);
+            });
+        }
+
+        public T Get<T>(Func<AppState, T> read) => ui.Invoke(() => read(App));
+
+        public void Dispose()
+        {
+            ui.Invoke(() =>
+            {
+                host.Dispose();
+                App.Shutdown();
+            });
+            ui.InvokeShutdown();
+        }
+    }
+
+    static async Task<(int Code, string Out, string Err)> RunDocker(string config, string cwd, params string[] args)
+    {
+        using var p = Process.Start(DockerStart(config, cwd, args));
+        var output = p.StandardOutput.ReadToEndAsync();
+        var error = p.StandardError.ReadToEndAsync();
+        p.StandardInput.Close();
+        try
+        {
+            await p.WaitForExitAsync().WaitAsync(TimeSpan.FromMinutes(4));
+        }
+        catch (TimeoutException)
+        {
+            p.Kill();
+            return (-1, await output, "HABIS WAKTU " + await error);
+        }
+        return (p.ExitCode, (await output).Replace("\r", "").Trim(), (await error).Trim());
+    }
+
+    static async Task CliLive(SshClient ssh, string root, string name)
+    {
+        // Image apa pun yang sudah ada dan punya sh; tidak ada yang diunduh.
+        var image = (await ssh.Run("for i in $(docker image ls --format '{{.Repository}}:{{.Tag}}' | grep -v '<none>' | sort); do " +
+            "docker run --rm --pull never --network none --entrypoint sh $i -c true >/dev/null 2>&1 && echo $i && break; done", 180)).Out.Trim();
+        Ok(image != "", "image dengan sh tersedia di VM: " + image);
+        if (image == "")
+            return;
+
+        var config = Path.Combine(root, "cli", "config.json");
+        string a = Path.Combine(root, name + "-a"), b = Path.Combine(root, name + "-b"), api = Path.Combine(a, "Api");
+        foreach (var d in new[] { a, b })
+        {
+            Directory.CreateDirectory(Path.Combine(d, ".git"));
+            Directory.CreateDirectory(Path.Combine(d, "Api"));
+            File.WriteAllText(Path.Combine(d, "compose.yml"), "services:\n  uji:\n    image: " + image + "\n    pull_policy: never\n    init: true\n    network_mode: none\n" +
+                "    stop_grace_period: 1s\n    entrypoint: [\"sleep\", \"900\"]\n    working_dir: /app\n    volumes: [\".:/app:ro\"]\n");
+        }
+        File.WriteAllText(Path.Combine(a, "isi.txt"), "satu");
+        File.WriteAllText(Path.Combine(a, "hapus.txt"), "x");
+        File.WriteAllText(Path.Combine(b, "lama.yml"), "services:\n  lama:\n    build: .\n");
+        File.WriteAllText(Path.Combine(b, "Dockerfile"), "FROM " + image + "\nUSER root\nRUN sleep 300; echo " + name + "\n");
+        var pidsBefore = (await ssh.Run("ls /tmp/vmcontrol-*.pid 2>/dev/null")).Out.Split('\n');
+
+        try
+        {
+            using (var app = new HeadlessApp(config))
+            {
+                var r = await RunDocker(config, api, "compose", "up", "-d");
+                Ok(r.Code == 0, "docker compose up -d dari subfolder: " + r.Code + " " + r.Err);
+                var p = app.Get(x => x.Config.Projects.SingleOrDefault());
+                Ok(p?.WindowsDir == a && AppConfig.Load(config).Projects.Count == 1, "proyek terdaftar otomatis: " + p?.WindowsDir);
+                Ok(p != null && await Eventually(() => app.Get(x => x.ContainersOf(p)).Any(c => c.Running)), "container dikenali sebagai milik proyek");
+
+                File.WriteAllText(Path.Combine(a, "isi.txt"), "dua");
+                r = await RunDocker(config, a, "compose", "exec", "-T", "uji", "cat", "isi.txt");
+                Ok(r.Code == 0 && r.Out == "dua", "perubahan file langsung terlihat di container: " + r.Out + " " + r.Err);
+                r = await RunDocker(config, a, "compose", "exec", "-T", "uji", "sh", "-c", "exit 7");
+                Ok(r.Code == 7, "kode keluar diteruskan: " + r.Code);
+
+                var both = await Task.WhenAll(RunDocker(config, a, "compose", "ps", "-q"), RunDocker(config, b, "compose", "up", "-d"));
+                Ok(both.All(x => x.Code == 0) && both[0].Out != "", "dua proyek bersamaan: " + string.Join(" | ", both.Select(x => x.Code + " " + x.Err)));
+
+                using (var build = Process.Start(DockerStart(config, b, "compose", "-f", "lama.yml", "build")))
+                {
+                    _ = build.StandardOutput.ReadToEndAsync();
+                    _ = build.StandardError.ReadToEndAsync();
+                    build.StandardInput.Close();
+                    // Tanda [] mencegah pgrep menemukan dirinya sendiri.
+                    Func<Task<bool>> alive = async () => (await ssh.Run("pgrep -f 'sleep 300; echo [" + name[0] + "]" + name.Substring(1) + "'")).Out.Trim() != "";
+                    var limit = DateTime.UtcNow.AddSeconds(90);
+                    bool started = false;
+                    while (!started && !build.HasExited && DateTime.UtcNow < limit)
+                        started = await alive();
+                    build.Kill();
+                    var t0 = DateTime.UtcNow;
+                    bool left = true;
+                    while (left && DateTime.UtcNow - t0 < TimeSpan.FromSeconds(30))
+                        left = await alive();
+                    Ok(started && !left, "terminal ditutup saat build: prosesnya di VM berhenti dalam " + (int)(DateTime.UtcNow - t0).TotalSeconds + " detik (sempat berjalan: " + started + ")");
+                }
+            }
+
+            File.Delete(Path.Combine(a, "hapus.txt")); // selama aplikasi tertutup
+            using (var app = new HeadlessApp(config))
+            {
+                var r = await RunDocker(config, a, "compose", "exec", "-T", "uji", "ls");
+                Ok(r.Code == 0 && r.Out.Contains("isi.txt") && !r.Out.Contains("hapus.txt"), "file yang dihapus saat aplikasi tertutup hilang dari container: " + r.Out.Replace("\n", " ") + " " + r.Err);
+                foreach (var d in new[] { a, b })
+                {
+                    r = await RunDocker(config, d, "compose", "down", "-v");
+                    Ok(r.Code == 0, "docker compose down: " + r.Code + " " + r.Err);
+                }
+                Ok(app.Dialogs.Notified.Count == 0, "down dari terminal tidak memunculkan peringatan");
+            }
+
+            string[] pids = null;
+            for (int i = 0; i < 20 && (pids == null || pids.Length > 0); i++)
+                pids = (await ssh.Run("sleep 1; ls /tmp/vmcontrol-*.pid 2>/dev/null")).Out.Split('\n').Except(pidsBefore).ToArray();
+            Ok(pids.Length == 0, "tidak ada file PID tertinggal: " + string.Join(" ", pids));
+        }
+        finally
+        {
+            await ssh.Run("docker ps -aq --filter label=com.docker.compose.project=" + name + "-a | xargs -r docker rm -f; " +
+                "docker ps -aq --filter label=com.docker.compose.project=" + name + "-b | xargs -r docker rm -f; " +
+                "rm -rf -- /home/dev/" + name + "-a /home/dev/" + name + "-b", 90);
+        }
+    }
+}
