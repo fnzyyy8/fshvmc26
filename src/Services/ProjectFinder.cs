@@ -31,7 +31,7 @@ public static class ProjectFinder
         if (TooBroad(root))
             throw new InvalidOperationException("Folder " + root + " terlalu luas untuk dijadikan proyek. Pindahkan proyek ke folder tersendiri, lalu ulangi dari sana.");
 
-        var project = new ProjectConfig { WindowsDir = root, Exclude = ".git", FirstCopyOnly = "" };
+        var project = new ProjectConfig { WindowsDir = root, Exclude = ".git", FirstCopyOnly = "", UseGitIgnore = true };
         Name(config, project, Path.GetFileName(root));
         return new ProjectMatch(project, true, ToVm(project, dir));
     }

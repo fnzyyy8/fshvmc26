@@ -29,6 +29,7 @@ public partial class ProjectEditViewModel : ObservableObject
         Ports = p.Ports;
         Exclude = p.Exclude;
         FirstCopyOnly = p.FirstCopyOnly;
+        UseGitIgnore = p.UseGitIgnore;
         AutoSync = p.AutoSync;
         AutoStart = p.AutoStart;
     }
@@ -42,6 +43,7 @@ public partial class ProjectEditViewModel : ObservableObject
     [ObservableProperty] public partial string Ports { get; set; }
     [ObservableProperty] public partial string Exclude { get; set; }
     [ObservableProperty] public partial string FirstCopyOnly { get; set; }
+    [ObservableProperty] public partial bool UseGitIgnore { get; set; }
     [ObservableProperty] public partial bool AutoSync { get; set; }
     [ObservableProperty] public partial bool AutoStart { get; set; }
     [ObservableProperty] public partial string Error { get; set; }
@@ -76,6 +78,7 @@ public partial class ProjectEditViewModel : ObservableObject
         p.Ports = Trim(Ports);
         p.Exclude = Exclude ?? "";
         p.FirstCopyOnly = FirstCopyOnly ?? "";
+        p.UseGitIgnore = UseGitIgnore;
         p.AutoSync = AutoSync;
         p.AutoStart = AutoStart;
         var others = config.Projects.Where(x => x != original).ToList();

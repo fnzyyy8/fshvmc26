@@ -22,6 +22,7 @@
     <TextBox Text="{Binding Exclude, UpdateSourceTrigger=PropertyChanged}" Margin="0,4,0,10"/>
     <TextBlock>Salin hanya saat pertama kali</TextBlock>
     <TextBox Text="{Binding FirstCopyOnly, UpdateSourceTrigger=PropertyChanged}" Margin="0,4,0,6"/>
+    <CheckBox IsChecked="{Binding UseGitIgnore}">Lewati folder yang ada di .gitignore</CheckBox>
     <CheckBox IsChecked="{Binding AutoSync}">Sinkronkan perubahan ke VM secara otomatis</CheckBox>
     <CheckBox IsChecked="{Binding AutoStart}">Jalankan proyek ini saat tombol Start ditekan</CheckBox>
     <TextBlock Text="{Binding Error}" Foreground="#B3261E" TextWrapping="Wrap" Margin="0,6,0,6"/>

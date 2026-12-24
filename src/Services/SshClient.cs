@@ -19,6 +19,7 @@ public class SshClient
     public SshClient(AppConfig cfg) { Cfg = cfg; }
 
     public string User => Cfg.User;
+    public string DataDir => Cfg.DataDir;
     public string Key => Path.Combine(Cfg.QemuDir, "vm", "id_ed25519");
 
     public string Options(bool batch)

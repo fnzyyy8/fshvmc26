@@ -16,6 +16,7 @@ static partial class Tests
         Finder();
         CommandLine();
         Environments();
+        SyncRules();
         await Task.CompletedTask;
     }
 

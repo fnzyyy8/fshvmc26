@@ -32,6 +32,20 @@ public class SyncService : IDisposable
         return Task.Run(() => s.Full(force));
     }
 
+    /// <summary>Memastikan isi VM sama dengan Windows sebelum perintah docker berjalan.</summary>
+    public Task<SyncResult> Flush(ProjectConfig p, System.Threading.CancellationToken ct = default)
+    {
+        var s = Of(p);
+        return Task.Run(() => s.Flush(ct));
+    }
+
+    /// <summary>Ukuran salinan pertama.</summary>
+    public Task<(int Files, long Bytes)> Measure(ProjectConfig p)
+    {
+        var s = Of(p);
+        return Task.Run(() => s.Measure());
+    }
+
     /// <summary>Mengirim perubahan file sejak panggilan terakhir.</summary>
     public Task Pump(ProjectConfig p)
     {

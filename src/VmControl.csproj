@@ -20,6 +20,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Tests" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="Ignore" Version="0.2.1" />
     <EmbeddedResource Include="..\assets\app.ico" LogicalName="app.ico" />
   </ItemGroup>
 </Project>

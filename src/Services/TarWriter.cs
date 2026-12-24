@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Text;
 
@@ -10,6 +11,8 @@ public class TarWriter
     readonly Stream o;
     readonly byte[] buf = new byte[131072];
     public TarWriter(Stream output) { o = output; }
+    /// <summary>Skrip yang baris pertamanya berakhiran CRLF. Linux gagal menjalankannya.</summary>
+    public List<string> CrlfScripts { get; } = new List<string>();
 
     /// <summary>false jika file hilang atau terkunci saat dibaca.</summary>
     public bool Add(string rel, string path)
@@ -27,6 +30,9 @@ public class TarWriter
             long mtime = (long)(File.GetLastWriteTimeUtc(path) - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalSeconds;
             int n = f.Read(buf, 0, buf.Length);
             bool exec = n > 1 && buf[0] == '#' && buf[1] == '!';
+            int eol = exec ? Array.IndexOf(buf, (byte)'\n', 0, n) : -1;
+            if (eol > 0 && buf[eol - 1] == '\r')
+                CrlfScripts.Add(rel);
             var name = Encoding.UTF8.GetBytes(rel);
             if (name.Length > 99 || name.Length != rel.Length || size >= 8L << 30)
             {

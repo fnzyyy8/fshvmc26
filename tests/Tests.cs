@@ -302,6 +302,7 @@ static partial class Tests
                 await sync.Pump();
                 Ok((await ssh.Run("cd " + p.VmDir + "; cat live.txt sub/dalam/z.txt; ls hapus.txt node_modules 2>/dev/null")).Out.Trim() == "livez", "perubahan langsung: kirim, hapus, subfolder");
             }
+            await SyncGit(ssh, root, "/home/dev/" + name + "/git");
             using (var t = new TunnelService(cfg, ssh) { UseWebPorts = false })
             {
                 var ct = new CancellationTokenSource();

@@ -26,6 +26,8 @@ public class ProjectConfig
     public string Exclude { get; set; }
     /// <summary>Hanya disalin saat folder di VM belum ada.</summary>
     public string FirstCopyOnly { get; set; }
+    /// <summary>Lewati folder yang diabaikan .gitignore, dan hapus di VM file yang dihapus di Windows. Mati untuk proyek lama.</summary>
+    public bool UseGitIgnore { get; set; }
 
     public ProjectConfig()
     {

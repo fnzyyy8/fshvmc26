@@ -18,6 +18,12 @@ public class FileEntry
 public class SyncResult
 {
     public int Sent; public List<string> Conflicts = new List<string>();
+    /// <summary>File terkunci yang tidak bisa dibaca.</summary>
+    public List<string> Missed = new List<string>();
+    /// <summary>Dihapus di Windows, tetapi dibiarkan di VM karena sudah diubah di sana.</summary>
+    public List<string> Kept = new List<string>();
+    public List<string> CrlfScripts = new List<string>();
+    public int Deleted;
 }
 
 /// <summary>Menyalin satu proyek dari Windows ke VM. Arahnya hanya Windows ke VM.</summary>
@@ -30,6 +36,8 @@ public class ProjectSync : IDisposable
     readonly SemaphoreSlim gate = new SemaphoreSlim(1, 1);
     readonly Dictionary<string, DateTime> pending = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
     FileSystemWatcher watcher;
+    readonly SyncRecord record;
+    volatile GitIgnore git;
     volatile bool needFull, disposed;
     public volatile string State = "Belum disinkronkan";
     public bool Watching => watcher != null;
@@ -41,6 +49,8 @@ public class ProjectSync : IDisposable
         this.log = log;
         exclude = ProjectConfig.Split(p.Exclude);
         firstOnly = ProjectConfig.Split(p.FirstCopyOnly);
+        if (p.UseGitIgnore)
+            record = SyncRecord.Load(Path.Combine(client.DataDir, "sync", p.VmDir.Trim('/').Replace('/', '_') + ".json"));
     }
 
     string Src => P.WindowsDir.TrimEnd('\\', '/');
@@ -74,6 +84,8 @@ public class ProjectSync : IDisposable
             if ((e.Attributes & FileAttributes.ReparsePoint) != 0 || Matches(rel, skip))
                 continue;
             var f = e as FileInfo;
+            if (f == null && git != null && git.SkipsFolder(rel))
+                continue;
             if (f != null)
                 into[rel] = new FileEntry { Size = f.Length, Mtime = Unix(f.LastWriteTimeUtc) };
             else
@@ -90,7 +102,9 @@ public class ProjectSync : IDisposable
         {
             State = "Membandingkan file...";
             needFull = false;
-            var prune = string.Join(" -o ", exclude.Select(x => x.StartsWith("/") ? "-path " + Shell.Quote("." + x.TrimEnd('/')) : "-name " + Shell.Quote(x)));
+            LoadRules();
+            Func<string, string> named = x => x.StartsWith("/") ? "-path " + Shell.Quote("." + x.TrimEnd('/')) : "-name " + Shell.Quote(x);
+            var prune = string.Join(" -o ", exclude.Select(named).Concat(git == null ? new string[0] : git.LiteralFolders.Select(x => "-type d " + named(x))));
             var find = "cd " + Shell.Quote(P.VmDir) + " 2>/dev/null || { echo '@@NODIR'; exit 0; }\n" +
                 "find . " + (prune.Length > 0 ? "\\( " + prune + " \\) -prune -o " : "") + "-type f -printf '%P\\t%s\\t%T@\\n' 2>/dev/null\necho '@@END'";
             var r = await client.Run(find, 180);
@@ -111,10 +125,26 @@ public class ProjectSync : IDisposable
 
             var res = new SyncResult();
             var send = Plan(local, remote, force, out List<string> newer);
+            if (record != null)
+            {
+                if (noDir || !record.Source.Equals(Src, StringComparison.OrdinalIgnoreCase))
+                    record.Files.Clear();
+                record.Source = Src;
+                // Versi VM masih sama dengan yang terakhir dikirim, jadi perubahan di Windows aman dikirim berapa pun selisih jamnya.
+                var changed = local.Where(l => record.Files.TryGetValue(l.Key, out FileEntry was) && remote.TryGetValue(l.Key, out FileEntry vm) && SyncRecord.Same(was, vm)
+                    && (was.Size != l.Value.Size || Math.Abs(was.Mtime - l.Value.Mtime) > 0.001)).Select(l => l.Key).ToHashSet();
+                newer.RemoveAll(changed.Contains);
+                send = send.Union(changed).ToList();
+                var gone = record.Deleted(local, remote, f => Skipped(f, skip), out List<string> kept);
+                res.Deleted = await Delete(gone, local);
+                res.Kept = kept;
+            }
             if (newer.Count > 0)
                 res.Conflicts = await ReallyDifferent(newer);
-            await Send(send);
-            res.Sent = send.Count;
+            await Send(send, res);
+            res.Sent = send.Count - res.Missed.Count;
+            if (record != null)
+                Remember(local, remote, send, res, newer);
             State = "Sinkron " + DateTime.Now.ToString("HH:mm:ss") + (res.Conflicts.Count > 0 ? " (" + res.Conflicts.Count + " file lebih baru di VM)" : "");
             return res;
         }
@@ -196,7 +226,7 @@ public class ProjectSync : IDisposable
             yield return cur;
     }
 
-    async Task Send(List<string> files)
+    async Task Send(List<string> files, SyncResult res)
     {
         if (files.Count == 0)
             return;
@@ -204,12 +234,15 @@ public class ProjectSync : IDisposable
         List<string> missed = null;
         for (int attempt = 1; missed == null; attempt++)
         {
-            missed = await Task.Run(() => Pipe(files, attempt == 4));
+            res.CrlfScripts.Clear();
+            missed = await Task.Run(() => Pipe(files, attempt == 4, res.CrlfScripts));
             if (missed == null)
                 await Task.Delay(500 * attempt);
         }
+        missed.RemoveAll(m => !File.Exists(Path.Combine(Src, m.Replace('/', '\\')))); // terhapus di tengah pengiriman
         if (missed.Count == 0)
             return;
+        res.Missed = missed;
         // File terkunci sesaat (editor, antivirus): coba lagi lewat antrean.
         lock (pending)
             foreach (var m in missed)
@@ -218,7 +251,7 @@ public class ProjectSync : IDisposable
     }
 
     /// <summary>null jika koneksi ditolak sebelum login dan boleh diulang.</summary>
-    List<string> Pipe(List<string> files, bool last)
+    List<string> Pipe(List<string> files, bool last, List<string> crlf)
     {
         var missed = new List<string>();
         var remote = SshClient.RemoteCommand("mkdir -p " + Shell.Quote(P.VmDir) + " && tar --warning=no-timestamp -xf - -C " + Shell.Quote(P.VmDir), false);
@@ -235,6 +268,7 @@ public class ProjectSync : IDisposable
                     if (!tar.Add(f, Path.Combine(Src, f.Replace('/', '\\'))))
                         missed.Add(f);
                 tar.Finish();
+                crlf.AddRange(tar.CrlfScripts);
                 ssh.StandardInput.Close();
             }
             catch (IOException)
@@ -258,6 +292,113 @@ public class ProjectSync : IDisposable
             throw new Exception("Folder VM tidak aman untuk sinkronisasi: " + P.VmDir);
         if (!Directory.Exists(Src))
             throw new DirectoryNotFoundException("Folder Windows tidak ditemukan: " + Src);
+    }
+
+    void LoadRules() => git = P.UseGitIgnore ? GitIgnore.Load(Src) : null;
+
+    static string Parent(string rel)
+    {
+        int i = rel.LastIndexOf('/');
+        return i < 0 ? "" : rel.Substring(0, i);
+    }
+
+    bool Skipped(string file, List<string> patterns) => Matches(file, patterns) || git != null && git.SkipsFolder(Parent(file));
+
+    /// <summary>Hanya file yang benar-benar sudah tidak ada di Windows. Folder yang menjadi kosong ikut dihapus.</summary>
+    async Task<int> Delete(List<string> files, Dictionary<string, FileEntry> local)
+    {
+        // Nama yang hanya berganti huruf besar-kecil masih "ada" bagi Windows, tetapi file lamanya di Linux harus dihapus.
+        var names = new HashSet<string>(local.Keys, StringComparer.OrdinalIgnoreCase);
+        files = files.Where(f => names.Contains(f) || !File.Exists(Path.Combine(Src, f.Replace('/', '\\')))).ToList();
+        if (files.Count == 0 || !Directory.Exists(Src))
+            return 0;
+        foreach (var c in Chunks(files, 8000))
+        {
+            var r = await client.Run("cd " + Shell.Quote(P.VmDir) + " && rm -f -- " + string.Join(" ", c.Select(x => Shell.Quote("./" + x))), 60);
+            if (!r.Ok)
+                throw new Exception("Gagal menghapus di VM: " + r.Message);
+        }
+        var folders = new HashSet<string>();
+        foreach (var f in files)
+            for (var d = Parent(f); d.Length > 0 && !Directory.Exists(Path.Combine(Src, d.Replace('/', '\\'))); d = Parent(d))
+                folders.Add(d);
+        foreach (var c in Chunks(folders.OrderByDescending(d => d.Count(x => x == '/')), 8000))
+            await client.Run("cd " + Shell.Quote(P.VmDir) + " && rmdir -- " + string.Join(" ", c.Select(x => Shell.Quote("./" + x))) + " 2>/dev/null", 60);
+        return files.Count;
+    }
+
+    /// <summary>Mencatat semua yang sekarang pasti sama. File yang dibiarkan di VM keluar dari catatan, jadi cukup diberitahukan sekali.</summary>
+    void Remember(Dictionary<string, FileEntry> local, Dictionary<string, FileEntry> remote, List<string> sent, SyncResult res, List<string> newer)
+    {
+        var pushed = sent.ToHashSet();
+        var unsure = res.Missed.Concat(res.Conflicts).ToHashSet();
+        var sameContent = newer.ToHashSet();
+        foreach (var l in local)
+            if (!unsure.Contains(l.Key))
+                record.Files[l.Key] = sameContent.Contains(l.Key) && !pushed.Contains(l.Key) ? remote[l.Key] : l.Value;
+        foreach (var f in record.Files.Keys.Where(f => !local.ContainsKey(f)).ToList())
+            record.Files.Remove(f);
+        record.Save();
+    }
+
+    /// <summary>Path index.lock selama Git mengubah folder kerja, selain itu null.</summary>
+    public static string GitLock(string root)
+    {
+        var git = Path.Combine(root, ".git");
+        if (File.Exists(git))
+        {
+            // Worktree dan submodule: isinya "gitdir: path".
+            var line = File.ReadAllText(git).Trim();
+            if (!line.StartsWith("gitdir:"))
+                return null;
+            git = Path.GetFullPath(Path.Combine(root, line.Substring(7).Trim()));
+        }
+        var file = Path.Combine(git, "index.lock");
+        return File.Exists(file) ? file : null;
+    }
+
+    /// <summary>Setelah ini isi VM sama dengan Windows, atau perbedaannya disebutkan di hasilnya.</summary>
+    public async Task<SyncResult> Flush(CancellationToken ct = default)
+    {
+        Guard();
+        var limit = DateTime.UtcNow.AddSeconds(60);
+        for (string file; (file = GitLock(Src)) != null; await Task.Delay(200, ct))
+            if (DateTime.UtcNow > limit)
+                throw new Exception("Git masih bekerja di folder ini (" + file + "). Tunggu sampai selesai, lalu ulangi. Jika tidak ada Git yang berjalan, hapus file itu.");
+        List<string> due;
+        lock (pending)
+        {
+            due = pending.Keys.ToList();
+            pending.Clear();
+        }
+        var first = new SyncResult();
+        try
+        {
+            if (due.Count > 0)
+                first = await Apply(due);
+            var r = await Full(false);
+            r.Sent += first.Sent;
+            r.Missed = r.Missed.Union(first.Missed).ToList();
+            r.CrlfScripts = r.CrlfScripts.Union(first.CrlfScripts).ToList();
+            return r;
+        }
+        catch
+        {
+            lock (pending)
+                foreach (var d in due)
+                    pending.TryAdd(d, DateTime.UtcNow);
+            throw;
+        }
+    }
+
+    /// <summary>Ukuran salinan pertama.</summary>
+    public (int Files, long Bytes) Measure()
+    {
+        Guard();
+        LoadRules();
+        var local = new Dictionary<string, FileEntry>(StringComparer.Ordinal);
+        ListDir("", exclude, local);
+        return (local.Count, local.Values.Sum(f => f.Size));
     }
 
     // ---------- pantau perubahan ----------
@@ -290,6 +431,17 @@ public class ProjectSync : IDisposable
         var rel = full.Substring(Src.Length + 1).Replace('\\', '/');
         if (Matches(rel, exclude) || Matches(rel, firstOnly))
             return;
+        var g = git;
+        if (g != null && g.SkipsFolder(Parent(rel)))
+            return;
+        // Penghapusan memakai catatan: rm -rf satu folder bisa ikut menghapus dependensi yang hanya ada di VM.
+        if (record != null && (rel == ".gitignore" || rel.EndsWith("/.gitignore") || !File.Exists(full)))
+        {
+            if (!Directory.Exists(full))
+                needFull = true;
+            else if (g != null && g.SkipsFolder(rel))
+                return;
+        }
         lock (pending)
             pending[rel] = DateTime.UtcNow;
     }
@@ -299,6 +451,11 @@ public class ProjectSync : IDisposable
     {
         if (disposed || watcher == null)
             return;
+        if (GitLock(Src) != null)
+        {
+            State = "Menunggu Git selesai";
+            return;
+        }
         List<string> due;
         lock (pending)
         {
@@ -314,7 +471,7 @@ public class ProjectSync : IDisposable
             if (needFull)
             {
                 var r = await Full(false);
-                log(P.Name + ": " + r.Sent + " file dikirim ke VM" + (r.Conflicts.Count > 0
+                log(P.Name + ": " + r.Sent + " file dikirim ke VM" + (r.Deleted > 0 ? ", " + r.Deleted + " dihapus" : "") + (r.Conflicts.Count > 0
                     ? "; " + r.Conflicts.Count + " file tidak ditimpa karena lebih baru di VM: " + string.Join(", ", r.Conflicts.Take(5)) : "") + ".");
             }
         }
@@ -329,21 +486,27 @@ public class ProjectSync : IDisposable
         }
     }
 
-    async Task Apply(List<string> due)
+    async Task<SyncResult> Apply(List<string> due)
     {
         Guard();
         await gate.WaitAsync();
         try
         {
             var send = new Dictionary<string, FileEntry>(StringComparer.Ordinal);
+            var res = new SyncResult();
             var gone = new List<string>();
             foreach (var rel in due)
             {
                 var full = Path.Combine(Src, rel.Replace('/', '\\'));
                 if (File.Exists(full))
-                    send[rel] = null;
+                {
+                    var f = new FileInfo(full);
+                    send[rel] = new FileEntry { Size = f.Length, Mtime = Unix(f.LastWriteTimeUtc) };
+                }
                 else if (Directory.Exists(full))
                     ListDir(rel, exclude.Concat(firstOnly).ToList(), send);
+                else if (record != null)
+                    needFull = true;
                 else
                     gone.Add(rel);
             }
@@ -355,10 +518,18 @@ public class ProjectSync : IDisposable
                     if (!r.Ok)
                         throw new Exception("Gagal menghapus di VM: " + r.Message);
                 }
-            await Send(send.Keys.ToList());
+            await Send(send.Keys.ToList(), res);
+            if (record != null && send.Count > 0)
+            {
+                foreach (var s in send)
+                    if (!res.Missed.Contains(s.Key))
+                        record.Files[s.Key] = s.Value;
+                record.Save();
+            }
             State = "Sinkron " + DateTime.Now.ToString("HH:mm:ss");
             log(P.Name + ": " + send.Count + " file dikirim, " + gone.Count + " dihapus" +
                 (due.Count <= 3 ? " (" + string.Join(", ", due) + ")" : "") + ".");
+            return res;
         }
         finally { gate.Release(); }
     }
