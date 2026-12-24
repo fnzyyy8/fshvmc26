@@ -58,3 +58,68 @@ Tiap pilihan: VM dimatikan rapi dan dinyalakan lima kali, lalu BUKU dibangun sek
 ### Step 5: keputusan
 
 Semua baris Step 2 lulus di ketiga terminal, jadi Task 1.8 tetap memakai `ssh.exe` tanpa pseudo-terminal (ConPTY), dan tahap 1 boleh dimulai. Step 4 menentukan bawaan tahap 4, bukan syarat tahap 1.
+
+## 0B: Hak akses file
+
+Status: selesai, 25 Desember 2026. Diuji dengan image `alpine` pada folder yang dipasang ke `/app`.
+
+| Operasi | Tanpa pengaturan | `chmod -R a+rwX` | `chmod` dan default ACL |
+| --- | --- | --- | --- |
+| Container root membuat, mengubah, menghapus | berhasil | berhasil | berhasil |
+| Container `--user 1234` membuat, mengubah, menghapus | **gagal** | berhasil | berhasil |
+| `dev` menimpa file buatan container | berhasil | berhasil | berhasil |
+| `dev` menulis dan menghapus di dalam folder buatan container | **gagal** (folder milik root) | **gagal** | berhasil |
+| Container `--user 1234` mengubah file yang baru dikirim `tar` | **gagal** | **gagal** | **gagal** |
+
+`sudo -n tar` selalu bisa menimpa, tetapi tidak memperbaiki baris terakhir. Penyebabnya `tar` membawa izin asli file (`rw-rw-r--`), yang mengalahkan default ACL.
+
+**Yang dipakai di tahap 3**, dan sudah diuji berhasil untuk container root maupun `--user 1234`, tanpa `sudo`:
+
+1. Akar proyek: `chmod a+rwX` dan `setfacl -d -m o::rwX` sebelum salinan pertama. Subfolder mewarisinya.
+2. Pengiriman: file dikirim dengan izin `a+rwX`, dan `tar` di VM dijalankan dengan `umask 000`.
+
+Untuk proyek lama, keduanya harus diterapkan ke seluruh isi folder. File milik root yang sudah ada memerlukan `sudo`. Program yang sengaja membuat file dengan izin ketat tetap bisa menghasilkan file yang tidak bisa ditulis pengguna lain; ini tidak diuji.
+
+## 0E: SSH.NET
+
+Status: selesai, 25 Desember 2026, SSH.NET 2026.0.1. **Tidak lulus penuh:** perintahnya jauh lebih cepat, tetapi tunnel port-nya kadang memutus respons.
+
+| Yang diukur | `ssh.exe` | SSH.NET |
+| --- | --- | --- |
+| 20 perintah `true` (nilai tengah) | 1.179 ms | **31 ms**, setelah login sekali 778 ms |
+| 24 permintaan HTTP bersamaan (200 KB), 15 putaran | **360 dari 360** | 346 dari 360 |
+| Waktu tiap putaran | 1,4 sampai 2,6 detik | 0,5 sampai 4,5 detik |
+
+- Semua kegagalan berbunyi `The response ended prematurely`. Pada dua uji pendek sebelumnya hasilnya 118 dan 115 dari 120, sedangkan `ssh.exe` tidak pernah gagal. Tiga putaran pertama, sesuai langkah rencana, kebetulan lulus semua.
+- Koneksi yang ditutup langsung terdeteksi, dan tersambung lagi dalam 1,1 detik.
+- Jaringan yang diam **tidak** terdeteksi dalam 30 detik walaupun `KeepAliveInterval` 5 detik. Perintah dengan `CommandTimeout` 5 detik baru gagal setelah 15 detik.
+
+Pemutusan ditiru di perantara lokal di Windows, bukan dengan mematikan jaringan VM.
+
+**Saran:** pakai SSH.NET hanya untuk perintah latar, dengan perintah kecil berbatas waktu untuk memeriksa koneksi. Port tetap lewat `ssh.exe`. Menurut rencana semula, Task 2.1 dilewati jika uji ini gagal, jadi pembagian ini perlu diputuskan sebelum tahap 2.
+
+## 0C: Kunci SSH saat booting pertama
+
+Status: **lulus dengan cara pertama (ISO)**, setelah satu perbaikan. 25 Desember 2026.
+
+Diuji dengan image cloud resmi Ubuntu 24.04 (`https://cloud-images.ubuntu.com/releases/noble/release/ubuntu-24.04-server-cloudimg-amd64.img`, 608 MB, SHA256 cocok), disk baru 10 GB, 2 CPU, RAM 2 GB, dan port 2299.
+
+| Yang diuji | Hasil |
+| --- | --- |
+| Booting pertama dengan ISO: login memakai kunci baru | berhasil setelah 98 detik |
+| `cloud-init status` dan sumbernya | `done`, `nocloud` |
+| Akun `dev` | password terkunci, `sudo` tanpa password berjalan |
+| Login password SSH | mati |
+| Booting kedua tanpa ISO | berhasil setelah 66 detik |
+
+**Perbaikan yang wajib dibawa ke Task 4.3:** ISO buatan `CDBuilder` 1.0.93 dengan `UseJoliet = true` tidak dikenali cloud-init. Sisa label Joliet diisi byte `20 20`, yang dalam UTF-16 adalah `†`, sehingga Linux membaca labelnya `CIDATA††††`. Kunci tidak terpasang dan tidak ada pesan kesalahan.
+
+- Perbaikannya: setelah ISO dibuat, tulis ulang 32 byte di posisi 17 × 2048 + 40 dengan `CIDATA` yang diisi spasi UTF-16BE.
+- Mematikan Joliet tidak membantu, karena nama filenya berubah menjadi `user_data` dan `meta_data`.
+- Buat tes yang membaca kembali label itu, supaya perubahan di paketnya ketahuan.
+
+Cara kedua (server HTTP lokal) tidak diuji karena tidak diperlukan.
+
+## 0D: Laptop baru
+
+Dilewati atas permintaan pengguna. Belum diketahui apakah laptop lain mengizinkan program dari folder pengguna, jadi uji ini tetap perlu sebelum aplikasi dibagikan ke tim.
