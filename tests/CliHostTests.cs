@@ -1,0 +1,126 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.IO.Pipes;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using VmControl;
+
+/// <summary>Pelayan perintah docker, lewat pipe sungguhan dan tanpa VM.</summary>
+static partial class Tests
+{
+    /// <summary>Berperan sebagai docker.exe: mengirim satu permintaan, lalu mengumpulkan balasan sampai fail, done, atau run.</summary>
+    static async Task<CliMessage> Ask(string pipe, string cwd, int version, params string[] args)
+    {
+        using var stop = new CancellationTokenSource(20000);
+        using var c = new NamedPipeClientStream(".", pipe, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        await c.ConnectAsync(stop.Token);
+        await CliProtocol.Write(c, new CliMessage { Type = "request", Version = version, Args = args, Cwd = cwd, Env = new Dictionary<string, string>() }, stop.Token);
+        using var r = new StreamReader(c);
+        for (CliMessage m; (m = await CliProtocol.Read(r, stop.Token)) != null;)
+            if (m.Type != "info")
+                return m;
+        return null;
+    }
+
+    static async Task Host()
+    {
+        Ok(CliHost.Script("/home/dev/a b", new[] { "compose", "up", "it's" }, new Dictionary<string, string> { ["TAG"] = "v 2" }, "x1").EndsWith(
+            "mkdir -p '/home/dev/a b' && cd '/home/dev/a b' && exec env 'TAG=v 2' docker 'compose' 'up' 'it'\\''s'"), "skrip VM dikutip aman");
+        Ok(!SshClient.TerminalCommand("x").Contains("setsid"), "perintah terminal tetap terhubung ke Ctrl+C");
+
+        var root = TempDir();
+        try
+        {
+            foreach (var d in new[] { @"toko\.git", @"toko\api", "kosong", @"lama" })
+                Directory.CreateDirectory(Path.Combine(root, d));
+            var c = AppConfig.Load(Path.Combine(root, "data", "config.json"));
+            c.SshPort = 1; // tidak pernah menyentuh VM sungguhan
+            c.QemuDir = root;
+            c.Projects.Add(new ProjectConfig { Name = "Lama", WindowsDir = Path.Combine(root, "lama"), VmDir = "/home/dev/lama", ComposeFiles = "a.yml, b.yml" });
+            var ui = new FakeDialogs();
+            var app = new AppState(c, ui);
+            var pipe = CliProtocol.InstanceId(c.FilePath);
+            Ok(pipe == CliProtocol.InstanceId(c.FilePath.ToUpperInvariant()) && pipe != CliProtocol.InstanceId(c.FilePath + "x"), "nama pipe tetap untuk setelan yang sama");
+            var toko = Path.Combine(root, "toko");
+            using (var host = new CliHost(app, pipe))
+            {
+                host.Start();
+                var m = await Ask(pipe, toko, 99, "ps");
+                Ok(m.Type == "fail" && m.Text.Contains("buka ulang VM Control"), "versi berbeda ditolak: " + m.Text);
+                m = await Ask(pipe, Path.Combine(root, "kosong"), 1, "compose", "up");
+                Ok(m.Type == "fail" && m.Text.Contains("kosong"), "folder tanpa penanda ditolak: " + m.Text);
+                m = await Ask(pipe, toko, 1, "run", "-v", @"D:\lain:/x", "y");
+                Ok(m.Type == "fail" && m.Text.Contains(@"D:\lain"), "volume di luar proyek ditolak: " + m.Text);
+                m = await Ask(pipe, toko, 1, "ps");
+                Ok(m.Type == "fail" && m.Text.Contains("QEMU tidak ditemukan") && app.Power == PowerPhase.None && app.IsIdle, "VM gagal menyala dijelaskan: " + m.Text);
+                Ok(c.Projects.Count == 1, "perintah yang gagal sebelum VM siap tidak mendaftarkan proyek");
+                app.Power = PowerPhase.Stopping;
+                m = await Ask(pipe, toko, 1, "ps");
+                Ok(m.Type == "fail" && m.Text.Contains("VM sedang dimatikan"), "VM yang sedang dimatikan: " + m.Text);
+                app.Power = PowerPhase.None;
+
+                var both = await Task.WhenAll(Ask(pipe, Path.Combine(root, "kosong"), 1, "build", "."), Ask(pipe, Path.Combine(root, "kosong"), 1, "compose", "ps"));
+                Ok(both.All(x => x != null && x.Type == "fail"), "dua terminal bersamaan sama-sama dijawab");
+
+                app.Power = PowerPhase.Starting; // permintaan menunggu VM sampai kliennya pergi
+                using (var gone = new NamedPipeClientStream(".", pipe, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly))
+                {
+                    await gone.ConnectAsync(5000);
+                    await CliProtocol.Write(gone, new CliMessage { Type = "request", Version = 1, Args = new[] { "ps" }, Cwd = toko }, default);
+                    Ok(await Eventually(() => app.ActiveCommands == 1), "perintah yang berjalan dihitung");
+                }
+                Ok(await Eventually(() => app.ActiveCommands == 0), "terminal yang ditutup tidak dihitung lagi");
+                app.Power = PowerPhase.None;
+                Ok((await Ask(pipe, toko, 99, "ps")).Type == "fail", "klien berikutnya tetap dilayani");
+            }
+
+            ui.Notified.Clear(); // berisi kegagalan menyalakan VM di atas
+            app.Observe(S(In("toko", "toko-web", "running")), true);
+            using (app.BeginCommand(true))
+                app.Observe(S(), true);
+            app.Observe(S(), true);
+            Ok(ui.Notified.Count == 0, "compose down dari terminal tidak memunculkan peringatan");
+            app.Observe(S(In("toko", "toko-web", "running")), true);
+            app.Observe(S(), true);
+            Ok(ui.Notified.Count == 1 && app.ActiveCommands == 0, "container yang hilang sendiri tetap dilaporkan");
+
+            Resolve(c, root);
+            app.Shutdown();
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
+    static async Task<bool> Eventually(Func<bool> done)
+    {
+        for (int i = 0; i < 100 && !done(); i++)
+            await Task.Delay(50);
+        return done();
+    }
+
+    static void Resolve(AppConfig c, string root)
+    {
+        var toko = Path.Combine(root, "toko");
+        var none = new Dictionary<string, string>();
+        Func<string, Dictionary<string, string>, string[], CliPlan> plan = (cwd, env, args) => CliPlan.Create(c, args, cwd, env);
+        var p = plan(Path.Combine(toko, "API"), none, new[] { "compose", "-f", @"..\dev.yml", "up" });
+        Ok(p.VmPath == "/home/dev/toko/api" && p.Match.IsNew && string.Join(" ", p.Args) == "compose -f /home/dev/toko/dev.yml up", "path relatif dihitung dari folder terminal: " + string.Join(" ", p.Args));
+        p = plan(toko, none, new[] { "cp", @".\api\.", "app:/x" });
+        Ok(p.Args[1] == "/home/dev/toko/api/.", "akhiran titik pada cp dipertahankan: " + p.Args[1]);
+        p = plan(toko, none, new[] { "ps" });
+        Ok(p.Match == null && p.VmPath == "/home/dev", "perintah tanpa folder tidak memakai proyek");
+
+        File.WriteAllText(Path.Combine(root, "lama", "a.yml"), "x: ${TAG}");
+        var lama = Path.Combine(root, "lama");
+        p = plan(lama, new Dictionary<string, string> { ["TAG"] = "v2" }, new[] { "compose", "up" });
+        Ok(p.Env["COMPOSE_FILE"] == "/home/dev/lama/a.yml:/home/dev/lama/b.yml" && p.Env["TAG"] == "v2", "file compose dari setelan proyek ikut dipakai: " + p.Env["COMPOSE_FILE"]);
+        p = plan(lama, none, new[] { "compose", "-f", "c.yml", "up" });
+        Ok(!p.Env.ContainsKey("COMPOSE_FILE"), "-f dari pengguna didahulukan");
+        p = plan(toko, new Dictionary<string, string> { ["COMPOSE_FILE"] = @"api\a.yml;b.yml" }, new[] { "compose", "up" });
+        Ok(p.Env["COMPOSE_FILE"] == "/home/dev/toko/api/a.yml:/home/dev/toko/b.yml" && p.Env["COMPOSE_PATH_SEPARATOR"] == ":", "COMPOSE_FILE Windows diterjemahkan: " + p.Env["COMPOSE_FILE"]);
+        File.WriteAllText(Path.Combine(toko, "compose.yaml"), "image: ${VERSI}");
+        p = plan(Path.Combine(toko, "api"), new Dictionary<string, string> { ["VERSI"] = "9", ["LAIN"] = "1" }, new[] { "compose", "up" });
+        Ok(p.Env["VERSI"] == "9" && !p.Env.ContainsKey("LAIN"), "file compose di folder induk ikut dibaca");
+    }
+}

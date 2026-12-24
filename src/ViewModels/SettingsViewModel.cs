@@ -106,7 +106,12 @@ public partial class SettingsViewModel : PageViewModel
 
     async Task RunSnapshot(string flag, string title, string name)
     {
-        await app.Run(title, ct => app.Qemu.Snapshot(flag, name), false);
+        app.Power = PowerPhase.Stopping; // disk sedang dipakai, jadi terminal tidak boleh menyalakan VM
+        try
+        {
+            await app.Run(title, ct => app.Qemu.Snapshot(flag, name), false);
+        }
+        finally { app.Power = PowerPhase.None; }
         await Load();
     }
 }

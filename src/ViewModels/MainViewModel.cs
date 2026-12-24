@@ -14,6 +14,7 @@ public partial class MainViewModel : ObservableObject
     readonly PageViewModel[] pages;
     bool pumping;
     string lastSyncError = "";
+    CliHost cli;
 
     public AppState App { get; }
     public ProjectsViewModel Projects { get; }
@@ -96,9 +97,22 @@ public partial class MainViewModel : ObservableObject
     bool Ready() => App.Loaded;
 
     [RelayCommand(CanExecute = nameof(Ready))]
-    Task Start()
+    Task Start() => During(PowerPhase.Starting, StartCore);
+
+    /// <summary>Perintah terminal membaca Power: menunggu saat VM dinyalakan, ditolak saat VM dimatikan.</summary>
+    async Task During(PowerPhase phase, Func<Task> work)
     {
-        return App.Run("Start", async ct =>
+        App.Power = phase;
+        try
+        {
+            await work();
+        }
+        finally { App.Power = PowerPhase.None; }
+    }
+
+    async Task StartCore()
+    {
+        await App.Run("Start", async ct =>
         {
             await App.Qemu.Start(App.Log, ct);
             if (ct.IsCancellationRequested)
@@ -127,17 +141,22 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(Ready))]
     async Task Stop()
     {
-        if (App.Dialogs.Ask("Hentikan proyek dan matikan VM?"))
-            await PowerOff("Stop");
+        if (App.Dialogs.Ask("Hentikan proyek dan matikan VM?" + App.CommandWarning))
+            await During(PowerPhase.Stopping, () => PowerOff("Stop"));
     }
 
     [RelayCommand(CanExecute = nameof(Ready))]
     async Task Restart()
     {
-        if (!App.Dialogs.Ask("Restart seluruh VM? Semua container dan terminal di VM akan terputus.\n\nUntuk satu aplikasi saja, gunakan Restart pada proyek itu."))
+        if (!App.Dialogs.Ask("Restart seluruh VM? Semua container dan terminal di VM akan terputus.\n\nUntuk satu aplikasi saja, gunakan Restart pada proyek itu." + App.CommandWarning))
             return;
-        if (await PowerOff("Mematikan VM"))
-            await Start();
+        await During(PowerPhase.Stopping, async () =>
+        {
+            if (!await PowerOff("Mematikan VM"))
+                return;
+            App.Power = PowerPhase.Starting;
+            await StartCore();
+        });
     }
 
     async Task<bool> PowerOff(string name)
@@ -179,6 +198,8 @@ public partial class MainViewModel : ObservableObject
     public void Begin()
     {
         App.Log("VM Control dibuka.");
+        cli = new CliHost(App, CliProtocol.InstanceId(App.Config.FilePath));
+        cli.Start();
         Poll();
         App.Every(1000, Pump);
     }
@@ -230,6 +251,9 @@ public partial class MainViewModel : ObservableObject
     {
         if (App.IsBusy && !App.Dialogs.Ask("Masih ada pekerjaan berjalan. Tetap keluar?"))
             return false;
+        if (App.ActiveCommands > 0 && !App.Dialogs.Ask("Tetap keluar?" + App.CommandWarning))
+            return false;
+        cli?.Dispose();
         Projects.Log.Stop();
         App.Shutdown();
         return true;

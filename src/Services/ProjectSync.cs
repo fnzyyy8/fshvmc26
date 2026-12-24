@@ -401,6 +401,14 @@ public class ProjectSync : IDisposable
         return (local.Count, local.Values.Sum(f => f.Size));
     }
 
+    /// <summary>Folder yang ada di Windows tetapi dilewati karena .gitignore.</summary>
+    public List<string> SkippedFolders()
+    {
+        LoadRules();
+        return git == null ? new List<string>() : git.LiteralFolders.Where(f => f[0] == '/').Select(f => f.Substring(1))
+            .Where(f => Directory.Exists(Path.Combine(Src, f.Replace('/', '\\')))).ToList();
+    }
+
     // ---------- pantau perubahan ----------
 
     public void Watch()

@@ -40,6 +40,16 @@ public class SshClient
         return "\"" + (root ? "sudo -n " : "") + "setsid -w bash -c \\\"$(echo " + b64 + " | base64 -d)\\\"\"";
     }
 
+    /// <summary>
+    /// Seperti RemoteCommand, tetapi tetap terhubung ke terminal: Ctrl+C dan ukuran jendela sampai ke programnya.
+    /// "exec" membuat skrip menjadi pemimpin grup prosesnya sendiri.
+    /// </summary>
+    public static string TerminalCommand(string script)
+    {
+        var b64 = Convert.ToBase64String(Encoding.UTF8.GetBytes(script.Replace("\r", "")));
+        return "\"exec bash -c \\\"$(echo " + b64 + " | base64 -d)\\\"\"";
+    }
+
     public async Task<CmdResult> Run(string script, int timeoutSec = 60, bool root = false, Action<string> onLine = null,
         CancellationToken ct = default(CancellationToken))
     {

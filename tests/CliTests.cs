@@ -17,7 +17,7 @@ static partial class Tests
         CommandLine();
         Environments();
         SyncRules();
-        await Task.CompletedTask;
+        await Host();
     }
 
     static string TempDir()

@@ -2,8 +2,6 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Reflection;
-using System.Security.Cryptography;
-using System.Text;
 using System.Threading;
 using System.Windows;
 using System.Windows.Media.Imaging;
@@ -26,13 +24,15 @@ static class Program
     static void Main(string[] args)
     {
         var path = Path.GetFullPath(Arg(args, "--config") ?? AppConfig.DefaultPath());
-        var id = "VMControl-" + BitConverter.ToString(SHA256.HashData(Encoding.UTF8.GetBytes(path.ToLowerInvariant())), 0, 8);
+        var id = CliProtocol.InstanceId(path);
         using (var mutex = new Mutex(true, "Local\\" + id, out bool first))
         using (var show = new EventWaitHandle(false, EventResetMode.AutoReset, "Local\\" + id + "-show"))
         {
             if (!first)
             {
-                show.Set();
+                // docker.exe membuka aplikasi dengan --tray. Jika sudah terbuka, jangan mengganggu dengan menampilkan jendelanya.
+                if (!args.Contains("--tray"))
+                    show.Set();
                 return;
             }
             try

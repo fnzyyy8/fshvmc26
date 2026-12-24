@@ -10,6 +10,8 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace VmControl;
 
+public enum PowerPhase { None, Starting, Stopping }
+
 /// <summary>
 /// Keadaan yang dipakai bersama semua halaman: status VM, log aktivitas, dan pekerjaan yang sedang berjalan.
 /// Hanya satu pekerjaan dalam satu waktu; selama IsBusy, semua tombol terkunci kecuali Batalkan.
@@ -85,11 +87,7 @@ public partial class AppState : ObservableObject
             if (!(watch && misses == 1 && Status.SshOk && !s.Panic))
                 Status = s;
             Loaded = true;
-            if (watch)
-                foreach (var m in dog.Check(s))
-                    Notify(m);
-            else
-                dog.Reset(s);
+            Observe(s, watch);
             if (s.SshOk)
             {
                 var blocked = string.Join(", ", await Task.Run(() => Tunnels.Ensure()));
@@ -101,6 +99,90 @@ public partial class AppState : ObservableObject
             RaiseRefreshed();
         }
         finally { polling.Release(); }
+    }
+
+    /// <summary>Melaporkan perubahan yang tidak disengaja. Selama terminal menjalankan down atau stop, container yang hilang memang disengaja.</summary>
+    public void Observe(VmStatus s, bool watch)
+    {
+        if (watch && changing == 0)
+            foreach (var m in dog.Check(s))
+                Notify(m);
+        else
+            dog.Reset(s);
+    }
+
+    // ---------- perintah terminal ----------
+
+    int changing;
+    /// <summary>Diisi selama VM dinyalakan atau dimatikan.</summary>
+    public PowerPhase Power { get; set; }
+    /// <summary>Perintah terminal yang sedang berjalan.</summary>
+    public int ActiveCommands { get; private set; }
+
+    sealed class Running : IDisposable
+    {
+        public Action End;
+        public void Dispose() => End();
+    }
+
+    /// <param name="changes">Perintahnya bisa menghentikan atau menghapus container.</param>
+    public IDisposable BeginCommand(bool changes)
+    {
+        ActiveCommands++;
+        if (changes)
+            changing++;
+        return new Running
+        {
+            End = () =>
+            {
+                ActiveCommands--;
+                if (changes)
+                    changing--;
+            }
+        };
+    }
+
+    /// <summary>Kalimat tambahan untuk pertanyaan yang akan memutus terminal. Kosong jika tidak ada yang berjalan.</summary>
+    public string CommandWarning => ActiveCommands == 0 ? "" : "\n\n" + ActiveCommands + " perintah docker dari terminal masih berjalan dan akan terputus.";
+
+    /// <summary>Menunggu sampai VM dan Docker siap; menyalakan VM jika mati. Proyek AutoStart tidak ikut dijalankan.</summary>
+    public async Task EnsureVm(Action<string> info, CancellationToken ct)
+    {
+        if (!Loaded)
+            await Refresh(false);
+        for (bool told = false; ; await Task.Delay(200, ct))
+        {
+            ct.ThrowIfCancellationRequested();
+            if (Power == PowerPhase.Stopping)
+                throw new InvalidOperationException("VM sedang dimatikan. Tunggu sampai selesai, lalu ulangi perintahnya.");
+            if (Power == PowerPhase.None && Status.SshOk && await Task.Run(() => Qemu.IsRunning))
+                break;
+            if (Power == PowerPhase.None && !IsBusy)
+            {
+                info("Menyalakan VM, biasanya sekitar satu menit...");
+                Power = PowerPhase.Starting;
+                try
+                {
+                    await Run("Menyalakan VM", c => Qemu.Start(Log, c));
+                }
+                finally { Power = PowerPhase.None; }
+                if (!Status.SshOk)
+                    throw new InvalidOperationException(StatusDetail);
+                break;
+            }
+            if (!told)
+                info("Menunggu VM siap...");
+            told = true;
+        }
+        if (Status.DockerOk)
+            return;
+        info("Menunggu Docker di VM siap...");
+        for (var limit = DateTime.UtcNow.AddMinutes(2); !Status.DockerOk; await Task.Delay(1000, ct))
+        {
+            if (DateTime.UtcNow > limit)
+                throw new InvalidOperationException("Docker di VM belum merespons setelah 2 menit. Buka VM Control, lalu periksa halaman VM.");
+            await Refresh(false);
+        }
     }
 
     /// <summary>Dipakai di awal aksi yang butuh VM.</summary>
