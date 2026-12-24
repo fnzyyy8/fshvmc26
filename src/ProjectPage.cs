@@ -228,12 +228,12 @@ namespace VmControl
             var note = F<TextBlock>("LogNote");
             var p = SelProject; var c = SelContainer;
             if (!st.SshOk) { note.Text = "VM belum siap."; return; }
-            if (p == null && (c == null || !Vm.SafeName(c.Name))) { note.Text = "Container tidak ditemukan."; return; }
+            if (p == null && (c == null || !Shell.SafeName(c.Name))) { note.Text = "Container tidak ditemukan."; return; }
             if (p != null && ContainersOf(p).Count == 0) { note.Text = "Belum ada container, jadi belum ada log."; return; }
             note.Text = "Memuat log...";
             int gen = streamGen; streamKey = selKey;
-            var cmd = p != null ? Vm.Compose(p, "logs -f --tail 200 --no-color") : "docker logs -f --tail 1000 " + c.Name;
-            stream = new LogStream(vm, cmd, l => incoming.Enqueue(Tuple.Create(gen, l)));
+            Action<string> add = l => incoming.Enqueue(Tuple.Create(gen, l));
+            stream = p != null ? docker.Logs(p, add) : docker.Logs(c.Name, add);
         }
 
         void FlushLog()
@@ -303,13 +303,8 @@ namespace VmControl
             {
                 var p = SelProject; var c = SelContainer;
                 if (p != null) rows = ProjectInfo(p);
-                else if (c == null || !Vm.SafeName(c.Name)) rows = new List<InfoRow> { new InfoRow { Name = "Status", Value = "VM belum siap" } };
-                else
-                {
-                    var r = await vm.Ssh("docker inspect " + c.Name, 40);
-                    if (!r.Ok) throw new Exception(r.Message);
-                    rows = await Task.Run(() => DockerInfo.ParseInspect(r.Out));
-                }
+                else if (c == null || !Shell.SafeName(c.Name)) rows = new List<InfoRow> { new InfoRow { Name = "Status", Value = "VM belum siap" } };
+                else rows = await docker.Inspect(c.Name);
             }
             catch (Exception e) { rows = new List<InfoRow> { new InfoRow { Name = "Gagal dibaca", Value = e.Message } }; }
             infoLoading = false;
@@ -340,17 +335,16 @@ namespace VmControl
             if (statLoading) return;
             var note = F<TextBlock>("StatNote");
             var p = SelProject; var c = SelContainer;
-            var names = (p != null ? ContainersOf(p) : c != null ? new List<ContainerInfo> { c } : new List<ContainerInfo>()).Where(x => x.Running && Vm.SafeName(x.Name)).Select(x => x.Name).ToList();
+            var names = (p != null ? ContainersOf(p) : c != null ? new List<ContainerInfo> { c } : new List<ContainerInfo>()).Where(x => x.Running && Shell.SafeName(x.Name)).Select(x => x.Name).ToList();
             if (!st.SshOk || names.Count == 0) { F<DataGrid>("StatGrid").ItemsSource = null; note.Text = st.SshOk ? "Tidak ada container yang berjalan." : "VM belum siap."; return; }
             statLoading = true;
             int gen = detailGen;
             try
             {
-                var r = await vm.Ssh("docker stats --no-stream --format '" + DockerInfo.StatsFormat + "' " + string.Join(" ", names), 40);
+                var rows = await docker.Stats(names);
                 if (gen == detailGen)
                 {
-                    if (!r.Ok) throw new Exception(r.Message);
-                    Fill(F<DataGrid>("StatGrid"), DockerInfo.ParseStats(r.Out), x => ((StatRow)x).Name);
+                    Fill(F<DataGrid>("StatGrid"), rows, x => ((StatRow)x).Name);
                     note.Text = "Diperbarui " + DateTime.Now.ToString("HH:mm:ss") + ". CPU 100% berarti satu inti penuh.";
                 }
             }
@@ -372,16 +366,18 @@ namespace VmControl
                 DropSync(p); cfg.Projects.Remove(p); cfg.Save(); RefreshLists(); return;
             }
             if (!NeedVm()) return;
-            if (a == "term") { vm.OpenTerminal("cd " + p.VmDir + " && exec bash -l"); return; }
+            if (a == "term") { ssh.OpenTerminalAt(p.VmDir); return; }
             if (a == "force" && !Ask("Timpa file " + p.Name + " di VM dengan versi Windows? Perubahan yang dibuat langsung di VM pada file yang sama, termasuk .env, akan hilang.")) return;
             if (a == "down" && !Ask("Hapus container " + p.Name + "? Volume dan database tetap disimpan.")) return;
             await Op(p.Name, async ct =>
             {
-                if (a == "up") await Up(p, "up -d", ct);
-                else if (a == "build") await Up(p, "up -d --build", ct);
+                if (a == "up") await Up(p, ComposeCommand.Up, ct);
+                else if (a == "build") await Up(p, ComposeCommand.Build, ct);
                 else if (a == "sync") await DoSync(p, false);
                 else if (a == "force") await DoSync(p, true);
-                else await Stream(Vm.Compose(p, a), false, 600, ct);
+                else if (a == "stop") await docker.Compose(p, ComposeCommand.Stop, LogOutput, ct);
+                else if (a == "restart") await docker.Compose(p, ComposeCommand.Restart, LogOutput, ct);
+                else if (a == "down") await docker.Compose(p, ComposeCommand.Down, LogOutput, ct);
             });
             // Container bisa dibuat ulang; log lama tidak berlaku lagi.
             if (a != "sync" && a != "force" && DetailVisible(0)) StartStream();
@@ -390,10 +386,11 @@ namespace VmControl
         async void ContainerAction(string a)
         {
             var c = SelContainer;
-            if (!NeedVm() || c == null || !Vm.SafeName(c.Name)) return;
-            if (a == "shell") { vm.OpenTerminal("docker exec -it " + c.Name + " sh -c 'command -v bash >/dev/null && exec bash || exec sh'"); return; }
+            if (!NeedVm() || c == null || !Shell.SafeName(c.Name)) return;
+            if (a == "shell") { docker.OpenShell(c.Name); return; }
             if (a == "rm" && !Ask("Hapus container " + c.Name + "? Data di dalam container yang tidak disimpan di volume akan hilang permanen.")) return;
-            await Op("docker " + a + " " + c.Name, ct => Stream("docker " + (a == "rm" ? "rm -f" : a) + " " + c.Name, false, 300, ct));
+            var command = a == "start" ? ContainerCommand.Start : a == "stop" ? ContainerCommand.Stop : a == "rm" ? ContainerCommand.Remove : ContainerCommand.Restart;
+            await Op(DockerService.Script(command, c.Name), ct => docker.Run(command, c.Name, LogOutput, ct));
         }
     }
 }

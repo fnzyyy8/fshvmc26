@@ -62,9 +62,25 @@ Butuh .NET 10 SDK (versinya dikunci di `global.json`). Tanpa admin, SDK dipasang
 
 | Lokasi | Isi |
 | --- | --- |
-| `src/` | Aplikasi (`VmControl.csproj`) |
+| `src/` | Aplikasi (`VmControl.csproj`): jendela dan halaman |
+| `src/Models/` | Data: pengaturan, proyek, container, status VM |
+| `src/Services/` | Semua yang berhubungan dengan VM, tanpa kode tampilan |
 | `tests/` | Tes (`Tests.csproj`) |
 | `Directory.Build.props` | Pengaturan bersama kedua proyek |
 | `artifacts/`, `dist/` | Hasil build, tidak disimpan di Git |
+
+Service utama:
+
+| Service | Tugas |
+| --- | --- |
+| `SshClient` | Menjalankan perintah di VM, termasuk yang bisa dibatalkan |
+| `QemuService` | Menyalakan dan mematikan VM, log booting, snapshot |
+| `DockerService` | Semua perintah docker dan docker compose |
+| `SystemService` | Layanan, log, dan paket Ubuntu |
+| `StatusService` | Membaca keadaan VM, container, dan alamat aplikasi |
+| `TunnelService` | Membuka port VM di Windows |
+| `ProjectSync` | Menyalin file proyek ke VM |
+
+Perintah VM hanya ditulis di `Services/`. Kode halaman memanggil service, bukan menyusun perintah sendiri.
 
 `VMControl.exe` sudah berisi .NET, jadi bisa dijalankan di komputer yang tidak memasangnya.

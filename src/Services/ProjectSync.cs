@@ -17,7 +17,7 @@ namespace VmControl
     /// <summary>Menyalin satu proyek dari Windows ke VM. Arahnya hanya Windows ke VM.</summary>
     public class ProjectSync : IDisposable
     {
-        readonly Vm vm;
+        readonly SshClient client;
         public readonly ProjectConfig P;
         readonly Action<string> log;
         readonly List<string> exclude, firstOnly;
@@ -28,9 +28,9 @@ namespace VmControl
         public volatile string State = "Belum disinkronkan";
         public bool Watching { get { return watcher != null; } }
 
-        public ProjectSync(Vm vm, ProjectConfig p, Action<string> log)
+        public ProjectSync(SshClient client, ProjectConfig p, Action<string> log)
         {
-            this.vm = vm; P = p; this.log = log;
+            this.client = client; P = p; this.log = log;
             exclude = ProjectConfig.Split(p.Exclude);
             firstOnly = ProjectConfig.Split(p.FirstCopyOnly);
         }
@@ -77,10 +77,10 @@ namespace VmControl
             {
                 State = "Membandingkan file...";
                 needFull = false;
-                var prune = string.Join(" -o ", exclude.Select(x => x.StartsWith("/") ? "-path " + Vm.ShQuote("." + x.TrimEnd('/')) : "-name " + Vm.ShQuote(x)));
-                var find = "cd " + Vm.ShQuote(P.VmDir) + " 2>/dev/null || { echo '@@NODIR'; exit 0; }\n" +
+                var prune = string.Join(" -o ", exclude.Select(x => x.StartsWith("/") ? "-path " + Shell.Quote("." + x.TrimEnd('/')) : "-name " + Shell.Quote(x)));
+                var find = "cd " + Shell.Quote(P.VmDir) + " 2>/dev/null || { echo '@@NODIR'; exit 0; }\n" +
                     "find . " + (prune.Length > 0 ? "\\( " + prune + " \\) -prune -o " : "") + "-type f -printf '%P\\t%s\\t%T@\\n' 2>/dev/null\necho '@@END'";
-                var r = await vm.Ssh(find, 180);
+                var r = await client.Run(find, 180);
                 bool noDir = r.Out.StartsWith("@@NODIR");
                 if (!noDir && !r.Out.Contains("@@END")) throw new Exception("Gagal membaca folder di VM: " + r.Message);
                 var remote = new Dictionary<string, FileEntry>(StringComparer.Ordinal);
@@ -126,7 +126,7 @@ namespace VmControl
             var hashes = new Dictionary<string, string>();
             foreach (var chunk in Chunks(files, 8000))
             {
-                var r = await vm.Ssh("cd " + Vm.ShQuote(P.VmDir) + " && for f in " + string.Join(" ", chunk.Select(Vm.ShQuote)) +
+                var r = await client.Run("cd " + Shell.Quote(P.VmDir) + " && for f in " + string.Join(" ", chunk.Select(Shell.Quote)) +
                     "; do printf '%s\\t%s\\n' \"$(sha256sum < \"$f\" | cut -c1-64)\" \"$f\"; done", 180);
                 foreach (var line in r.Out.Split('\n'))
                 {
@@ -180,9 +180,9 @@ namespace VmControl
         List<string> Pipe(List<string> files, bool last)
         {
             var missed = new List<string>();
-            var remote = Vm.RemoteCommand("mkdir -p " + Vm.ShQuote(P.VmDir) + " && tar --warning=no-timestamp -xf - -C " + Vm.ShQuote(P.VmDir), false);
-            using (var ssh = Process.Start(Vm.Hidden(Vm.SshExe, vm.SshOptions(true) + " " + vm.Target + " " + remote)))
-            using (var limit = new Timer(_ => Vm.TryKill(ssh), null, 1800000, Timeout.Infinite))
+            var remote = SshClient.RemoteCommand("mkdir -p " + Shell.Quote(P.VmDir) + " && tar --warning=no-timestamp -xf - -C " + Shell.Quote(P.VmDir), false);
+            using (var ssh = Process.Start(ProcessRunner.Hidden(SshClient.SshExe, client.Options(true) + " " + client.Target + " " + remote)))
+            using (var limit = new Timer(_ => ProcessRunner.TryKill(ssh), null, 1800000, Timeout.Infinite))
             {
                 var err = ssh.StandardError.ReadToEndAsync();
                 var output = ssh.StandardOutput.ReadToEndAsync();
@@ -195,9 +195,9 @@ namespace VmControl
                     tar.Finish();
                     ssh.StandardInput.Close();
                 }
-                catch (IOException) { broken = true; if (!ssh.WaitForExit(3000)) Vm.TryKill(ssh); }
+                catch (IOException) { broken = true; if (!ssh.WaitForExit(3000)) ProcessRunner.TryKill(ssh); }
                 ssh.WaitForExit();
-                if (!last && Vm.Refused(ssh.ExitCode, err.Result)) return null;
+                if (!last && SshClient.Refused(ssh.ExitCode, err.Result)) return null;
                 if (broken || ssh.ExitCode != 0) throw new Exception("Gagal menyalin ke VM: " + (err.Result + output.Result).Trim());
             }
             return missed;
@@ -205,7 +205,7 @@ namespace VmControl
 
         void Guard()
         {
-            if (!ProjectConfig.IsSafeVmDir(P.VmDir, vm.Cfg.User)) throw new Exception("Folder VM tidak aman untuk sinkronisasi: " + P.VmDir);
+            if (!ProjectConfig.IsSafeVmDir(P.VmDir, client.User)) throw new Exception("Folder VM tidak aman untuk sinkronisasi: " + P.VmDir);
             if (!Directory.Exists(Src)) throw new DirectoryNotFoundException("Folder Windows tidak ditemukan: " + Src);
         }
 
@@ -286,7 +286,7 @@ namespace VmControl
                 if (gone.Count > 0 && Directory.Exists(Src))
                     foreach (var c in Chunks(gone, 8000))
                     {
-                        var r = await vm.Ssh("cd " + Vm.ShQuote(P.VmDir) + " && rm -rf -- " + string.Join(" ", c.Select(x => Vm.ShQuote("./" + x))), 60);
+                        var r = await client.Run("cd " + Shell.Quote(P.VmDir) + " && rm -rf -- " + string.Join(" ", c.Select(x => Shell.Quote("./" + x))), 60);
                         if (!r.Ok) throw new Exception("Gagal menghapus di VM: " + r.Message);
                     }
                 await Send(send.Keys.ToList());
