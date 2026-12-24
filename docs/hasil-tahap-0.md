@@ -4,7 +4,7 @@ Langkah ujinya ada di [rencana-tahap-0-dan-1.md](rencana-tahap-0-dan-1.md).
 
 ## 0A: Terminal, waktu, dan jumlah CPU
 
-Status: sebagian. Step 1, 2, dan 5 selesai. Step 3 terisi, kecuali waktu booting yang masih perkiraan. Step 4 belum dikerjakan.
+Status: selesai.
 
 Diukur 25 Desember 2026 di Intel Core Ultra 7 255H, VM 2 CPU dan RAM 6 GB, dengan container BUKU dan Portainer tetap berjalan.
 
@@ -31,18 +31,29 @@ Diisi `lulus` atau `gagal`.
 | `ssh @s true` | 1,45 / 1,47 / 1,46 detik | **1,46 detik** |
 | Salinan pertama BUKU (918 file, 17 MB) | 24,3 / 23,8 / 18,6 detik | **23,8 detik** |
 | Sinkronisasi ulang tanpa perubahan | 1,37 / 1,36 / 1,29 detik | **1,36 detik** |
-| VM dari mati sampai SSH siap | belum diukur tiga kali | **sekitar 50 detik** (perkiraan) |
+| VM dari mati sampai SSH siap (2 CPU) | 58,7 / 54,6 / 54,5 / 56,3 / 56,6 detik | **56,3 detik** |
 
 - Tujuh `ssh @s true` berikutnya berkisar 1,37 sampai 1,76 detik.
 - Salinan memakai kode `ProjectSync` aplikasi ke folder VM baru yang dihapus sesudahnya. File yang sama dibaca berulang, jadi cache Windows bisa membantu salinan kedua dan ketiga.
 - BUKU adalah satu-satunya proyek terdaftar dan tergolong kecil. Waktu untuk proyek besar belum diketahui.
-- Perkiraan booting berasal dari dua sumber, tanpa mematikan VM. Log aplikasi mencatat 52 detik pada satu Start (24 Desember, 23:31:52 sampai 23:32:44). Boot yang sekarang: 5 detik sampai kernel mulai, lalu 42 detik sampai `sshd` siap. Di delapan boot terakhir yang tercatat, `sshd` siap 32 sampai 43 detik setelah kernel mulai, kecuali satu yang 89 detik.
 
 **Arti untuk tahap berikutnya:** jika `docker.exe` membandingkan file dulu lalu membuka SSH baru, tambahannya sekitar 3 detik per perintah. Uji 0E (satu koneksi SSH.NET) karena itu layak dikerjakan segera setelah 0A.
 
 ### Step 4: jumlah CPU
 
-Belum diukur. Perlu mematikan dan menyalakan VM berkali-kali.
+Tiap pilihan: VM dimatikan rapi dan dinyalakan lima kali, lalu BUKU dibangun sekali dengan `docker compose build --no-cache`. Container BUKU dan Portainer dihentikan selama uji.
+
+| CPU | Booting sampai SSH siap | Nilai tengah | Build | Kernel panic |
+| --- | --- | --- | --- | --- |
+| 2 | 58,7 / 54,6 / 54,5 / 56,3 / 56,6 detik | 56,3 detik | 1.490 detik | 0 dari 5 |
+| 4 | 54,5 / 43,2 / 49,6 / 42,6 / 51,1 detik | 49,6 detik | 1.279 detik | 0 dari 5 |
+| 8 | 49,7 / 46,4 / 42,5 / 48,4 / 42,7 detik | 46,4 detik | 1.193 detik | 0 dari 5 |
+
+- Dibanding 2 CPU, build 14% lebih cepat dengan 4 CPU dan 20% dengan 8 CPU. Sebagian besar waktunya dipakai memasang paket dan menyusun ekstensi PHP.
+- Build hanya diukur sekali per pilihan, unduhan paketnya bergantung pada internet, dan selama itu laptop juga menjalankan tes lain. Selisih beberapa persen tidak berarti.
+- Lima kali booting tanpa panic belum membuktikan panic tidak akan terjadi.
+
+**Saran bawaan tahap 4: 4 CPU.** Sebagian besar manfaatnya sudah didapat, dan laptop tetap punya sisa CPU untuk IDE. Setelan VM yang sekarang dikembalikan ke 2 CPU.
 
 ### Step 5: keputusan
 

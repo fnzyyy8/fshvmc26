@@ -97,7 +97,7 @@ Ukuran relatif: K = kecil, S = sedang, B = besar.
 
 ### Tahap 0: uji coba
 
-- [ ] **0A** (S) Terminal, waktu, dan jumlah CPU. *Wajib sebelum tahap 1*
+- [x] **0A** (S) Terminal, waktu, dan jumlah CPU. *Wajib sebelum tahap 1*
 - [ ] **0B** (K) Hak akses file. *Wajib sebelum tahap 3*
 - [ ] **0C** (S) Kunci SSH saat booting pertama. *Wajib sebelum tahap 4*
 - [ ] **0D** (K) Laptop baru pertama. *Saat laptopnya datang*
