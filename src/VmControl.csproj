@@ -11,8 +11,6 @@
     <ApplicationIcon>..\assets\app.ico</ApplicationIcon>
     <!-- DPI diatur di app.manifest karena jendela utamanya WPF. -->
     <NoWarn>$(NoWarn);WFO0003</NoWarn>
-    <!-- XAML masih dimuat saat aplikasi berjalan. Diubah di tahap MVVM. -->
-    <EnableDefaultPageItems>false</EnableDefaultPageItems>
 
     <!-- Satu file exe yang berjalan tanpa memasang .NET. -->
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
@@ -22,7 +20,7 @@
     <DebugType>embedded</DebugType>
   </PropertyGroup>
   <ItemGroup>
-    <EmbeddedResource Include="*.xaml" LogicalName="%(Filename)%(Extension)" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <EmbeddedResource Include="..\assets\app.ico" LogicalName="app.ico" />
   </ItemGroup>
 </Project>

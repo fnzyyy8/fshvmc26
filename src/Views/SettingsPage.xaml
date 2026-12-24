@@ -1,0 +1,17 @@
+<UserControl x:Class="VmControl.SettingsPage" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:v="clr-namespace:VmControl">
+ <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel MaxWidth="640" HorizontalAlignment="Left">
+  <TextBlock Style="{DynamicResource H}">Kapasitas VM</TextBlock>
+  <StackPanel Orientation="Horizontal"><TextBlock VerticalAlignment="Center" Width="90">Jumlah CPU</TextBlock><TextBox Text="{Binding Cpus, UpdateSourceTrigger=PropertyChanged}" Width="80"/><TextBlock Text="{Binding CpuHint}" Style="{DynamicResource Hint}" Margin="10,5"/></StackPanel>
+  <StackPanel Orientation="Horizontal" Margin="0,8,0,0"><TextBlock VerticalAlignment="Center" Width="90">RAM (MB)</TextBlock><TextBox Text="{Binding Memory, UpdateSourceTrigger=PropertyChanged}" Width="80"/><TextBlock Text="{Binding MemoryHint}" Style="{DynamicResource Hint}" Margin="10,5"/></StackPanel>
+  <TextBlock Style="{DynamicResource Hint}" Margin="0,8,0,16">Berlaku saat VM dinyalakan berikutnya lewat aplikasi ini.</TextBlock>
+  <TextBlock Style="{DynamicResource H}">Aplikasi</TextBlock>
+  <CheckBox IsChecked="{Binding Notify}">Beri tahu kalau ada masalah</CheckBox>
+  <CheckBox IsChecked="{Binding DockerTunnel}">Buka akses Docker di 127.0.0.1:2375 (untuk IntelliJ dan docker-compose di Windows)</CheckBox>
+  <CheckBox IsChecked="{Binding OpenAtLogin}">Buka VM Control saat masuk Windows</CheckBox>
+  <Button Command="{Binding SaveCommand}" Style="{DynamicResource Primary}" HorizontalAlignment="Left" Margin="0,8,0,24">Simpan pengaturan</Button>
+  <TextBlock Style="{DynamicResource H}">Snapshot disk</TextBlock>
+  <TextBlock Style="{DynamicResource Hint}" Margin="0,0,0,8">Simpan kondisi VM sebelum mencoba sesuatu yang berisiko. VM harus dalam keadaan mati. Snapshot berada di file disk yang sama, jadi bukan pengganti cadangan.</TextBlock>
+  <ListBox ItemsSource="{Binding Snapshots}" SelectedItem="{Binding SelectedSnapshot}" Height="90" Margin="0,0,0,8"/>
+  <WrapPanel><TextBox Text="{Binding SnapshotName, UpdateSourceTrigger=PropertyChanged}" Width="180" Margin="0,0,8,0" ToolTip="Nama snapshot"/><Button Command="{Binding CreateSnapshotCommand}">Buat snapshot</Button><Button Command="{Binding RestoreSnapshotCommand}" Style="{DynamicResource Danger}">Kembalikan</Button><Button Command="{Binding DeleteSnapshotCommand}" Style="{DynamicResource Danger}">Hapus</Button></WrapPanel>
+   </StackPanel></ScrollViewer>
+</UserControl>

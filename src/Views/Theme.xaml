@@ -1,4 +1,10 @@
-<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:v="clr-namespace:VmControl" xmlns:s="clr-namespace:System;assembly=System.Runtime">
+  <BooleanToVisibilityConverter x:Key="Show"/>
+  <v:HealthBrush x:Key="HealthBrush"/>
+  <v:LogBrush x:Key="LogBrush"/>
+  <s:Boolean x:Key="True">True</s:Boolean>
+  <s:Boolean x:Key="False">False</s:Boolean>
   <SolidColorBrush x:Key="Ink" Color="#1B2430"/>
   <SolidColorBrush x:Key="Muted" Color="#5B6675"/>
   <SolidColorBrush x:Key="Line" Color="#D8DEE6"/>

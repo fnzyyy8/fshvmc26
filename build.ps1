@@ -20,12 +20,15 @@ if ($Test -or $TestVm) {
     & $dotnet build "$PSScriptRoot\tests\Tests.csproj" -c Release -v quiet
     if ($LASTEXITCODE) { exit 1 }
     $exe = "$PSScriptRoot\artifacts\bin\Tests\release\Tests.exe"
-    $parts = @(''); if ($TestVm) { $parts += 'basic', 'sync', 'compose', 'cancel', 'conn', 'log' }
+    $parts = @(''); if ($TestVm) { $parts += 'compose', 'cancel', 'log', 'sync', 'basic', 'conn' }
+    $active = @()
     $run = foreach ($p in $parts) {
+        # VM hanya punya 2 CPU emulasi. Lebih dari tiga bagian sekaligus membuat perintah SSH habis waktu.
+        while (($active = @($active | Where-Object { -not $_.HasExited })).Count -ge 3) { Start-Sleep -Milliseconds 300 }
         $log = "$PSScriptRoot\artifacts\test-$(if ($p) { $p } else { 'unit' }).log"
         $o = @{ FilePath = $exe; NoNewWindow = $true; PassThru = $true; RedirectStandardOutput = $log; RedirectStandardError = "$log.err" }
         if ($p) { $o.ArgumentList = $p }
-        $x = Start-Process @o; $null = $x.Handle
+        $x = Start-Process @o; $null = $x.Handle; $active += $x
         [pscustomobject]@{ P = $x; Log = $log }
     }
     $bad = 0

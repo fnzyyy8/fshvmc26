@@ -62,12 +62,29 @@ Butuh .NET 10 SDK (versinya dikunci di `global.json`). Tanpa admin, SDK dipasang
 
 | Lokasi | Isi |
 | --- | --- |
-| `src/` | Aplikasi (`VmControl.csproj`): jendela dan halaman |
+| `src/Program.cs` | Titik masuk: merangkai semuanya |
+| `src/Views/` | Tampilan: satu file XAML untuk tiap halaman, jendela, dan ikon tray |
+| `src/ViewModels/` | Isi dan tombol tiap halaman, tanpa kode tampilan |
 | `src/Models/` | Data: pengaturan, proyek, container, status VM |
 | `src/Services/` | Semua yang berhubungan dengan VM, tanpa kode tampilan |
-| `tests/` | Tes (`Tests.csproj`) |
+| `src/DevTools/` | Uji tampilan otomatis (`--shots folder`) |
+| `tests/` | Tes (`Tests.csproj`), termasuk tes ViewModel |
 | `Directory.Build.props` | Pengaturan bersama kedua proyek |
 | `artifacts/`, `dist/` | Hasil build, tidak disimpan di Git |
+
+Aplikasinya memakai pola MVVM. Kalau terbiasa dengan Laravel: View = Blade, ViewModel = controller, Service = service class.
+
+| Ingin mengubah | Buka |
+| --- | --- |
+| Letak, warna, atau tulisan tombol | `Views/<Halaman>Page.xaml` |
+| Yang terjadi saat tombol ditekan | `ViewModels/<Halaman>ViewModel.cs` |
+| Perintah yang dikirim ke VM | `Services/` |
+| Penguncian tombol, Batalkan, log aktivitas | `ViewModels/AppState.cs` |
+
+Contoh menambah tombol di halaman Sistem:
+
+1. Di `SystemViewModel.cs`, tambahkan method `Task CekUptime()` dengan tanda `[RelayCommand]`. Pekerjaan yang lama dibungkus `app.Run(...)` supaya tombol lain terkunci dan bisa dibatalkan.
+2. Di `SystemPage.xaml`, tambahkan `<Button Command="{Binding CekUptimeCommand}">Cek uptime</Button>`.
 
 Service utama:
 
@@ -79,8 +96,8 @@ Service utama:
 | `SystemService` | Layanan, log, dan paket Ubuntu |
 | `StatusService` | Membaca keadaan VM, container, dan alamat aplikasi |
 | `TunnelService` | Membuka port VM di Windows |
-| `ProjectSync` | Menyalin file proyek ke VM |
+| `SyncService`, `ProjectSync` | Menyalin file proyek ke VM |
 
-Perintah VM hanya ditulis di `Services/`. Kode halaman memanggil service, bukan menyusun perintah sendiri.
+Perintah VM hanya ditulis di `Services/`. ViewModel memanggil service, bukan menyusun perintah sendiri, dan tidak menyentuh jendela secara langsung (lewat `IDialogs`).
 
 `VMControl.exe` sudah berisi .NET, jadi bisa dijalankan di komputer yang tidak memasangnya.

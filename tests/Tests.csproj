@@ -6,6 +6,8 @@
     <!-- Bagian yang tidak bergantung pada tampilan. -->
     <Compile Include="..\src\Models\*.cs" LinkBase="Models" />
     <Compile Include="..\src\Services\*.cs" LinkBase="Services" />
+    <Compile Include="..\src\ViewModels\*.cs" LinkBase="ViewModels" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageReference Include="System.Management" Version="10.0.0" />
   </ItemGroup>
 </Project>

@@ -1,0 +1,123 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using VmControl;
+
+/// <summary>Logika halaman, diuji tanpa jendela dan tanpa VM.</summary>
+static partial class Tests
+{
+    class FakeDialogs : IDialogs
+    {
+        public bool Answer; public string Folder, Copied; public List<string> Asked = new List<string>(), Notified = new List<string>();
+        public bool Ask(string q) { Asked.Add(q); return Answer; }
+        public void Notify(string m) { Notified.Add(m); }
+        public string PickFolder(string start) { return Folder; }
+        public bool EditProject(ProjectEditViewModel p) { return false; }
+        public bool Copy(string t) { Copied = t; return true; }
+    }
+
+    static async Task ViewModels()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "vmcontrol-tes-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var path = Path.Combine(dir, "config.json");
+            // Port yang tidak dipakai siapa pun, supaya tes ini tidak pernah menyentuh VM sungguhan.
+            var c = AppConfig.Load(path); c.SshPort = 1; c.QemuDir = dir;
+            c.Projects.Clear();
+            c.Projects.Add(new ProjectConfig { Name = "Toko", WindowsDir = dir, VmDir = "/home/dev/toko", Url = "http://127.0.0.1:8000", AutoSync = false });
+            c.Projects.Add(new ProjectConfig { Name = "Blog", WindowsDir = dir, VmDir = "/home/dev/blog", Url = "http://127.0.0.1:9000", AutoSync = false });
+            var ui = new FakeDialogs(); var app = new AppState(c, ui);
+            Settings(app, path, dir); Edit(c, ui); Projects(app, ui); Log(app, ui);
+            await Jobs(app);
+            app.Shutdown();
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    static void Settings(AppState app, string path, string dir)
+    {
+        var s = new SettingsViewModel(app, new Autostart(Path.Combine(dir, "uji.lnk"))) { Cpus = "0", Memory = "4096" };
+        Ok(Desktop.MemoryMb > 1024, "RAM Windows terbaca: " + Desktop.MemoryMb + " MB");
+        s.SaveCommand.Execute(null); Ok(app.StatusText.StartsWith("Jumlah CPU harus"), "setelan: CPU 0 ditolak");
+        s.Cpus = "1"; s.Memory = "abc"; s.SaveCommand.Execute(null); Ok(app.StatusText.StartsWith("RAM harus"), "setelan: RAM bukan angka ditolak");
+        s.Memory = "2048"; s.Notify = true; s.SaveCommand.Execute(null);
+        Ok(app.StatusText == "Pengaturan disimpan." && AppConfig.Load(path).MemoryMb == 2048, "setelan: tersimpan ke file");
+        s.CreateSnapshotCommand.Execute(null); Ok(app.StatusText == "Isi nama snapshot dulu.", "setelan: snapshot tanpa nama ditolak");
+    }
+
+    static void Edit(AppConfig c, FakeDialogs ui)
+    {
+        Func<Action<ProjectEditViewModel>, ProjectEditViewModel> save = set =>
+        {
+            var e = new ProjectEditViewModel(c, null, ui) { Name = "Baru", WindowsDir = c.Projects[0].WindowsDir, VmDir = "/home/dev/baru" };
+            set(e); e.SaveCommand.Execute(null); return e;
+        };
+        Ok(save(e => { }).Result != null, "proyek baru diterima");
+        Ok(save(e => e.Name = "tOkO").Error == "Nama proyek sudah dipakai.", "nama proyek ganda ditolak");
+        Ok(save(e => e.VmDir = "/home/dev/toko/api").Error == "Folder VM bertumpuk dengan proyek lain.", "folder VM bertumpuk ditolak");
+        Ok(save(e => e.VmDir = "/etc").Result == null, "folder VM berbahaya ditolak");
+        var own = new ProjectEditViewModel(c, c.Projects[0], ui) { Url = "http://127.0.0.1:8001" }; own.SaveCommand.Execute(null);
+        Ok(own.Result != null && own.Result.Url.EndsWith("8001") && c.Projects[0].Url.EndsWith("8000"), "ubah proyek: nama sendiri boleh, aslinya belum berubah");
+        ui.Folder = @"C:\Kode\Toko Saya"; var b = new ProjectEditViewModel(c, null, ui); b.BrowseCommand.Execute(null);
+        Ok(b.Name == "Toko Saya" && b.VmDir == "/home/dev/toko-saya", "pilih folder mengisi nama dan folder VM");
+    }
+
+    static ContainerInfo In(string project, string name, string state) { var c = C(name, state, state == "running" ? "Up" : "Exited (0)"); c.WorkingDir = "/home/dev/" + project; return c; }
+
+    static void Projects(AppState app, FakeDialogs ui)
+    {
+        var p = new ProjectsViewModel(app); // halaman belum dipilih, jadi tidak membuka koneksi log
+        app.ShowStatus(S(In("toko", "toko-web", "running"), In("toko", "toko-db", "running"), In("blog", "blog-web", "exited"), In("lain", "portainer", "running")));
+        Func<string> keys = () => string.Join(" ", p.Rows.Select(r => r.Key));
+        Ok(keys() == "p:Toko c:toko-db c:toko-web p:Blog c:blog-web g: c:portainer", "daftar proyek dan container: " + keys());
+        Ok(p.SelectedKey == "p:Toko" && p.SelectedRow == p.Rows[0] && p.HasProject, "proyek pertama terpilih");
+        Ok(p.Rows[0].Links.Single().Url.Contains("8000") && p.Rows[3].Links.Count == 0, "tombol port hanya di proyek yang berjalan");
+        Ok(p.RunComposeCommand.CanExecute(ComposeCommand.Stop) && p.RunComposeCommand.CanExecute(ComposeCommand.Up), "proyek berjalan: Stop dan Jalankan aktif");
+        p.SelectKey("p:Blog");
+        Ok(!p.RunComposeCommand.CanExecute(ComposeCommand.Stop) && !p.RunComposeCommand.CanExecute(ComposeCommand.Restart) && p.RunComposeCommand.CanExecute(ComposeCommand.Down), "proyek berhenti: Stop dan Restart terkunci");
+        p.SelectKey("c:toko-web");
+        Ok(p.HasContainer && !p.HasProject && !p.RunContainerCommand.CanExecute(ContainerCommand.Start) && p.OpenShellCommand.CanExecute(null), "container berjalan: Start terkunci, Shell aktif");
+        var row = p.SelectedRow;
+        app.ShowStatus(S(In("toko", "toko-web", "exited"), In("toko", "toko-db", "running")));
+        Ok(p.SelectedRow == row && keys() == "p:Toko c:toko-db c:toko-web p:Blog", "pilihan bertahan saat daftar diperbarui");
+        Ok(p.RunContainerCommand.CanExecute(ContainerCommand.Start) && !p.RunContainerCommand.CanExecute(ContainerCommand.Stop), "container berhenti: Start aktif, Stop terkunci");
+        p.ToggleCommand.Execute(p.Rows[0]); Ok(keys() == "p:Toko p:Blog" && p.SelectedKey == "c:toko-web", "melipat proyek tidak menghilangkan pilihan");
+        p.Search = "db"; Ok(keys() == "p:Toko c:toko-db", "pencarian menemukan container yang dilipat"); p.Search = "";
+        app.ShowStatus(S(In("toko", "toko-db", "running"))); Ok(p.SelectedKey == "p:Toko", "container hilang: pilihan kembali ke proyek");
+        app.ShowStatus(new VmStatus()); Ok(!p.RunComposeCommand.CanExecute(ComposeCommand.Up), "VM mati: tombol proyek terkunci");
+        ui.Answer = false; int before = app.Config.Projects.Count; p.RemoveCommand.Execute(null);
+        Ok(app.Config.Projects.Count == before && ui.Asked.Last().StartsWith("Lepas Toko"), "lepas proyek bertanya dulu");
+    }
+
+    static void Log(AppState app, FakeDialogs ui)
+    {
+        var log = new LogViewModel(app);
+        for (int i = 0; i < 3; i++) log.Receive(log.Generation, "baris " + i);
+        log.Receive(log.Generation - 1, "dari log lama"); log.Receive(log.Generation, "ERROR gagal"); log.Flush();
+        Ok(log.Lines.Count == 4 && log.Note == "4 baris", "log: baris dari log sebelumnya diabaikan");
+        log.Search = "error"; Ok(log.Lines.Single().Level == LogLevel.Error && log.Note == "1 dari 4 baris cocok", "log: pencarian");
+        log.CopyCommand.Execute(null); Ok(ui.Copied == "ERROR gagal", "log: menyalin yang tampil saja");
+        log.Search = ""; for (int i = 0; i < 7000; i++) log.Receive(log.Generation, "x" + i); for (int i = 0; i < 6; i++) log.Flush();
+        Ok(log.Total <= 6000 && log.Lines.Last().Text == "x6999", "log: jumlah baris dibatasi");
+        var t = new TextLog(); for (int i = 0; i < 30000; i++) t.Append("0123456789"); Ok(t.Text.Length <= 210000, "log teks dibatasi");
+    }
+
+    static async Task Jobs(AppState app)
+    {
+        var done = new TaskCompletionSource();
+        var job = app.Run("Uji", async ct => { using (ct.Register(() => done.TrySetResult())) await done.Task; });
+        Ok(app.IsBusy && !app.IsIdle && app.CanCancel && app.ShowJobLog, "pekerjaan mengunci tombol dan menampilkan Batalkan");
+        bool second = false; await app.Run("Kedua", ct => { second = true; return Task.CompletedTask; });
+        Ok(!second && app.IsBusy, "pekerjaan kedua ditolak");
+        app.CancelCommand.Execute(null);
+        Ok(!app.CancelCommand.CanExecute(null), "Batalkan hanya bisa sekali");
+        await job; Ok(app.IsIdle && !app.CanCancel && app.StatusText == "Uji: dibatalkan", "setelah dibatalkan terbuka lagi");
+        await app.Run("Gagal", ct => { throw new Exception("sebab"); });
+        Ok(app.IsIdle && app.StatusText == "Gagal: gagal. sebab", "kesalahan ditampilkan dan tombol terbuka lagi");
+    }
+}

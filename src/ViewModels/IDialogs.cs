@@ -1,0 +1,13 @@
+namespace VmControl;
+
+/// <summary>Hal yang butuh jendela. Dipisah supaya ViewModel bisa diuji tanpa tampilan.</summary>
+public interface IDialogs
+{
+    bool Ask(string question);
+    void Notify(string message);
+    /// <summary>null jika dibatalkan.</summary>
+    string PickFolder(string start);
+    bool EditProject(ProjectEditViewModel project);
+    /// <summary>false jika clipboard sedang dipakai program lain.</summary>
+    bool Copy(string text);
+}

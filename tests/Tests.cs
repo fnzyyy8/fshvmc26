@@ -9,16 +9,16 @@ using System.Threading;
 using System.Threading.Tasks;
 using VmControl;
 
-static class Tests
+static partial class Tests
 {
     static int fail;
     static void Ok(bool c, string n) { Console.WriteLine((c ? "ok    " : "GAGAL ") + n); if (!c) fail++; }
 
     static bool Throws(Action a) { try { a(); return false; } catch (Exception) { return true; } }
 
-    static int Main(string[] a)
+    static async Task<int> Main(string[] a)
     {
-        if (a.Length == 0) Unit(); else Live(a[0]).GetAwaiter().GetResult();
+        if (a.Length == 0) { Unit(); await ViewModels(); } else await Live(a[0]);
         Console.WriteLine(fail == 0 ? "SEMUA LULUS" : fail + " GAGAL");
         return fail;
     }
@@ -150,7 +150,7 @@ static class Tests
                 var mark = "vmc" + Guid.NewGuid().ToString("N").Substring(0, 8);
                 using (var ls = new LogStream(ssh, "docker logs -f --tail " + tail + " portainer; echo " + mark, got.Enqueue))
                 {
-                    for (int i = 0; i < 40 && got.Count < 3; i++) await Task.Delay(250);
+                    for (int i = 0; i < 120 && got.Count < 3; i++) await Task.Delay(250); // login SSH bisa lama saat VM sibuk
                     Ok(got.Count >= 3 && !ls.Ended, "log langsung: " + got.Count + " baris, tetap tersambung");
                 }
                 int before = 1;
@@ -189,7 +189,9 @@ static class Tests
                 int before = await pending();
                 await Task.WhenAll(Enumerable.Range(0, 6).Select(i => status.Get()));
                 await Task.Delay(1500);
+                // Tes lain yang berjalan bersamaan juga membuka koneksi, tetapi cepat selesai. Yang menggantung bertahan sampai 2 menit.
                 int after = await pending();
+                for (int i = 0; i < 6 && after - before > 2; i++) { await Task.Delay(3000); after = await pending(); }
                 Ok(after - before <= 2, "cek status tidak meninggalkan koneksi menggantung (" + before + " -> " + after + ")");
                 return;
             }
@@ -213,11 +215,13 @@ static class Tests
             {
                 foreach (var root2 in new[] { false, true, false, true, false, true })
                 {
-                    string pid = null; var t0 = DateTime.UtcNow;
+                    string pid = null;
                     var run = ssh.Run("echo \"@@PID $$\"; sleep 50; echo x", 60, root2, l => { if (l.StartsWith("@@PID ")) pid = l.Substring(6).Trim(); });
                     while (pid == null && !run.IsCompleted) await Task.Delay(200);
-                    var k = await ssh.Run("kill -TERM -- -" + pid, 20, true); var rr = await run; var left = await ssh.Run("kill -0 -- -" + pid + " 2>/dev/null", 20, true);
-                    Ok((DateTime.UtcNow - t0).TotalSeconds < 30 && left.Code == 1, "pembatalan menghentikan proses di VM (root=" + root2 + ") pid=" + pid + " kill=" + k.Code + " " + k.Message + " run=" + rr.Code + " sisa=" + left.Code + " " + left.Message + " " + (int)(DateTime.UtcNow - t0).TotalSeconds + "s");
+                    var t0 = DateTime.UtcNow; // sejak prosesnya berjalan: lamanya login SSH saat VM sibuk tidak ikut diukur
+                    var k = await ssh.Run("kill -TERM -- -" + pid, 20, true); var rr = await run; double took = (DateTime.UtcNow - t0).TotalSeconds;
+                    var left = await ssh.Run("kill -0 -- -" + pid + " 2>/dev/null", 20, true);
+                    Ok(took < 30 && left.Code == 1, "pembatalan menghentikan proses di VM (root=" + root2 + ") pid=" + pid + " kill=" + k.Code + " " + k.Message + " run=" + rr.Code + " sisa=" + left.Code + " " + left.Message + " " + (int)took + "s");
                 }
                 return;
             }
