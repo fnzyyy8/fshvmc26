@@ -144,9 +144,9 @@ public class CliHost : IDisposable
                 app.Log("Terminal: docker " + DockerInfo.MaskText(string.Join(" ", args)));
 
             int code = await Execute(plan, q.Tty, inbox, send, ct);
-            if (plan.Command.ChangesContainers)
-                await app.Refresh(false);
             await send(new CliMessage { Type = "done", Code = code });
+            if (plan.Command.ChangesContainers)
+                await app.Refresh(false); // terminal tidak perlu menunggu ini
         }
     }
 

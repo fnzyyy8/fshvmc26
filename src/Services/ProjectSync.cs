@@ -138,6 +138,8 @@ public class ProjectSync : IDisposable
                 var gone = record.Deleted(local, remote, f => Skipped(f, skip), out List<string> kept);
                 res.Deleted = await Delete(gone, local);
                 res.Kept = kept;
+                if (kept.Count > 0)
+                    log(P.Name + ": " + kept.Count + " file sudah dihapus di Windows, tetapi dibiarkan di VM karena berubah di sana: " + string.Join(", ", kept.Take(5)) + ".");
             }
             if (newer.Count > 0)
                 res.Conflicts = await ReallyDifferent(newer);

@@ -39,9 +39,11 @@ static partial class Tests
         Directory.Delete(file("lama"), true);
         Directory.Delete(file("vendor"), true);
         File.WriteAllText(file(".gitignore"), "node_modules/\nvendor/\n.env\n");
-        using (var s = new ProjectSync(ssh, p, m => { }))
+        var logged = new System.Collections.Generic.List<string>();
+        using (var s = new ProjectSync(ssh, p, logged.Add))
         {
             var r = await s.Flush();
+            Ok(logged.Any(m => m.Contains("ubah-vm.txt")), "file yang dibiarkan di VM dicatat di Aktivitas");
             Ok(await vm("ls -d hapus.txt lama/dalam/a.txt 2>/dev/null") == "" && r.Deleted == 2, "file yang dihapus saat aplikasi tertutup hilang dari VM");
             Ok(await vm("ls vendor/v.php node_modules/vm.js buatan.txt; ls -d lama/dalam/node_modules") == "buatan.txt node_modules/vm.js vendor/v.php lama/dalam/node_modules", "dependensi dan file buatan container tidak ikut terhapus");
             Ok(r.Kept.Single() == "ubah-vm.txt" && await vm("cat ubah-vm.txt") == "beda-panjang", "file yang diubah di VM dibiarkan dan dilaporkan");
