@@ -18,6 +18,8 @@
       <CheckBox IsChecked="{Binding Notify}">Beri tahu kalau ada masalah</CheckBox>
       <CheckBox IsChecked="{Binding DockerTunnel}">Buka akses Docker di 127.0.0.1:2375 (untuk IntelliJ dan docker-compose di Windows)</CheckBox>
       <CheckBox IsChecked="{Binding OpenAtLogin}">Buka VM Control saat masuk Windows</CheckBox>
+      <CheckBox IsChecked="{Binding DockerCommand}">Aktifkan perintah docker di terminal Windows</CheckBox>
+      <TextBlock Text="{Binding DockerWarning}" Foreground="#B3261E" TextWrapping="Wrap" Margin="0,2,0,0"/>
       <Button Command="{Binding SaveCommand}" Style="{DynamicResource Primary}" HorizontalAlignment="Left" Margin="0,8,0,24">Simpan pengaturan</Button>
       <TextBlock Style="{DynamicResource H}">Snapshot disk</TextBlock>
       <TextBlock Style="{DynamicResource Hint}" Margin="0,0,0,8">Simpan kondisi VM sebelum mencoba sesuatu yang berisiko. VM harus dalam keadaan mati. Snapshot berada di file disk yang sama, jadi bukan pengganti cadangan.</TextBlock>

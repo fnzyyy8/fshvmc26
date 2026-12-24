@@ -15,6 +15,7 @@ public partial class MainViewModel : ObservableObject
     bool pumping;
     string lastSyncError = "";
     CliHost cli;
+    readonly CliInstaller installer;
 
     public AppState App { get; }
     public ProjectsViewModel Projects { get; }
@@ -30,7 +31,8 @@ public partial class MainViewModel : ObservableObject
         Vm = new VmViewModel(app);
         Console = new ConsoleViewModel(app);
         System = new SystemViewModel(app, Console);
-        Settings = new SettingsViewModel(app, autostart);
+        installer = new CliInstaller(app.Config.DataDir);
+        Settings = new SettingsViewModel(app, autostart, installer);
         pages = new PageViewModel[] { Projects, Vm, Console, System, Settings }; // urutan sama dengan menu
         pages[0].Select(true);
         Console.Opened += () => SelectedPage = Array.IndexOf(pages, Console);
@@ -200,8 +202,19 @@ public partial class MainViewModel : ObservableObject
         App.Log("VM Control dibuka.");
         cli = new CliHost(App, CliProtocol.InstanceId(App.Config.FilePath));
         cli.Start();
+        UpdateCommand();
         Poll();
         App.Every(1000, Pump);
+    }
+
+    /// <summary>Aplikasi bisa baru saja diperbarui atau dipindah, sedangkan docker.exe masih yang lama.</summary>
+    async void UpdateCommand()
+    {
+        try
+        {
+            await Task.Run(installer.Update);
+        }
+        catch (Exception e) { App.Log("Perintah docker belum bisa diperbarui: " + e.Message); }
     }
 
     async void Poll()

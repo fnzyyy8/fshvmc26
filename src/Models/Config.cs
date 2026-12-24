@@ -7,6 +7,7 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
+using System.Threading;
 
 namespace VmControl;
 
@@ -168,9 +169,15 @@ public class AppConfig
     {
         var tmp = FilePath + ".tmp";
         File.WriteAllText(tmp, JsonSerializer.Serialize(this, Json), new UTF8Encoding(false));
-        if (File.Exists(FilePath))
-            File.Replace(tmp, FilePath, FilePath + ".bak");
-        else
-            File.Move(tmp, FilePath);
+        for (int i = 1; ; i++)
+            try
+            {
+                if (File.Exists(FilePath))
+                    File.Replace(tmp, FilePath, FilePath + ".bak");
+                else
+                    File.Move(tmp, FilePath);
+                return;
+            }
+            catch (IOException) when (i < 10) { Thread.Sleep(100); } // pemindai Windows bisa memegang file sesaat
     }
 }

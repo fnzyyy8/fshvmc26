@@ -134,6 +134,10 @@ static partial class Tests
         c.Save();
         c.Save();
         Ok(AppConfig.Load(tmp).Projects.Single().Name == "Toko é", "simpan dan baca pengaturan");
+        var held = new FileStream(tmp, FileMode.Open, FileAccess.Read, FileShare.Read);
+        var release = Task.Delay(300).ContinueWith(_ => held.Dispose());
+        Ok(!Throws(c.Save), "simpan pengaturan menunggu pemindai Windows melepas filenya");
+        release.Wait();
         Directory.Delete(Path.GetDirectoryName(tmp), true);
     }
     static FileEntry E(long s, double m) => new FileEntry { Size = s, Mtime = m };

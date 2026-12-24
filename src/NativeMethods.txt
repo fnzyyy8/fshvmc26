@@ -1,0 +1,3 @@
+SendMessageTimeout
+WM_SETTINGCHANGE
+HWND_BROADCAST

@@ -64,7 +64,11 @@ static partial class Tests
 
     static void Settings(AppState app, string path, string dir)
     {
-        var s = new SettingsViewModel(app, new Autostart(Path.Combine(dir, "uji.lnk"))) { Cpus = "0", Memory = "4096" };
+        var regName = @"Software\VMControlTes-" + Guid.NewGuid().ToString("N");
+        using var reg = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(regName);
+        Stream exe = null;
+        var cli = new CliInstaller(Path.Combine(dir, "bin"), reg, () => exe);
+        var s = new SettingsViewModel(app, new Autostart(Path.Combine(dir, "uji.lnk")), cli) { Cpus = "0", Memory = "4096" };
         Ok(Desktop.MemoryMb > 1024, "RAM Windows terbaca: " + Desktop.MemoryMb + " MB");
         s.SaveCommand.Execute(null);
         Ok(app.StatusText.StartsWith("Jumlah CPU harus"), "setelan: CPU 0 ditolak");
@@ -76,6 +80,14 @@ static partial class Tests
         s.Notify = true;
         s.SaveCommand.Execute(null);
         Ok(app.StatusText == "Pengaturan disimpan." && AppConfig.Load(path).MemoryMb == 2048, "setelan: tersimpan ke file");
+        s.DockerCommand = true;
+        s.SaveCommand.Execute(null);
+        Ok(!s.DockerCommand && !cli.Enabled && app.StatusText.StartsWith("Perintah docker gagal dipasang."), "setelan: aplikasi tanpa docker.exe dijelaskan");
+        exe = new MemoryStream(new byte[] { 1 });
+        s.DockerCommand = true;
+        s.SaveCommand.Execute(null);
+        Ok(cli.Enabled && app.StatusText.Contains("Buka terminal baru"), "setelan: perintah docker diaktifkan");
+        Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(regName);
         s.CreateSnapshotCommand.Execute(null);
         Ok(app.StatusText == "Isi nama snapshot dulu.", "setelan: snapshot tanpa nama ditolak");
     }

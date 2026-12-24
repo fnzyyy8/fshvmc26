@@ -10,8 +10,13 @@ public partial class SettingsViewModel : PageViewModel
 {
     const int MinMemory = 2048, ReservedForWindows = 6144;
     readonly Autostart autostart;
+    readonly CliInstaller cli;
 
-    public SettingsViewModel(AppState app, Autostart autostart) : base(app) { this.autostart = autostart; }
+    public SettingsViewModel(AppState app, Autostart autostart, CliInstaller cli) : base(app)
+    {
+        this.autostart = autostart;
+        this.cli = cli;
+    }
 
     // Teks, bukan angka: isian yang salah ketik harus bisa ditampilkan dan dijelaskan.
     [ObservableProperty] public partial string Cpus { get; set; }
@@ -19,6 +24,9 @@ public partial class SettingsViewModel : PageViewModel
     [ObservableProperty] public partial bool Notify { get; set; }
     [ObservableProperty] public partial bool DockerTunnel { get; set; }
     [ObservableProperty] public partial bool OpenAtLogin { get; set; }
+    [ObservableProperty] public partial bool DockerCommand { get; set; }
+    /// <summary>Kosong jika tidak ada docker lain yang mendahului.</summary>
+    [ObservableProperty] public partial string DockerWarning { get; set; }
     [ObservableProperty] public partial List<string> Snapshots { get; set; }
     [ObservableProperty] public partial string SelectedSnapshot { get; set; }
     [ObservableProperty] public partial string SnapshotName { get; set; }
@@ -37,6 +45,9 @@ public partial class SettingsViewModel : PageViewModel
         Notify = c.Notify;
         DockerTunnel = c.DockerTunnel;
         OpenAtLogin = autostart.Enabled;
+        DockerCommand = cli.Enabled;
+        var other = cli.FindOther();
+        DockerWarning = other == null ? "" : "Sudah ada docker lain di " + other + ". Selama program itu terpasang, terminal akan memakainya, bukan VM ini.";
         try
         {
             Snapshots = await app.Qemu.Snapshots();
@@ -65,6 +76,19 @@ public partial class SettingsViewModel : PageViewModel
         c.Save();
         autostart.Enabled = OpenAtLogin;
         app.StatusText = "Pengaturan disimpan.";
+        if (DockerCommand == cli.Enabled)
+            return;
+        try
+        {
+            cli.Enabled = DockerCommand;
+            if (DockerCommand)
+                app.StatusText = "Pengaturan disimpan. Buka terminal baru supaya perintah docker dikenali.";
+        }
+        catch (Exception e)
+        {
+            DockerCommand = cli.Enabled;
+            app.StatusText = "Perintah docker gagal dipasang. " + e.Message;
+        }
     }
 
     [RelayCommand]
