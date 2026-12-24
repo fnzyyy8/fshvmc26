@@ -66,7 +66,7 @@ public class CliInstaller
     void Write()
     {
         Directory.CreateDirectory(binDir);
-        foreach (var old in Directory.GetFiles(binDir, "docker.old*.exe"))
+        foreach (var old in Directory.GetFiles(binDir, "docker.old*"))
             try
             {
                 File.Delete(old);

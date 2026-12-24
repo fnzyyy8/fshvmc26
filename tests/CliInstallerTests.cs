@@ -58,8 +58,13 @@ static partial class Tests
                 running.Kill();
                 running.WaitForExit();
             }
-            cli.Update();
-            Ok(await Eventually(() => Directory.GetFiles(bin).Length == 2), "sisa docker.exe lama dibersihkan: " + string.Join(", ", Directory.GetFiles(bin).Select(Path.GetFileName)));
+            // Windows kadang meninggalkan salinan seperti ini saat program lama dihapus.
+            File.WriteAllText(Path.Combine(bin, "DOCKER.OLD-1A2B.EXE.tmp"), "");
+            Ok(await Eventually(() =>
+            {
+                cli.Update();
+                return Directory.GetFiles(bin).Length == 2;
+            }), "sisa docker.exe lama dibersihkan: " + string.Join(", ", Directory.GetFiles(bin).Select(Path.GetFileName)));
 
             var other = Path.Combine(root, "lain");
             Directory.CreateDirectory(other);

@@ -61,7 +61,16 @@ static partial class Tests
 
         async Task CopyLog()
         {
-            var text = Clipboard.ContainsText() ? Clipboard.GetText() : null;
+            string text;
+            try
+            {
+                text = Clipboard.ContainsText() ? Clipboard.GetText() : null;
+            }
+            catch (System.Runtime.InteropServices.COMException)
+            {
+                Console.WriteLine("lewat  Salin: clipboard tidak bisa dibuka, biasanya karena layar terkunci");
+                return;
+            }
             if (text == null && Clipboard.GetDataObject()?.GetFormats().Length > 0)
             {
                 Console.WriteLine("lewat  Salin: clipboard berisi gambar atau file milik pengguna");
