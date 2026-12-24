@@ -25,6 +25,10 @@ if ($Format) {
     exit $LASTEXITCODE
 }
 
+# docker.exe disertakan di dalam VMControl.exe, jadi harus dibangun lebih dulu.
+& $dotnet publish "$PSScriptRoot\cli\DockerCli.csproj" -c Release -v quiet -o "$PSScriptRoot\artifacts\cli"
+if ($LASTEXITCODE) { exit 1 }
+
 if ($Test -or $TestVm -or $TestUi -or $TestLinks -or $TestPower) {
     & $dotnet build "$PSScriptRoot\tests\Tests.csproj" -c Release -v quiet
     if ($LASTEXITCODE) { exit 1 }

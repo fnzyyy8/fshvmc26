@@ -19,6 +19,7 @@ static partial class Tests
         SyncRules();
         await Host();
         Installer();
+        await DockerProgram();
     }
 
     static string TempDir()
