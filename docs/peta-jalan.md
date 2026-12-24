@@ -1,0 +1,594 @@
+# Peta Jalan VM Control: dari Sekarang sampai Rilis Final
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Tujuan akhir:** developer menerima laptop kantor, memasang VM Control, menekan **Siapkan**, lalu `docker compose up -d` bekerja seperti di laptop pribadi.
+
+| Dokumen | Isi |
+| --- | --- |
+| **peta-jalan.md** (ini) | Urutan kerja, paket NuGet, rincian tahap 2 sampai 5, daftar centang |
+| [rancangan-pengganti-docker-desktop.md](rancangan-pengganti-docker-desktop.md) | Alasan dan keputusan |
+| [rencana-tahap-0-dan-1.md](rencana-tahap-0-dan-1.md) | Langkah rinci tahap 0 dan 1 |
+
+Status: 25 Desember 2026, belum ada kode yang diubah.
+
+## 1. Cara mencicil
+
+1. Kerjakan satu task sampai selesai, baru pindah. Tiap task berakhir dengan aplikasi yang tetap bisa dipakai.
+2. Satu task satu branch, lalu gabungkan ke `main` setelah tesnya lulus.
+3. Tulis tesnya dulu, lalu kodenya. Tes tanpa VM: `.\build.ps1 -Test`. Tes dengan VM: `.\build.ps1 -TestVm`. Lulus berarti baris terakhir `SEMUA LULUS`.
+4. Centang task di dokumen ini, dan sertakan perubahannya di commit yang sama.
+5. Untuk melanjutkan bersama Claude di sesi baru, cukup tulis: `Kerjakan Task 2.2 dari docs/peta-jalan.md`.
+
+**Titik berhenti yang aman:** setelah tahap mana pun, hasilnya sudah berguna walaupun tahap berikutnya belum dikerjakan.
+
+| Setelah tahap | Yang sudah Anda dapat |
+| --- | --- |
+| 1 | `docker compose up -d` dari terminal IDE |
+| 2 | Aplikasi langsung terbuka di `localhost` |
+| 3 | File buatan container muncul di Windows |
+| 4 | Laptop lain bisa memasangnya sendiri |
+| 5 | Siap dipakai tim |
+
+**Urutan dan ketergantungan:**
+
+```text
+Tahap 0 ──► Tahap 1 ──► Tahap 2 ──► Tahap 3 ──► Tahap 5
+                   └──────────► Tahap 4 ───────────┘
+```
+
+Tahap 4 hanya bergantung pada tahap 1. Jika laptop tim datang lebih cepat, kerjakan sebelum tahap 2 dan 3.
+
+## 2. Paket NuGet
+
+Versi diperiksa di nuget.org pada 25 Desember 2026.
+
+### Disarankan
+
+| Paket | Versi | Untuk | Mengapa membantu | Dipakai di |
+| --- | --- | --- | --- | --- |
+| [SSH.NET](https://www.nuget.org/packages/SSH.NET) | 2026.0.1 | Perintah latar dan tunnel port | Satu koneksi dipakai berulang. Sekarang tiap perintah dan tiap port menjalankan `ssh.exe` baru yang harus login lagi | Tahap 2, setelah lulus uji 0E |
+| [Ignore](https://www.nuget.org/packages/Ignore) | 0.2.1 | Membaca pola `.gitignore` | Aturan `.gitignore` rumit dan mudah salah jika ditulis sendiri | Tahap 1, Task 5 |
+| [Microsoft.Windows.CsWin32](https://www.nuget.org/packages/Microsoft.Windows.CsWin32) | 0.3.382 | Memanggil fungsi Windows | Deklarasi dibuat otomatis. Hanya dipakai saat build, tidak ikut ke aplikasi | Tahap 1, Task 7 dan 8; Tahap 2 |
+| [LTRData.DiscUtils.Iso9660](https://www.nuget.org/packages/LTRData.DiscUtils.Iso9660) | 1.0.93 | Membuat ISO untuk menyiapkan Ubuntu | Memasukkan kunci dan setelan ke VM tanpa admin dan tanpa program tambahan | Tahap 4 |
+| [Velopack](https://www.nuget.org/packages/Velopack) | 1.2.161 | Installer dan pembaruan | Menghasilkan `Setup.exe` yang memasang ke folder pengguna tanpa admin, dan bisa membaca rilis GitHub | Tahap 4 |
+
+Semua bisa dipakai di .NET 10 dan berlisensi MIT.
+
+Catatan:
+
+- **`Ignore`** terakhir dirilis Juli 2024. Paket ini kecil dan dibungkus kelas `GitIgnore`, sehingga mudah diganti jika bermasalah.
+- **SSH.NET tidak menggantikan terminal interaktif.** `docker exec -it` tetap memakai `ssh.exe` bawaan Windows, karena warna, tombol panah, dan ukuran jendela sudah ditangani di sana.
+- Kunci versi paket di file proyek. Naikkan versi dalam commit tersendiri.
+
+### Tidak perlu
+
+| Paket | Alasan |
+| --- | --- |
+| Docker.DotNet | Perintah `docker` lewat SSH sudah cukup, dan rilis stabil terakhirnya tahun 2023 |
+| YamlDotNet | VM Control tidak perlu memahami isi Compose; Docker yang membacanya |
+| Downloader | Satu file yang bisa dilanjutkan cukup dengan `HttpClient` |
+| Pembaca tar | Sudah ada di .NET: `System.Formats.Tar` |
+| Kerangka tampilan baru | Tema yang ada sudah berjalan; menggantinya memperlambat tanpa mendekatkan ke tujuan |
+
+CommunityToolkit.Mvvm 8.4.2 yang sudah dipakai adalah versi stabil terbaru.
+
+## 3. Aturan untuk semua tahap
+
+- Berjalan sebagai akun Windows biasa, tanpa admin dan tanpa izin IT.
+- Program yang diblokir kebijakan laptop tidak diakali.
+- Data developer tidak boleh hilang diam-diam. Jika ragu, simpan dua versi.
+- Tidak ada perintah yang berjalan dengan kode lama tanpa pemberitahuan.
+- Tidak ada bahasa pemrograman yang diperlakukan khusus.
+- Perubahan kode tim hanya lewat GitHub. VM Control tidak mengubah `.git`.
+- VM, proyek, dan setelan lama Anda tetap bekerja di setiap tahap.
+- `Models`, `Services`, dan `ViewModels` tidak memakai `System.Windows`.
+- Hanya paket NuGet di bagian 2 yang ditambahkan.
+
+## 4. Papan kemajuan
+
+Ukuran relatif: K = kecil, S = sedang, B = besar.
+
+### Persiapan
+
+- [ ] **P1** (K) Selesaikan dan commit perubahan uji tampilan yang masih terbuka di `tests/`.
+- [ ] **P2** (K) Commit ketiga dokumen di `docs/`.
+- [ ] **P3** (K) Buat repo GitHub dan push `main`. Repo ini belum punya remote. Pastikan tidak ada kunci SSH, `config.json`, atau disk VM di dalamnya.
+
+### Tahap 0: uji coba
+
+- [ ] **0A** (S) Terminal, waktu, dan jumlah CPU. *Wajib sebelum tahap 1*
+- [ ] **0B** (K) Hak akses file. *Wajib sebelum tahap 3*
+- [ ] **0C** (S) Kunci SSH saat booting pertama. *Wajib sebelum tahap 4*
+- [ ] **0D** (K) Laptop baru pertama. *Saat laptopnya datang*
+- [ ] **0E** (K) SSH.NET. *Wajib sebelum tahap 2*
+
+### Tahap 1: perintah `docker`
+
+- [ ] **1.1** (K) Container dari subfolder dikenali
+- [ ] **1.2** (S) Mengenali proyek dari folder
+- [ ] **1.3** (S) Memahami argumen Docker
+- [ ] **1.4** (K) Variabel lingkungan
+- [ ] **1.5** (B) Aturan salin dan sinkronisasi yang bisa dipercaya
+- [ ] **1.6** (B) Protokol dan pelayan perintah
+- [ ] **1.7** (S) Memasang `docker.exe` ke PATH pengguna
+- [ ] **1.8** (S) Program `docker.exe`
+- [ ] **1.9** (S) Uji menyeluruh dan dokumentasi
+
+Task 1.1 sampai 1.9 sama dengan Task 1 sampai 9 di rencana tahap 1.
+
+### Tahap 2: port otomatis
+
+- [ ] **2.1** (B) Satu koneksi SSH untuk semua
+- [ ] **2.2** (K) Membaca port container
+- [ ] **2.3** (S) Membuka port dan menjelaskan bentrok
+- [ ] **2.4** (S) Bereaksi langsung saat container berubah
+- [ ] **2.5** (K) Tampilan port
+
+### Tahap 3: sinkronisasi dua arah
+
+- [ ] **3.1** (S) Hak akses folder proyek
+- [ ] **3.2** (S) Keputusan sinkronisasi
+- [ ] **3.3** (B) Mengambil file dari VM
+- [ ] **3.4** (S) Folder konflik dan pemulihan
+- [ ] **3.5** (S) Mendeteksi perubahan di VM
+- [ ] **3.6** (S) Sambungkan ke perintah `docker`
+- [ ] **3.7** (K) Folder dependensi untuk IDE
+- [ ] **3.8** (S) Uji acak anti-kehilangan data
+
+### Tahap 4: penyiapan dan rilis
+
+- [ ] **4.1** (S) Pemeriksaan laptop
+- [ ] **4.2** (S) Unduhan yang bisa dilanjutkan
+- [ ] **4.3** (S) Identitas dan ISO penyiapan
+- [ ] **4.4** (S) Argumen QEMU untuk VM baru
+- [ ] **4.5** (B) Rangkaian penyiapan
+- [ ] **4.6** (S) Halaman Siapkan
+- [ ] **4.7** (S) Installer
+- [ ] **4.8** (K) Pembaruan aplikasi
+
+### Tahap 5: final
+
+- [ ] **5.1** (K) Aplikasi benar-benar kosong
+- [ ] **5.2** (S) Halaman Panduan
+- [ ] **5.3** (K) Pesan kesalahan
+- [ ] **5.4** (K) Laporan diagnosa
+- [ ] **5.5** (K) Siap sejak laptop dinyalakan
+- [ ] **5.6** (S) Pengujian akhir
+- [ ] **5.7** (K) Rilis 3.0.0
+
+---
+
+## 5. Tahap 0 dan 1
+
+Langkah rincinya ada di [rencana-tahap-0-dan-1.md](rencana-tahap-0-dan-1.md). Yang ditambahkan di sini hanya uji 0E.
+
+### Task 0E: SSH.NET
+
+- [ ] Buat program konsol sementara di luar repo dengan paket SSH.NET dan kunci VM yang ada.
+- [ ] Ukur 20 perintah `true` lewat `ssh.exe`, lalu lewat satu koneksi SSH.NET.
+- [ ] Buka satu port lewat `ForwardedPortLocal`, lalu kirim 24 permintaan HTTP bersamaan.
+- [ ] Putuskan jaringan VM sebentar, lalu pastikan putusnya terdeteksi dan sambungan bisa dibuat ulang.
+- [ ] Catat hasilnya di `docs/hasil-tahap-0.md`.
+
+**Lulus jika** SSH.NET lebih cepat, semua 24 permintaan berhasil, dan pemutusan terdeteksi. **Jika gagal,** lewati Task 2.1 dan tetap gunakan `ssh.exe`; task lain di tahap 2 tidak berubah.
+
+---
+
+## 6. Tahap 2: port otomatis
+
+**Selesai jika** proyek yang belum pernah diatur portnya bisa dibuka di `http://localhost:<port>` segera setelah `docker compose up -d`.
+
+### Task 2.1: Satu koneksi SSH untuk semua
+
+**File:** buat `src/Services/SshConnection.cs`; ubah `src/Services/SshClient.cs`, `src/Services/LogStream.cs`
+
+```csharp
+public class SshConnection : IDisposable
+{
+    public Task<CmdResult> Run(string command, int timeoutSec, Action<string> onLine, CancellationToken ct);
+    public IDisposable Forward(string bindAddress, int port, string destHost, int destPort);
+    public event Action Lost;
+}
+```
+
+- `SshClient.Run` dan `Stream` mempertahankan bentuknya yang sekarang, sehingga service lain tidak berubah.
+- Terminal interaktif dan pengiriman tar tetap memakai `ssh.exe`.
+- Sidik kunci server disimpan saat pertama tersambung. Jika kemudian berbeda, koneksi ditolak dengan pesan jelas.
+- Perintah yang terputus di tengah jalan **tidak** diulang otomatis, karena mungkin sudah berjalan.
+
+- [ ] Tes: kode keluar, stdout dan stderr terpisah, pembatalan menghentikan proses di VM, sambungan pulih setelah VM di-restart, kunci server yang berubah ditolak.
+- [ ] Semua bagian `-TestVm` yang sudah ada tetap lulus tanpa diubah.
+- [ ] Commit: `Pakai satu koneksi SSH untuk perintah latar`
+
+### Task 2.2: Membaca port container
+
+**File:** buat `src/Services/DockerPorts.cs`
+
+```csharp
+public record PublishedPort(string Host, int Port);
+public static List<PublishedPort> DockerPorts.Parse(string ports); // kolom Ports dari docker ps
+```
+
+- [ ] Tes dengan kasus berikut:
+
+| Masukan | Hasil |
+| --- | --- |
+| `0.0.0.0:8000->80/tcp, [::]:8000->80/tcp` | `127.0.0.1:8000`, satu kali |
+| `127.0.0.1:5432->5432/tcp` | `127.0.0.1:5432` |
+| `0.0.0.0:3000-3002->3000-3002/tcp` | 3000, 3001, 3002 |
+| `80/tcp` | kosong, karena tidak dipublikasikan |
+| `0.0.0.0:53->53/udp` | kosong |
+
+- [ ] Commit: `Baca port yang dipublikasikan container`
+
+### Task 2.3: Membuka port dan menjelaskan bentrok
+
+**File:** buat `src/Services/PortOwner.cs`; ubah `src/Services/TunnelService.cs`, `src/ViewModels/AppState.cs`
+
+```csharp
+public static string PortOwner.Find(int port);              // nama program, atau null
+public record PortState(int Port, bool Open, string Problem);
+public List<PortState> TunnelService.Ensure(IEnumerable<PublishedPort> wanted);
+```
+
+- Buka di `127.0.0.1` dan `::1`. Kegagalan `::1` saja bukan kesalahan.
+- Hapus daftar tetap 8000, 5173, dan 8080. Port yang diisi manual di proyek lama tetap dibuka.
+- Port di bawah 1024, misalnya 80, boleh dicoba. Port milik VM Control sendiri dikecualikan.
+- Jangan pernah membuka port di `0.0.0.0`.
+
+- [ ] Tes: port yang dipakai program lain menyebut nama programnya; port yang ditolak Windows tanpa pemilik mendapat pesan tersendiri; port ditutup saat container berhenti; `http://localhost:<port>` dan `http://127.0.0.1:<port>` sama-sama terbuka.
+- [ ] Commit: `Buka port container secara otomatis`
+
+### Task 2.4: Bereaksi langsung saat container berubah
+
+**File:** buat `src/Services/DockerEvents.cs`; ubah `src/ViewModels/AppState.cs`, `src/ViewModels/CliHost.cs`
+
+- Dengarkan `docker events` untuk container `start` dan `die`. Kumpulkan kejadian selama 500 ms, lalu perbarui status sekali.
+- Pengecekan berkala yang ada tetap menjadi cadangan.
+- Setelah `up`, `start`, `restart`, dan `run`, `docker.exe` menunggu port terbuka paling lama 5 detik, lalu menampilkan alamatnya. Kode keluar tidak terpengaruh.
+
+- [ ] Tes: `up -d` menampilkan alamat di stderr; container yang mati sendiri terlihat di aplikasi tanpa menunggu 10 detik; banyak kejadian sekaligus hanya memicu satu pembaruan.
+- [ ] Commit: `Tampilkan alamat aplikasi setelah docker compose up`
+
+### Task 2.5: Tampilan port
+
+**File:** ubah `src/ViewModels/ProjectsViewModel.cs`, `src/Views/ProjectsPage.xaml`, `src/Views/ProjectWindow.xaml`
+
+- Tombol browser hanya untuk port yang menjawab HTTP atau HTTPS. Port lain tampil sebagai teks yang bisa disalin, misalnya `localhost:5432`.
+- Isian alamat dan port di jendela Ubah proyek menjadi opsional, dengan keterangan bahwa port dikenali otomatis.
+
+- [ ] Tes: port database tidak mendapat tombol browser; masalah port tampil di samping proyeknya.
+- [ ] Uji manual dengan proyek nyata, lalu perbarui README.
+- [ ] Commit: `Tampilkan port yang dikenali otomatis`
+
+---
+
+## 7. Tahap 3: sinkronisasi dua arah
+
+Tahap paling berisiko, karena menulis ke folder kerja developer. **Kerjakan berurutan, dan uji dulu pada salinan proyek, bukan proyek asli.** Aktifkan lewat setelan per proyek sampai Task 3.8 lulus.
+
+**Selesai jika** semua baris tabel 5.3 di rancangan lulus tes, dan uji acak tidak pernah kehilangan data.
+
+### Task 3.1: Hak akses folder proyek
+
+**File:** ubah `src/Services/ProjectSync.cs`, `src/Services/TarWriter.cs`
+
+Terapkan kombinasi yang dipilih di uji 0B, hanya di dalam folder proyek VM.
+
+- [ ] Tes: container dengan user non-root bisa menulis; file milik root bisa diperbarui dari Windows; izin di luar folder proyek tidak berubah.
+- [ ] Commit: `Izinkan container menulis ke folder proyek`
+
+### Task 3.2: Keputusan sinkronisasi
+
+**File:** buat `src/Services/SyncPlan.cs`; ubah `src/Services/SyncRecord.cs`
+
+```csharp
+public enum SyncAction { None, Send, Pull, SendKeepVm, DeleteInVm, RecoverLocal, NeedHash }
+public static Dictionary<string, SyncAction> SyncPlan.Decide(
+    Dictionary<string, FileEntry> local, Dictionary<string, FileEntry> remote, SyncRecord record);
+```
+
+Fungsi ini murni: tidak membaca disk dan tidak menghubungi VM. `NeedHash` berarti kedua sisi berubah dan isinya harus dibandingkan.
+
+- [ ] Tes: satu tes untuk tiap baris tabel 5.3; tanpa catatan tidak pernah menghasilkan penghapusan; beda waktu sampai 2 detik dengan ukuran sama dianggap tidak berubah.
+- [ ] Commit: `Tentukan arah sinkronisasi tiap file`
+
+### Task 3.3: Mengambil file dari VM
+
+**File:** buat `src/Services/VmReader.cs`
+
+```csharp
+public Task<List<string>> Pull(ProjectConfig p, IReadOnlyList<string> files, CancellationToken ct); // yang dilewati, beserta alasannya
+```
+
+- VM mengirim tar, dibaca dengan `System.Formats.Tar`.
+- Tulis ke file sementara di folder yang sama, lalu ganti sekaligus. Samakan waktu ubahnya supaya tidak terkirim balik.
+- Lewati dan laporkan: path yang keluar dari proyek, symlink, nama terlarang di Windows (`CON`, `a:b`, akhiran titik), dan dua nama yang hanya berbeda huruf besar-kecil.
+- Periksa ulang tepat sebelum mengganti. Jika file Windows berubah sejak keputusan dibuat, batalkan untuk file itu.
+- Jangan menulis selama Git sedang bekerja (`GitLock`).
+
+- [ ] Tes: tiap butir di atas; file yang terkunci editor dicoba lagi; `../luar.txt` di dalam tar tidak pernah ditulis.
+- [ ] Commit: `Ambil file dari VM dengan aman`
+
+### Task 3.4: Folder konflik dan pemulihan
+
+**File:** buat `src/Services/RecoveryStore.cs`
+
+```csharp
+public string Save(ProjectConfig p, string relativePath, string sourceFile, string reason);
+public void Clean(DateTime now); // hapus yang lebih tua dari 14 hari
+```
+
+- Letaknya `%LOCALAPPDATA%\VMControl\pulih\<proyek>\<waktu>\`.
+- Penghapusan dari VM ke Windows yang melebihi 100 file atau separuh proyek harus dikonfirmasi. Jawaban tidak berarti file dikirim kembali ke VM.
+
+- [ ] Tes: tiap konflik menghasilkan satu cadangan; cadangan gagal ditulis berarti file asli **tidak** diubah; pembersihan hanya menyentuh foldernya sendiri.
+- [ ] Commit: `Simpan cadangan sebelum menimpa atau menghapus`
+
+### Task 3.5: Mendeteksi perubahan di VM
+
+**File:** buat `src/Services/VmWatcher.cs`
+
+- Jalankan `inotifywait` di VM, dengan folder yang diabaikan dikecualikan. Kumpulkan perubahan selama 1 detik.
+- Jika koneksi terputus atau antreannya penuh, lakukan perbandingan penuh.
+- VM lama yang belum punya `inotify-tools`: tawarkan pemasangan. Jika ditolak, bandingkan penuh setelah tiap perintah `docker`.
+
+- [ ] Tes: file baru, perubahan, penghapusan, dan folder baru terdeteksi; ribuan file dalam `node_modules` tidak memicu apa pun; tidak ada proses tersisa di VM setelah aplikasi ditutup.
+- [ ] Commit: `Pantau perubahan file di VM`
+
+### Task 3.6: Sambungkan ke perintah `docker`
+
+**File:** ubah `src/ViewModels/CliHost.cs`, `src/Services/DockerCommandLine.cs`, `src/ViewModels/ProjectsViewModel.cs`, `src/Views/ProjectsPage.xaml`
+
+- Sebelum `docker.exe` keluar, file baru dari VM harus sudah ada di Windows.
+- Izinkan `cp` ke Windows, `save -o`, `export -o`, dan `load -i` selama path-nya di dalam proyek.
+- Halaman Proyek menampilkan keadaan sinkronisasi, konflik terakhir, dan tombol **Buka folder cadangan**.
+
+- [ ] Tes: file yang dibuat `docker compose exec -T uji touch baru.txt` sudah ada di Windows saat perintah kembali; `docker cp uji:/etc/hostname .` berhasil.
+- [ ] Hapus dua baris yang sudah terpenuhi dari "Batas tahap 1" di README.
+- [ ] Commit: `Tampilkan file buatan container di Windows`
+
+### Task 3.7: Folder dependensi untuk IDE
+
+- Tombol **Ambil folder dependensi** menampilkan folder yang dilewati `.gitignore` di VM beserta ukurannya, lalu menyalin yang dipilih satu kali.
+- Folder itu tetap dikecualikan dari sinkronisasi di kedua arah.
+
+- [ ] Tes: folder tersalin tidak pernah terkirim balik; symlink dilewati dan dilaporkan.
+- [ ] Commit: `Ambil folder dependensi untuk autocomplete IDE`
+
+### Task 3.8: Uji acak anti-kehilangan data
+
+- Buat tes yang menjalankan ratusan urutan acak: ubah, hapus, ganti nama, dan putus koneksi di kedua sisi. Pakai VM tiruan di memori supaya selesai sekitar satu menit, dan cetak benih acaknya agar kegagalan bisa diulang.
+- Aturan yang diperiksa: setiap isi yang pernah ditulis pengguna dan belum ia ganti atau hapus sendiri harus ada di Windows, di VM, atau di folder cadangan.
+
+- [ ] Lulus dengan 500 urutan. Jalankan juga satu versi pendek terhadap VM sungguhan.
+- [ ] Pakai pada satu proyek nyata selama beberapa hari kerja sebelum menjadikannya bawaan.
+- [ ] Commit: `Uji sinkronisasi dengan urutan acak`
+
+---
+
+## 8. Tahap 4: penyiapan dan rilis
+
+**Selesai jika** laptop kosong sampai ke "Docker siap dipakai" lewat installer dan satu tombol.
+
+Selama pengembangan, uji di laptop ini memakai `--config` dan `QemuDir` terpisah serta port berbeda. **Jangan pernah memakai VM Anda yang sekarang untuk uji penyiapan.**
+
+### Task 4.1: Pemeriksaan laptop
+
+**File:** buat `src/Services/LaptopCheck.cs`
+
+```csharp
+public record CheckResult(string Name, bool Ok, bool Blocking, string Message);
+public Task<List<CheckResult>> LaptopCheck.Run(CancellationToken ct);
+```
+
+| Diperiksa | Menghentikan penyiapan? |
+| --- | --- |
+| Ruang disk minimal 40 GB | Ya |
+| `ssh.exe` dan `ssh-keygen.exe` bawaan Windows | Ya |
+| `qemu-system-x86_64.exe --version` bisa dijalankan | Ya, dengan pesan aslinya |
+| Situs unduhan Ubuntu dan Docker terjangkau | Ya |
+| RAM di bawah 16 GB | Tidak, hanya peringatan |
+
+- [ ] Tes: tiap kegagalan menghasilkan pesan berisi apa yang terjadi dan apa yang harus dilakukan, tanpa menyarankan menghubungi IT.
+- [ ] Commit: `Periksa laptop sebelum penyiapan`
+
+### Task 4.2: Unduhan yang bisa dilanjutkan
+
+**File:** buat `src/Services/ComponentDownload.cs`
+
+```csharp
+public Task<string> Get(Uri url, string sha256, string cacheDir, IProgress<(long Done, long Total)> progress, CancellationToken ct);
+```
+
+- Pakai `HttpClient` dengan header `Range` dan proxy Windows. Nama file sementara berakhiran `.sebagian`.
+- Alamat, versi, dan hash image Ubuntu ditulis di satu tempat dalam kode.
+
+- [ ] Tes dengan server lokal: lanjut setelah terputus; server tanpa dukungan `Range` mengulang dari awal; hash salah menghapus file dan memberi pesan; file di cache dengan hash benar tidak diunduh lagi.
+- [ ] Commit: `Unduh komponen dengan pemeriksaan hash`
+
+### Task 4.3: Identitas dan ISO penyiapan
+
+**File:** buat `src/Services/VmIdentity.cs`, `src/Services/SeedIso.cs`
+
+```csharp
+public Task<string> VmIdentity.Create(string keyPath);     // kunci publik; tidak pernah menimpa kunci yang ada
+public static void SeedIso.Write(string path, SeedOptions o);
+public record SeedOptions(string InstanceId, string User, string PublicKey, string Proxy, IReadOnlyList<string> CaCertificates);
+```
+
+- ISO berlabel `CIDATA` berisi `user-data` dan `meta-data`, dibuat dengan `CDBuilder`.
+- `user-data` membuat akun `dev` tanpa password dengan `sudo` dan grup `docker`, mematikan login password SSH, lalu memasang Docker, Compose, dan `inotify-tools` dari repositori resmi.
+- File kunci pribadi hanya bisa dibaca akun Windows itu.
+
+- [ ] Tes: ISO dibaca kembali dan isinya sesuai; dua kali membuat identitas di folder berbeda menghasilkan kunci berbeda; proxy dan sertifikat dengan karakter khusus tidak merusak YAML.
+- [ ] Commit: `Buat identitas dan ISO penyiapan VM`
+
+### Task 4.4: Argumen QEMU untuk VM baru
+
+**File:** ubah `src/Models/Config.cs`, `src/Services/QemuService.cs`, `src/Services/TunnelService.cs`
+
+- Tambahkan `public bool Extras { get; set; }` ke `AppConfig`: VM ini punya Portainer dan desktop Ubuntu. Setelan lama tanpa isian ini dibaca sebagai `true`, sedangkan penyiapan baru menulis `false`.
+- Port SSH dipilih dari yang kosong, mulai 2222. Port 9443 dan 3390 hanya diteruskan jika `Extras` aktif.
+- ISO penyiapan dipasang hanya sampai penyiapan selesai.
+
+- [ ] Tes: argumen untuk setelan lama **sama persis** dengan sekarang; bagian `basic` pada `-TestVm` tetap lulus.
+- [ ] Commit: `Dukung VM hasil penyiapan otomatis`
+
+### Task 4.5: Rangkaian penyiapan
+
+**File:** buat `src/Services/SetupService.cs`
+
+```csharp
+public enum SetupStep { Check, Download, Disk, Identity, Boot, Install, Verify, Command }
+public Task Run(IProgress<(SetupStep Step, string Text)> progress, CancellationToken ct);
+public static bool SetupService.Needed(AppConfig config); // true jika disk VM belum ada
+```
+
+- Tiap langkah memeriksa hasilnya sendiri, sehingga penyiapan yang terputus dilanjutkan dari langkah terakhir.
+- Langkah Disk menyalin QEMU ke `QemuDir`, lalu menyalin image dan memperbesarnya dengan `qemu-img resize`. QEMU tidak dijalankan dari folder aplikasi, supaya pembaruan aplikasi tidak terhalang VM yang menyala.
+- Langkah Boot dan Install memakai batas waktu sendiri, bukan 5 menit seperti Start biasa, dan menampilkan log Ubuntu.
+- Langkah Verify menjalankan `docker info` dan container `hello-world`.
+- Langkah Command mengaktifkan perintah `docker` di PATH pengguna.
+- **Disk VM yang sudah ada tidak pernah ditimpa.**
+
+- [ ] Tes: menghentikan aplikasi di tiap langkah lalu mengulang tetap berhasil; `Needed` bernilai `false` pada pemasangan Anda sekarang.
+- [ ] Uji penuh satu kali dengan folder terpisah, dari unduhan sampai `docker compose up -d`.
+- [ ] Commit: `Siapkan VM secara otomatis`
+
+### Task 4.6: Halaman Siapkan
+
+**File:** buat `src/ViewModels/SetupViewModel.cs`, `src/Views/SetupPage.xaml`; ubah `src/ViewModels/MainViewModel.cs`, `src/Views/MainWindow.xaml`
+
+- Hanya tampil jika `SetupService.Needed`. Isinya penjelasan singkat, satu tombol **Siapkan**, dan kemajuan tiap langkah.
+- Tidak ada pertanyaan tentang QEMU, OS, SSH, atau jaringan.
+- Halaman terakhir: "Docker siap dipakai. Buka terminal baru di folder proyek, lalu jalankan docker compose up -d."
+
+- [ ] Tes: urutan tampilan untuk berhasil, gagal, dibatalkan, dan dilanjutkan.
+- [ ] Commit: `Tambah halaman Siapkan`
+
+### Task 4.7: Installer
+
+**File:** ubah `src/VmControl.csproj`, `src/Program.cs`, `build.ps1`; buat `.config/dotnet-tools.json`
+
+- `VelopackApp.Build().Run()` menjadi baris pertama `Main`. Alat `vpk` dipasang sebagai alat lokal proyek, tanpa admin.
+- **`packId` harus `VMControlApp`, bukan `VMControl`.** Velopack memasang ke `%LOCALAPPDATA%\<packId>`, sedangkan `%LOCALAPPDATA%\VMControl` sudah berisi setelan pengguna. Nama yang sama bisa membuat setelan ikut terhapus saat aplikasi dicopot.
+- `.\build.ps1 -Pack` menghasilkan `Setup.exe` berisi VM Control, QEMU portable, dan lisensinya. Cantumkan versi dan alamat sumber QEMU, karena lisensinya GPL.
+- Pembuatan paket gagal jika isinya memuat `*.qcow2`, `id_ed25519*`, `known_hosts`, atau `config.json`.
+- Saat dicopot: lepaskan `docker` dari PATH dan hapus shortcut Startup. VM dan proyek dibiarkan.
+
+- [ ] Uji: pasang, jalankan, copot, lalu pasang lagi. Setelan, VM, dan proyek harus tetap ada.
+- [ ] Uji hasil unduhan browser di laptop baru (0D).
+- [ ] Commit: `Buat installer tanpa admin`
+
+### Task 4.8: Pembaruan aplikasi
+
+**File:** buat `src/Services/UpdateService.cs`; ubah `src/ViewModels/SettingsViewModel.cs`, `src/Views/SettingsPage.xaml`
+
+- Repo atau halaman rilis **publik**: aplikasi memeriksa versi baru lewat `GithubSource` tanpa token, dan memasangnya setelah pengguna setuju.
+- Repo **privat**: cukup tombol **Buka halaman rilis**, lalu jalankan `Setup.exe` baru. Token GitHub tidak ditanam di aplikasi, karena bisa diambil siapa pun yang memilikinya.
+- Pembaruan tidak dipasang selama ada perintah terminal atau pekerjaan yang berjalan. VM tetap menyala.
+
+- [ ] Uji: perbarui dari versi uji lama ke versi baru saat VM menyala.
+- [ ] Commit: `Tambah pembaruan aplikasi`
+
+---
+
+## 9. Tahap 5: final
+
+### Task 5.1: Aplikasi benar-benar kosong
+
+- `AppConfig` baru: tanpa proyek, `DockerTunnel` mati, tanpa pengecualian Laravel, `Extras` mati.
+- Proyek yang ditambahkan lewat tombol **Tambah** memakai aturan yang sama dengan pengenalan otomatis.
+- Tombol Portainer dan desktop Ubuntu tersembunyi jika `Extras` mati.
+
+- [ ] Tes: setelan baru sesuai daftar ini; setelan lama terbaca tanpa perubahan.
+- [ ] Commit: `Mulai tanpa setelan khusus`
+
+### Task 5.2: Halaman Panduan
+
+**File:** buat `src/Views/GuidePage.xaml`; ubah `src/Views/MainWindow.xaml`
+
+Isi, dengan bahasa untuk orang yang baru menerima laptop:
+
+1. Apa yang berbeda di laptop ini, dan mengapa Docker Desktop serta WSL tidak dipakai.
+2. Mulai bekerja: buka terminal, `docker compose up -d`, buka browser.
+3. Bekerja dengan GitHub: setelah `pull`, kapan memakai `--build`, serta migrasi database.
+4. Contoh `.gitattributes` dengan tombol **Salin**: `*.sh text eol=lf`.
+5. Yang tetap berbeda: kecepatan, `host.docker.internal`, UDP, dan folder dependensi.
+6. Masalah umum: port terpakai, VM gagal menyala, disk penuh, dan cara membuat laporan diagnosa.
+
+- [ ] Minta satu orang yang belum mengenal aplikasi ini membacanya, lalu perbaiki bagian yang ia tanyakan.
+- [ ] Commit: `Tambah halaman Panduan`
+
+### Task 5.3: Pesan kesalahan
+
+- [ ] Kumpulkan semua pesan `throw`, `fail`, dan `Notify`. Tiap pesan harus menyebut apa yang terjadi dan apa yang harus dilakukan.
+- [ ] Hilangkan istilah QEMU, SSH, dan tunnel dari pesan harian. Rinciannya tetap ada di log.
+- [ ] Commit: `Perjelas pesan kesalahan`
+
+### Task 5.4: Laporan diagnosa
+
+- Satu tombol membuat zip berisi versi, hasil pemeriksaan laptop, status VM, dan log aplikasi serta booting.
+- Tidak pernah berisi kode proyek, `.env`, kunci, atau hasil `docker login`. Nama variabel rahasia disamarkan dengan `DockerInfo.MaskText`.
+- Pengguna melihat daftar isinya sebelum menyimpan. Aplikasi tidak mengirimnya ke mana pun.
+
+- [ ] Tes: zip dari data uji yang memuat rahasia tidak mengandung rahasia itu.
+- [ ] Commit: `Tambah laporan diagnosa`
+
+### Task 5.5: Siap sejak laptop dinyalakan
+
+- Setelan **Nyalakan VM saat masuk Windows**, supaya perintah pertama tidak menunggu booting. Bawaan ditentukan dari waktu booting pada uji 0A.
+- Jumlah CPU dan RAM bawaan memakai hasil uji 0A.
+
+- [ ] Tes: VM menyala di latar, dan perintah `docker` yang diketik saat booting menunggu, bukan gagal.
+- [ ] Commit: `Nyalakan VM saat masuk Windows`
+
+### Task 5.6: Pengujian akhir
+
+Di laptop baru, dengan akun yang diterima developer:
+
+- [ ] Dari menjalankan installer sampai "Docker siap dipakai", tanpa pertanyaan teknis dan tanpa permintaan admin.
+- [ ] Tiga proyek dari GitHub dengan bahasa berbeda berjalan dengan `docker compose up -d` dan terbuka di `localhost`. Salah satunya memakai database.
+- [ ] Perubahan kode di IDE terlihat di browser.
+- [ ] File buatan `docker compose exec` muncul di Windows.
+- [ ] `git pull` dan pindah branch membuat isi VM sama dengan Windows, termasuk file yang dihapus.
+- [ ] File yang diubah di dua sisi tidak hilang.
+- [ ] Perintah yang gagal mengembalikan kode keluar yang benar.
+- [ ] Penyiapan yang diputus di tengah jalan bisa dilanjutkan.
+- [ ] Kunci SSH dua laptop berbeda.
+- [ ] Laptop dimatikan paksa saat container berjalan: VM menyala lagi dan datanya masih ada.
+- [ ] Seorang developer baru berhasil hanya dengan membaca Panduan.
+
+### Task 5.7: Rilis 3.0.0
+
+- [ ] Ubah versi menjadi 3.0.0, karena cara memakai aplikasinya berubah dari 2.0.0.
+- [ ] Tulis catatan rilis: isi, batasan, dan cara memperbarui dari versi lama.
+- [ ] Jalankan `-Test`, `-TestVm`, dan `-TestUi`, lalu buat paketnya.
+- [ ] Periksa isi paket sekali lagi, terutama tidak ada kunci atau disk VM Anda.
+- [ ] Unggah ke rilis GitHub, lalu pasang dari sana di satu laptop sebagai pemeriksaan terakhir.
+
+---
+
+## 10. Setelah final
+
+Tidak diperlukan untuk mencapai tujuan. Pilih hanya jika tim benar-benar membutuhkannya:
+
+- Ekstensi Docker di IDE, lewat named pipe `docker_engine`
+- Menidurkan VM supaya tidak perlu booting
+- Backup database per proyek
+- Ekspor dan impor VM
+- Alamat `nama-proyek.localhost`
+
+## 11. Yang bisa mengubah rencana ini
+
+| Kejadian | Akibatnya |
+| --- | --- |
+| Laptop baru memblokir program dari folder pengguna | Berhenti dan tinjau ulang seluruh pendekatan |
+| Uji terminal 0A gagal | Task 1.8 dirancang ulang dengan pseudo-terminal |
+| SSH.NET gagal di 0E | Task 2.1 dilewati |
+| Sinkronisasi dua arah tidak cukup aman | Batasi menjadi tombol **Ambil dari VM** yang dijalankan manual |
+| Repo GitHub privat | Pembaruan aplikasi dilakukan manual |
+
+Rincian tahap 2 sampai 5 ditulis sebelum tahap sebelumnya selesai. Baca ulang bagian tahapnya sebelum mulai, lalu sesuaikan dengan hasil yang sudah ada.

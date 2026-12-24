@@ -16,9 +16,25 @@ using VmControl;
 
 static partial class Tests
 {
+    // Image dipinjam dari container yang punya shell, supaya tombol Shell bisa diuji tanpa mengunduh apa pun.
+    const string UiSetup = """
+        for c in $(docker ps -q); do docker exec $c sh -c true 2>/dev/null && IMG=$(docker inspect -f '{{.Image}}' $c) && break; done
+        mkdir -p ~/NAME || exit 1
+        printf 'services:\n  uji:\n    image: portainer/portainer-ce:latest\n    pull_policy: never\n' > ~/NAME/compose.yml
+        docker run -d --name NAME --pull never --network none --entrypoint sh $IMG -c 'trap exit TERM; echo satu; echo dua; while :; do sleep 1 & wait; done' || exit 1
+        printf '[Unit]\nDescription=NAME\n[Service]\nExecStart=/bin/sleep infinity\n[Install]\nWantedBy=multi-user.target\n' | sudo tee /run/systemd/system/NAME.service >/dev/null
+        sudo systemctl enable --runtime --now NAME
+        """;
+
+    const string UiClean = """
+        sudo systemctl disable --runtime --now NAME; sudo rm -f /run/systemd/system/NAME.service; sudo systemctl daemon-reload
+        docker rm -f -v NAME; cd ~/NAME && docker compose down -v; cd ~; rm -f NAME/compose.yml; rmdir NAME
+        ! docker ps -a --format '{{.Names}}' | grep NAME
+        """;
+
     /// <summary>
     /// Membuka aplikasi sungguhan terhadap VM yang menyala, menekan tombolnya, dan menyimpan gambar tiap halaman.
-    /// Tombol yang mengubah sesuatu hanya ditekan pada proyek dan container sementara.
+    /// Tombol yang mengubah sesuatu hanya ditekan pada proyek, container, dan layanan sementara.
     /// </summary>
     static void RunUi(string dir)
     {
@@ -26,25 +42,74 @@ static partial class Tests
         var name = "vmc-ui-" + Guid.NewGuid().ToString("N").Substring(0, 8);
         var config = UiConfig(dir, name);
         var ssh = new SshClient(config);
-        var setup = "mkdir -p ~/NAME && printf 'services:\\n  uji:\\n    image: portainer/portainer-ce:latest\\n    pull_policy: never\\n' > ~/NAME/compose.yml"
-            + " && docker run -d --name NAME --pull never portainer/portainer-ce:latest";
-        var ready = ssh.Run(setup.Replace("NAME", name), 90).GetAwaiter().GetResult();
+        Func<string, CmdResult> remote = script => ssh.Run(script.Replace("\r", "").Replace("NAME", name), 90).GetAwaiter().GetResult();
+        var ready = remote(UiSetup);
         try
         {
             Ok(ready.Ok, "VM menyala dan proyek sementara siap" + (ready.Ok ? "" : ": " + ready.Message));
-            if (!ready.Ok)
-                return;
-            var thread = new Thread(() => OpenApp(config, dir, name)) { IsBackground = true };
-            thread.SetApartmentState(ApartmentState.STA);
-            thread.Start();
-            Ok(thread.Join(TimeSpan.FromMinutes(5)), "uji tampilan selesai sebelum 5 menit");
+            if (ready.Ok)
+                OnUiThread(8, () => OpenApp(config, dir, name, t => t.Run()));
+        }
+        finally { Ok(remote(UiClean).Ok, "proyek sementara dihapus lagi dari VM"); }
+    }
+
+    /// <summary>Tombol snapshot, pada disk kecil sementara. VM sungguhan tidak disentuh.</summary>
+    static void RunSnapshot(string dir)
+    {
+        var work = Path.Combine(dir, "snapshot-" + Guid.NewGuid().ToString("N").Substring(0, 8));
+        var link = Path.Combine(work, "qemu");
+        Directory.CreateDirectory(Path.Combine(work, "vm"));
+        try
+        {
+            var c = AppConfig.Load(Path.Combine(work, "config.json"));
+            var tools = Path.Combine(c.QemuDir, "qemu");
+            Process.Start(new ProcessStartInfo("cmd.exe", "/c mklink /J \"" + link + "\" \"" + tools + "\"") { CreateNoWindow = true }).WaitForExit();
+            c.QemuDir = work;
+            c.SshPort = 1; // tidak dipakai siapa pun
+            c.Save();
+            string old = Path.Combine(work, "lama.raw"), fresh = Path.Combine(work, "baru.raw");
+            File.WriteAllBytes(old, Enumerable.Repeat((byte)1, 1048576).ToArray());
+            File.WriteAllBytes(fresh, Enumerable.Repeat((byte)2, 1048576).ToArray());
+            var qemu = new QemuService(c, new SshClient(c));
+            var r = ProcessRunner.Exec(qemu.QemuImg, "convert -f raw -O qcow2 \"" + old + "\" \"" + qemu.Disk + "\"", 60000, null, CancellationToken.None).GetAwaiter().GetResult();
+            Ok(r.Ok, "disk sementara siap");
+            if (r.Ok)
+                OnUiThread(3, () => OpenApp(c, work, "", t => t.RunSnapshot()));
         }
         finally
         {
-            var clean = "docker rm -f -v NAME; cd ~/NAME && docker compose down -v; cd ~; rm -f NAME/compose.yml; rmdir NAME; ! docker ps -a --format '{{.Names}}' | grep NAME";
-            var r = ssh.Run(clean.Replace("NAME", name), 90).GetAwaiter().GetResult();
-            Ok(r.Ok, "proyek sementara dihapus lagi dari VM");
+            // Tautannya dulu, tanpa isinya: isinya adalah program QEMU yang asli.
+            if (Directory.Exists(link))
+                Directory.Delete(link, false);
+            Directory.Delete(work, true);
         }
+    }
+
+    /// <summary>Tombol yang membuka browser dan Remote Desktop.</summary>
+    static void RunLinks(string dir)
+    {
+        Directory.CreateDirectory(dir);
+        OnUiThread(3, () => OpenApp(UiConfig(dir, "vmc-ui"), dir, "", t => t.RunLinks()));
+    }
+
+    /// <summary>Stop, Start, dan Restart VM sungguhan.</summary>
+    static void RunPower(string dir)
+    {
+        Directory.CreateDirectory(dir);
+        var autoStart = AppConfig.Load(AppConfig.DefaultPath()).Projects.ToDictionary(p => p.Name, p => p.AutoStart);
+        var c = UiConfig(dir, "vmc-ui");
+        c.Projects.RemoveAll(p => !autoStart.ContainsKey(p.Name));
+        foreach (var p in c.Projects)
+            p.AutoStart = autoStart[p.Name];
+        OnUiThread(40, () => OpenApp(c, dir, "", t => t.RunPower()));
+    }
+
+    static void OnUiThread(int minutes, Action action)
+    {
+        var thread = new Thread(() => action()) { IsBackground = true };
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        Ok(thread.Join(TimeSpan.FromMinutes(minutes)), "uji tampilan selesai sebelum " + minutes + " menit");
     }
 
     /// <summary>Salinan pengaturan pengguna. Sinkronisasi dimatikan supaya file proyek asli di VM tidak berubah.</summary>
@@ -69,7 +134,7 @@ static partial class Tests
         return c;
     }
 
-    static void OpenApp(AppConfig config, string dir, string trial)
+    static void OpenApp(AppConfig config, string dir, string trial, Action<UiTest> run)
     {
         try
         {
@@ -79,7 +144,7 @@ static partial class Tests
             PresentationTraceSources.DataBindingSource.Listeners.Add(bindings);
             PresentationTraceSources.DataBindingSource.Switch.Level = SourceLevels.Error;
             var parts = Program.Open(app, config, false);
-            new UiTest(parts, dir, trial).Run();
+            run(new UiTest(parts, dir, trial));
             app.Run();
             var errors = bindings.Text.ToString();
             Ok(errors.Length == 0, "semua binding XAML menemukan datanya " + errors);
@@ -94,7 +159,7 @@ static partial class Tests
         public override void WriteLine(string message) => Text.AppendLine(message);
     }
 
-    class UiTest
+    partial class UiTest
     {
         readonly MainWindow w;
         readonly MainViewModel main;
@@ -124,23 +189,31 @@ static partial class Tests
                     await Projects(project);
                 await TrialProject();
                 await TrialContainer();
+                await AllTerminals();
+                await Open(0);
+                await RemoveContainers();
+                await SaveProject();
                 await EditWindow();
                 Autostart();
                 await VmPage();
                 await ConsolePage();
                 await SystemPage();
+                await ServiceButtons();
                 await SettingsPage();
+                await SnapshotWhileRunning();
                 await Locking();
                 Ok(!app.Activity.Text.Contains("Kesalahan:"), "tidak ada kesalahan yang tercatat di Aktivitas");
             }
             catch (Exception e) { Ok(false, "uji tampilan berhenti: " + e); }
-            finally
-            {
-                if (app.IsBusy)
-                    app.CancelCommand.Execute(null);
-                await Until(60, () => !app.IsBusy);
-                quit();
-            }
+            finally { await Finish(); }
+        }
+
+        async Task Finish()
+        {
+            if (app.IsBusy)
+                app.CancelCommand.Execute(null);
+            await Until(60, () => !app.IsBusy);
+            quit();
         }
 
         // ---------- alat bantu ----------

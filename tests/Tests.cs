@@ -29,6 +29,12 @@ static partial class Tests
         }
         else if (a[0] == "ui")
             RunUi(a[1]);
+        else if (a[0] == "snapshot")
+            RunSnapshot(a[1]);
+        else if (a[0] == "links")
+            RunLinks(a[1]);
+        else if (a[0] == "power")
+            RunPower(a[1]);
         else
             await Live(a[0]);
         Console.WriteLine(fail == 0 ? "SEMUA LULUS" : fail + " GAGAL");
