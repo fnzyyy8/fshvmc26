@@ -1,0 +1,138 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.RegularExpressions;
+
+namespace VmControl;
+
+public record ProjectMatch(ProjectConfig Project, bool IsNew, string VmPath);
+
+/// <summary>Mengenali proyek dari folder tempat perintah diketik.</summary>
+public static class ProjectFinder
+{
+    static readonly string[] Markers = { "compose.yaml", "compose.yml", "docker-compose.yaml", "docker-compose.yml", "Dockerfile" };
+
+    /// <summary>Melempar InvalidOperationException dengan pesan untuk pengguna. Proyek baru belum dimasukkan ke config.</summary>
+    public static ProjectMatch Find(AppConfig config, string cwd)
+    {
+        if (string.IsNullOrEmpty(cwd) || cwd.StartsWith(@"\\") || !Directory.Exists(cwd))
+            throw new InvalidOperationException("Folder ini tidak bisa dipakai: " + cwd + ". Pindahkan proyek ke folder biasa di drive laptop, lalu ulangi dari sana.");
+        var dir = RealPath(Clean(cwd));
+
+        var known = config.Projects.Where(p => !string.IsNullOrWhiteSpace(p.WindowsDir) && Relative(p.WindowsDir, dir) != null)
+            .OrderByDescending(p => Clean(p.WindowsDir).Length).FirstOrDefault();
+        if (known != null)
+            return new ProjectMatch(known, false, ToVm(known, dir));
+
+        var root = Up(dir, d => Directory.Exists(Path.Combine(d, ".git")) || File.Exists(Path.Combine(d, ".git")))
+            ?? Up(dir, d => Markers.Any(m => File.Exists(Path.Combine(d, m))))
+            ?? throw new InvalidOperationException("Proyek tidak dikenali di " + dir + ". Jalankan perintah ini dari folder yang berisi .git, compose.yaml, atau Dockerfile.");
+        if (TooBroad(root))
+            throw new InvalidOperationException("Folder " + root + " terlalu luas untuk dijadikan proyek. Pindahkan proyek ke folder tersendiri, lalu ulangi dari sana.");
+
+        var project = new ProjectConfig { WindowsDir = root, Exclude = ".git", FirstCopyOnly = "" };
+        Name(config, project, Path.GetFileName(root));
+        return new ProjectMatch(project, true, ToVm(project, dir));
+    }
+
+    /// <summary>Path Windows absolut di dalam proyek menjadi path VM. null jika di luar proyek.</summary>
+    public static string ToVm(ProjectConfig p, string windowsPath)
+    {
+        var rel = Relative(p.WindowsDir, windowsPath);
+        if (rel == null)
+            return null;
+        if (rel.Length == 0)
+            return p.VmDir;
+        var root = Clean(p.WindowsDir);
+        return p.VmDir + "/" + RealPath(Path.Combine(root, rel)).Substring(root.TrimEnd('\\').Length + 1).Replace('\\', '/');
+    }
+
+    /// <summary>Folder VM untuk nama proyek, tanpa memeriksa apakah sudah dipakai.</summary>
+    public static string VmDirFor(string user, string name)
+    {
+        var safe = Regex.Replace(name.ToLowerInvariant(), "[^a-z0-9._-]+", "-").Trim('-', '.');
+        return "/home/" + user + "/" + (safe.Length > 0 ? safe : "proyek");
+    }
+
+    /// <summary>Salah satu folder memuat yang lain, atau keduanya sama.</summary>
+    public static bool Overlaps(string a, string b) => (a + "/").StartsWith(b + "/", StringComparison.Ordinal) || (b + "/").StartsWith(a + "/", StringComparison.Ordinal);
+
+    static void Name(AppConfig config, ProjectConfig p, string name)
+    {
+        for (int n = 1; ; n++)
+        {
+            var tail = n == 1 ? "" : "-" + n;
+            p.Name = name + tail;
+            p.VmDir = VmDirFor(config.User, name) + tail;
+            if (!config.Projects.Any(x => x.Name.Equals(p.Name, StringComparison.OrdinalIgnoreCase) || Overlaps(x.VmDir, p.VmDir)))
+                return;
+        }
+    }
+
+    static string Clean(string path) => Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+
+    /// <summary>"" untuk folder itu sendiri, null jika di luar.</summary>
+    static string Relative(string root, string path)
+    {
+        var r = Clean(root);
+        var p = Clean(path);
+        if (p.Equals(r, StringComparison.OrdinalIgnoreCase))
+            return "";
+        r = r.TrimEnd('\\') + "\\";
+        return p.StartsWith(r, StringComparison.OrdinalIgnoreCase) ? p.Substring(r.Length) : null;
+    }
+
+    static string Up(string dir, Func<string, bool> found)
+    {
+        for (; dir != null; dir = Path.GetDirectoryName(dir))
+            if (found(dir))
+                return dir;
+        return null;
+    }
+
+    static bool TooBroad(string root)
+    {
+        var profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        Func<Environment.SpecialFolder, string> special = Environment.GetFolderPath;
+        // Drive, C:\Users, dan profil sendiri: semuanya memuat folder profil atau tidak punya induk.
+        if (Path.GetDirectoryName(root) == null || Relative(root, profile) != null)
+            return true;
+        if (new[] { special(Environment.SpecialFolder.DesktopDirectory), special(Environment.SpecialFolder.MyDocuments), Path.Combine(profile, "Desktop"), Path.Combine(profile, "Documents"), Path.Combine(profile, "Downloads") }
+            .Any(d => d.Length > 0 && Relative(d, root) == ""))
+            return true;
+        return new[] { special(Environment.SpecialFolder.Windows), special(Environment.SpecialFolder.ProgramFiles), special(Environment.SpecialFolder.ProgramFilesX86) }
+            .Any(d => d.Length > 0 && Relative(d, root) != null);
+    }
+
+    /// <summary>Huruf besar-kecil diambil dari disk, karena Linux membedakannya. Bagian yang belum ada dibiarkan.</summary>
+    static string RealPath(string full)
+    {
+        var parts = new Stack<string>();
+        var d = full;
+        for (string up; (up = Path.GetDirectoryName(d)) != null; d = up)
+            parts.Push(Path.GetFileName(d));
+        var real = d.ToUpperInvariant();
+        foreach (var part in parts)
+        {
+            string match = null;
+            try
+            {
+                foreach (var e in Directory.EnumerateFileSystemEntries(real).Select(Path.GetFileName))
+                {
+                    if (e == part)
+                    {
+                        match = e;
+                        break;
+                    }
+                    if (e.Equals(part, StringComparison.OrdinalIgnoreCase))
+                        match = e;
+                }
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+            real = Path.Combine(real, match ?? part);
+        }
+        return real;
+    }
+}

@@ -1,7 +1,6 @@
 using System;
 using System.IO;
 using System.Linq;
-using System.Text.RegularExpressions;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -62,7 +61,7 @@ public partial class ProjectEditViewModel : ObservableObject
         if (string.IsNullOrEmpty(Name))
             Name = name;
         if (string.IsNullOrEmpty(VmDir))
-            VmDir = "/home/" + config.User + "/" + Regex.Replace(name.ToLowerInvariant(), "[^a-z0-9._-]+", "-").Trim('-', '.');
+            VmDir = ProjectFinder.VmDirFor(config.User, name);
     }
 
     [RelayCommand]
@@ -83,7 +82,7 @@ public partial class ProjectEditViewModel : ObservableObject
         Error = p.Validate(config.User);
         if (Error == null && others.Any(x => x.Name.Equals(p.Name, StringComparison.OrdinalIgnoreCase)))
             Error = "Nama proyek sudah dipakai.";
-        if (Error == null && others.Any(x => (x.VmDir + "/").StartsWith(p.VmDir + "/") || (p.VmDir + "/").StartsWith(x.VmDir + "/")))
+        if (Error == null && others.Any(x => ProjectFinder.Overlaps(x.VmDir, p.VmDir)))
             Error = "Folder VM bertumpuk dengan proyek lain.";
         if (Error != null)
             return;
