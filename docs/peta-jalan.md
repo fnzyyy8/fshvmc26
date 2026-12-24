@@ -91,8 +91,8 @@ Ukuran relatif: K = kecil, S = sedang, B = besar.
 
 ### Persiapan
 
-- [ ] **P1** (K) Selesaikan dan commit perubahan uji tampilan yang masih terbuka di `tests/`.
-- [ ] **P2** (K) Commit ketiga dokumen di `docs/`.
+- [x] **P1** (K) Selesaikan dan commit perubahan uji tampilan yang masih terbuka di `tests/`.
+- [x] **P2** (K) Commit ketiga dokumen di `docs/`.
 - [ ] **P3** (K) Buat repo GitHub dan push `main`. Repo ini belum punya remote. Pastikan tidak ada kunci SSH, `config.json`, atau disk VM di dalamnya.
 
 ### Tahap 0: uji coba

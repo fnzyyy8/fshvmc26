@@ -79,8 +79,7 @@ Kode uji coba dibuat di folder sementara di luar repo dan dibuang setelahnya. Ya
 
 ```powershell
 $q = "$env:LOCALAPPDATA\qemu-ubuntu\vm\id_ed25519"
-$k = "$env:LOCALAPPDATA\VMControl\known_hosts"
-$s = @('-i', $q, '-p', '2222', '-o', "UserKnownHostsFile=$k", '-o', 'IdentitiesOnly=yes', 'dev@127.0.0.1')
+$s = @('-i', $q, '-p', '2222', '-o', 'UserKnownHostsFile=~/AppData/Local/VMControl/known_hosts', '-o', 'IdentitiesOnly=yes', 'dev@127.0.0.1')
 ```
 
 - [ ] **Step 2: Uji satu per satu** di Windows Terminal, terminal VS Code, dan Git Bash (di Git Bash, buka `powershell.exe` dulu supaya `ssh` yang dipakai tetap milik Windows). Catat lulus atau gagal:
