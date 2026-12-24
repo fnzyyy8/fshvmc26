@@ -1,0 +1,53 @@
+# VM Control
+
+Aplikasi desktop Windows untuk mengendalikan VM Ubuntu (QEMU) dan proyek Docker di dalamnya.
+Berjalan sebagai akun Windows biasa. Akses root hanya berlaku di dalam VM.
+
+## Halaman
+
+| Menu | Isi |
+| --- | --- |
+| Proyek | Daftar proyek dan container-nya. Pilih salah satu untuk melihat Log, Info, dan Pemakaian (CPU, RAM) serta tombol kendalinya |
+| VM | Status VM, terminal, Portainer, desktop Ubuntu, aktivitas, log booting dan log Ubuntu |
+| Konsol | Jalankan perintah di VM, bisa sebagai root |
+| Sistem | Layanan Ubuntu, pembaruan paket, dan pembersihan cache Docker |
+| Setelan | CPU, RAM, notifikasi, akses Docker, dan snapshot disk |
+
+Di halaman Proyek:
+
+- Memilih proyek menampilkan log gabungan semua container-nya. Memilih container menampilkan log container itu saja.
+- Tombol port, misalnya `:8000`, hanya muncul di sebelah proyek yang sedang berjalan.
+- Log berhenti mengikuti saat Anda menggulir ke atas, dan mengikuti lagi saat kembali ke bawah.
+- Password dan kunci di tab Info disamarkan berdasarkan nama variabelnya. Isi log tidak disamarkan.
+- Warna: hijau berjalan, kuning disiapkan atau bermasalah, abu-abu berhenti, merah berhenti karena error.
+
+## Menambah proyek
+
+1. Di halaman Proyek, tekan **Tambah** lalu pilih foldernya. Proyek harus punya file Docker Compose.
+2. Isi port yang dipakai aplikasi. Tiap proyek harus memakai port yang berbeda jika dijalankan bersamaan.
+   Port web dibuka lewat tunnel SSH, jadi hanya bisa diakses selama VM Control berjalan (boleh tersembunyi di system tray).
+3. Tekan **Jalankan**. Gunakan `127.0.0.1` di browser, bukan `localhost`.
+
+## Sinkronisasi
+
+- Arahnya hanya dari Windows ke VM. Edit kode di Windows.
+- Saat membandingkan semua file, file yang lebih baru di VM tidak ditimpa, kecuali lewat **Timpa VM**.
+- File yang Anda simpan di Windows saat aplikasi berjalan langsung menggantikan versi di VM.
+- File yang dihapus di Windows ikut dihapus di VM hanya jika aplikasi sedang berjalan.
+
+## Perlu diketahui
+
+- Nyalakan VM lewat VM Control, bukan `Ubuntu VM.bat`. Penerus port QEMU yang dipakai skrip itu menolak sebagian koneksi bersamaan, sehingga halaman web bisa gagal dimuat.
+- Selama ada proses berjalan (Start, Stop, build, perintah), semua tombol dan halaman terkunci kecuali **Batalkan**. Progresnya tampil di panel bawah.
+- Tombol X hanya menyembunyikan aplikasi ke system tray. Untuk keluar, klik kanan ikonnya. VM tetap berjalan.
+- Akses Docker di `127.0.0.1:2375` tidak memakai password: program apa pun di laptop ini bisa memakainya. Matikan di Setelan jika tidak perlu.
+- Pengaturan dan log ada di `%LOCALAPPDATA%\VMControl`.
+
+## Mengubah aplikasi
+
+```powershell
+.\build.ps1          # membangun dist\VMControl.exe (tutup aplikasinya dulu)
+.\build.ps1 -Test    # tes tanpa VM
+.\build.ps1 -TestVm  # ditambah tes ke VM yang sedang menyala
+.\assets\make-icon.ps1  # menggambar ulang logo, lalu jalankan build.ps1
+```

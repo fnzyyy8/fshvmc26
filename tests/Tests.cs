@@ -1,0 +1,247 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
+using VmControl;
+
+static class Tests
+{
+    static int fail;
+    static void Ok(bool c, string n) { Console.WriteLine((c ? "ok    " : "GAGAL ") + n); if (!c) fail++; }
+
+    static int Main(string[] a)
+    {
+        System.Net.ServicePointManager.DefaultConnectionLimit = 50;
+        if (a.Length == 0) Unit(); else Live(a[0]).GetAwaiter().GetResult();
+        Console.WriteLine(fail == 0 ? "SEMUA LULUS" : fail + " GAGAL");
+        return fail;
+    }
+
+    static ContainerInfo C(string n, string st, string status) { return new ContainerInfo { Name = n, State = st, Status = status }; }
+    static VmStatus S(params ContainerInfo[] c) { return new VmStatus { VmRunning = true, SshOk = true, DockerOk = true, Containers = c.ToList() }; }
+
+    static void Unit()
+    {
+        foreach (var bad in new[] { null, "", "/", "/home/dev", "/home/dev/", "/home/dev/..", "/home/dev/a/../..", "/etc", "/home/dev/.ssh", "/home/dev/a b", "/home/dev/a\n", "/home/dev/$(x)" })
+            Ok(!ProjectConfig.IsSafeVmDir(bad, "dev"), "folder ditolak: " + (bad ?? "null").Replace("\n", "\\n"));
+        Ok(ProjectConfig.IsSafeVmDir("/home/dev/toko-1/api", "dev"), "folder diterima");
+
+        var ex = ProjectConfig.Split(ProjectConfig.DefaultExclude);
+        Ok(ProjectSync.Matches("vendor/a.php", ex), "vendor akar dilewati");
+        Ok(!ProjectSync.Matches("resources/views/vendor/a.php", ex), "vendor di dalam views disalin");
+        Ok(ProjectSync.Matches("x/node_modules/y", ex), "node_modules di mana pun dilewati");
+        Ok(!ProjectSync.Matches(".gitignore", ex), ".gitignore disalin");
+
+        var l = new Dictionary<string, FileEntry> { { "baru", E(1, 10) }, { "sama", E(1, 10) }, { "win", E(1, 99) }, { "vm", E(1, 10) } };
+        var r = new Dictionary<string, FileEntry> { { "sama", E(1, 10.4) }, { "win", E(1, 10) }, { "vm", E(2, 99) } };
+        List<string> nw;
+        Ok(string.Join(",", ProjectSync.Plan(l, r, false, out nw)) == "baru,win" && nw.Single() == "vm", "rencana sinkron tidak menimpa file VM yang lebih baru");
+        Ok(ProjectSync.Plan(l, r, true, out nw).Count == 3, "rencana paksa menimpa");
+
+        var w = new Watchdog();
+        Ok(w.Check(S(C("db", "running", "Up"))).Count == 0, "status awal tanpa notifikasi");
+        Ok(w.Check(S(C("db", "exited", "Exited (1)"))).Single().Contains("db"), "container mati dilaporkan");
+        Ok(w.Check(S(C("db", "exited", "Exited (1)"))).Count == 0, "tidak dilaporkan dua kali");
+        w.Reset(S(C("db", "running", "Up")));
+        Ok(w.Check(S(C("db", "running", "Up (unhealthy)"))).Count == 1, "unhealthy dilaporkan");
+        var hang = new VmStatus { VmRunning = true, Panic = true };
+        Ok(w.Check(hang).Count + w.Check(hang).Count == 0 && w.Check(hang).Single().Contains("panic"), "panic dilaporkan pada kegagalan ketiga");
+        Ok(w.Check(new VmStatus()).Single().Contains("VM mati"), "VM mati dilaporkan");
+        w.Reset(new VmStatus());
+        Ok(w.Check(new VmStatus()).Count == 0, "VM dimatikan sengaja tidak dilaporkan");
+        Func<bool, VmStatus> u = ok => { var s = S(); s.Urls["web"] = ok; return s; };
+        w.Check(u(true)); w.Check(u(false)); w.Check(u(false));
+        Ok(w.Check(u(false)).Count == 1, "URL gagal 3 kali dilaporkan");
+        Func<VmStatus> boot = () => { var s = u(false); s.Starting.Add("web"); return s; };
+        w.Check(u(true));
+        Ok(Enumerable.Range(0, 6).Sum(i => w.Check(boot()).Count) == 0, "proyek yang masih bersiap tidak dilaporkan");
+        Ok(w.Check(u(false)).Count + w.Check(u(false)).Count == 0 && w.Check(u(false)).Count == 1, "tetap dilaporkan jika gagal setelah masa persiapan");
+        Ok(new[] { "Up Less than a second", "Up 45 seconds", "Up About a minute", "Up 9 minutes (healthy)" }.All(x => C("a", "running", x).Young) &&
+            !new[] { "Up 10 minutes", "Up About an hour", "Up 2 hours", "Exited (1) 5 seconds ago" }.Any(x => C("a", "running", x).Young), "umur container dibaca benar");
+
+        Func<string, string, string> web = (url, ports) => string.Join(" ", new ProjectConfig { Url = url, Ports = ports }.WebLinks().Select(x => x.Value));
+        Ok(web("http://127.0.0.1:8000", "8000, 5173, 8443") == "http://127.0.0.1:8000/ http://127.0.0.1:5173/ https://127.0.0.1:8443/", "tombol browser: alamat, port, tanpa duplikat");
+        Ok(web("", "3000") == "http://127.0.0.1:3000/" && web("", "") == "" && web("file:///C:/x.exe", "") == "", "tombol browser: hanya port, kosong, dan alamat bukan web");
+        Ok(Vm.Refused(255, "Connection closed by 127.0.0.1 port 2222") && !Vm.Refused(255, "Connection to 127.0.0.1 closed by remote host.") && !Vm.Refused(1, "x"), "hanya koneksi yang belum login yang diulang");
+        Func<string, string, ContainerInfo> ci = (st, s) => C("a", st, s);
+        Ok(DockerInfo.Of(ci("running", "Up 3 minutes (healthy)")) == Health.Ok && DockerInfo.Of(ci("running", "Up 3 seconds (health: starting)")) == Health.Warn
+            && DockerInfo.Of(ci("exited", "Exited (1) 2 hours ago")) == Health.Bad && DockerInfo.Of(ci("exited", "Exited (137) 2 hours ago")) == Health.Off
+            && DockerInfo.Of(ci("exited", "Exited (0) 1 hour ago")) == Health.Off && DockerInfo.Of(ci("restarting", "Restarting (1)")) == Health.Bad, "warna status container");
+        var up = ci("running", "Up 1 hour"); var off = ci("exited", "Exited (0) 1 hour ago");
+        Ok(DockerInfo.Of(new List<ContainerInfo> { up }, true) == Health.Ok && DockerInfo.Of(new List<ContainerInfo> { up, off }, null) == Health.Warn
+            && DockerInfo.Of(new List<ContainerInfo> { up }, false) == Health.Warn && DockerInfo.Of(new List<ContainerInfo> { off }, null) == Health.Off && DockerInfo.Of(new List<ContainerInfo>(), null) == Health.Off, "warna status proyek");
+        Ok(DockerInfo.LevelOf("SQLSTATE error: x") == LogLevel.Error && DockerInfo.LevelOf("found 0 errors") == LogLevel.Normal && DockerInfo.LevelOf("npm warn deprecated x") == LogLevel.Warn
+            && DockerInfo.LevelOf("resources/views/errors.blade.php") != LogLevel.Warn && DockerInfo.LevelOf("GET /login 200") == LogLevel.Normal, "tingkat baris log");
+        Ok(DockerInfo.Clean("\x1b[32mhalo\x1b[0m\r") == "halo", "kode warna terminal dibuang");
+        Ok(!DockerInfo.MaskEnv("DB_PASSWORD=rahasia1").Contains("rahasia1") && !DockerInfo.MaskEnv("APP_KEY=base64:abc").Contains("abc") && !DockerInfo.MaskEnv("X_URL=mysql://u:rahasia1@h/db").Contains("rahasia1")
+            && !DockerInfo.MaskText("run --password=rahasia1 -x").Contains("rahasia1") && DockerInfo.MaskEnv("DB_HOST=buku-db") == "DB_HOST=buku-db", "rahasia disamarkan");
+        var insp = DockerInfo.ParseInspect("[{\"Id\":\"0123456789abcdef\",\"Created\":\"2026-12-24T16:00:00.123456789Z\",\"RestartCount\":2,\"State\":{\"Status\":\"exited\",\"Running\":false,\"ExitCode\":137,\"OOMKilled\":true},\"Config\":{\"Image\":\"x:1\",\"Cmd\":[\"a\",\"b\"],\"Env\":[\"B=1\",\"A_TOKEN=zz9\"]},\"HostConfig\":{\"PortBindings\":{\"80/tcp\":[{\"HostPort\":\"8000\"}]}},\"Mounts\":[{\"Type\":\"volume\",\"Name\":\"v\",\"Destination\":\"/d\"}]}]").ToDictionary(x => x.Name, x => x.Value);
+        Ok(insp["Image"] == "x:1" && insp["Port"] == "8000 → 80/tcp" && insp["Volume"] == "v → /d" && insp["Kode keluar"].Contains("RAM") && insp["Perintah"] == "a b" && insp["Variabel"].Contains("B=1") && !insp["Variabel"].Contains("zz9"), "info container");
+        Ok(Vm.HasPanic("[ 0.9] Kernel panic - not syncing: IO-APIC + timer doesn't work!"), "deteksi kernel panic");
+        Ok(Vm.ParseSnapshots("Snapshot list:\nID        TAG               VM SIZE\n1         awal              0 B 2026-12-24\n").Single() == "awal", "baca snapshot");
+        Ok(Vm.SafeName("buku-app") && !Vm.SafeName("-x") && !Vm.SafeName("a;b") && Vm.SafeName("getty@tty1.service"), "nama container/layanan");
+        Ok(Vm.Compose(new ProjectConfig { VmDir = "/home/dev/a", ComposeFiles = "a.yml, b.yml" }, "up -d") ==
+            "cd '/home/dev/a' && docker compose -f 'a.yml' -f 'b.yml' up -d", "perintah compose");
+
+        var tmp = Path.Combine(Path.GetTempPath(), "vmc-" + Guid.NewGuid().ToString("N"), "config.json");
+        var c = AppConfig.Load(tmp); c.Projects.Add(new ProjectConfig { Name = "Toko é" }); c.Save(); c.Save();
+        Ok(AppConfig.Load(tmp).Projects.Single().Name == "Toko é", "simpan dan baca pengaturan");
+        Directory.Delete(Path.GetDirectoryName(tmp), true);
+    }
+    static FileEntry E(long s, double m) { return new FileEntry { Size = s, Mtime = m }; }
+
+    static async Task Live(string part)
+    {
+        var root = Path.Combine(Path.GetTempPath(), "vmc-live-" + Guid.NewGuid().ToString("N").Substring(0, 8));
+        var src = Path.Combine(root, "proyek uji"); Directory.CreateDirectory(Path.Combine(src, "node_modules"));
+        var cfg = AppConfig.Load(Path.Combine(root, "data", "config.json"));
+        cfg.DockerTunnel = false;
+        var name = "vmc-test-" + Guid.NewGuid().ToString("N").Substring(0, 8);
+        var p = new ProjectConfig { Name = "Uji", WindowsDir = src, VmDir = "/home/dev/" + name, Ports = "18765" };
+        cfg.Projects.Add(p);
+        var vm = new Vm(cfg);
+        Func<string, string> file = f => Path.Combine(src, f);
+        try
+        {
+            if (part == "basic")
+            {
+            using (var q = vm.FindProcess())
+            using (var s = new System.Management.ManagementObjectSearcher("select CommandLine from Win32_Process where ProcessId=" + q.Id))
+                foreach (var o in s.Get()) { var cl = Regex.Replace((string)o["CommandLine"], " +", " ").Trim(); var old = ",hostfwd=tcp:127.0.0.1:8000-:8000,hostfwd=tcp:127.0.0.1:5173-:5173,hostfwd=tcp:127.0.0.1:8080-:8080"; Ok(cl.Replace(old, "").EndsWith(vm.QemuArgs()), "argumen QEMU sama dengan VM yang berjalan, tanpa penerus port web"); }
+            var logs = new List<string>();
+            await vm.Start(logs.Add);
+            Ok(logs.Single() == "VM siap.", "Start saat VM sudah menyala tidak menyalakan ulang");
+            Ok((await vm.Ssh("id -u; echo \"kutip ' \\\" $HOME é\"", 30, true)).Out.StartsWith("0\nkutip ' \" "), "perintah root dan tanda kutip");
+            Ok((await vm.Ssh("exit 7")).Code == 7, "kode keluar diteruskan");
+            var st = await vm.GetStatus();
+            Ok(st.SshOk && st.DockerOk && st.MemTotal > 5000 && st.DiskTotal > 1000, "status: " + st.Containers.Count + " container, RAM " + st.MemUsed + "/" + st.MemTotal);
+
+            return;
+            }
+
+            File.WriteAllText(file("a b's é日.txt"), "satu"); File.WriteAllText(file("hapus.txt"), "x");
+            File.WriteAllText(file("node_modules\\n.js"), "x"); File.WriteAllText(file("compose.yml"), "services: {}\n");
+            if (part == "log")
+            {
+                // Container sepi: justru kasus yang meninggalkan proses di VM jika tidak ditutup benar.
+                Func<string, Task<int>> count = async pat => int.Parse((await vm.Ssh("pgrep -fc -- " + Vm.ShQuote(pat) + " || true", 30)).Out.Trim());
+                var got = new System.Collections.Concurrent.ConcurrentQueue<string>();
+                var tail = new Random().Next(200, 100000); // unik, supaya sisa tes lain tidak ikut terhitung
+                var mark = "vmc" + Guid.NewGuid().ToString("N").Substring(0, 8);
+                using (var ls = new LogStream(vm, "docker logs -f --tail " + tail + " portainer; echo " + mark, got.Enqueue))
+                {
+                    for (int i = 0; i < 40 && got.Count < 3; i++) await Task.Delay(250);
+                    Ok(got.Count >= 3 && !ls.Ended, "log langsung: " + got.Count + " baris, tetap tersambung");
+                }
+                int before = 1;
+                for (int i = 0; i < 8 && before > 0; i++) { await Task.Delay(500); before = await count("[d]ocker logs -f --tail " + tail + " portainer"); }
+                Ok(before == 0, "proses log di VM berhenti saat ditutup");
+                // Aplikasi mati mendadak: koneksi terbuka tetapi tidak ada tanda hidup.
+                using (var q = Process.Start(Vm.Hidden(Vm.SshExe, vm.SshOptions(true) + " " + vm.Target + " " + Vm.RemoteCommand(LogStream.Script("sleep 40", 4), false))))
+                {
+                    var t0 = DateTime.UtcNow; bool ended = await Task.Run(() => q.WaitForExit(25000)); Vm.TryKill(q);
+                    Ok(ended, "log tanpa tanda hidup berhenti sendiri: " + (int)(DateTime.UtcNow - t0).TotalSeconds + " dtk");
+                }
+                got = new System.Collections.Concurrent.ConcurrentQueue<string>();
+                using (var ls = new LogStream(vm, "echo satu; echo dua >&2; echo tiga", got.Enqueue))
+                {
+                    for (int i = 0; i < 40 && !ls.Ended; i++) await Task.Delay(250);
+                    await Task.Delay(300);
+                    Ok(ls.Ended && string.Join(",", got.OrderBy(x => x)) == "dua,satu,tiga", "log container berhenti: lengkap lalu selesai");
+                }
+                var ins = await vm.Ssh("docker inspect portainer", 30);
+                Ok(DockerInfo.ParseInspect(ins.Out).Any(x => x.Name == "Image" && x.Value.Contains("portainer")), "info dari Docker asli");
+                var stt = DockerInfo.ParseStats((await vm.Ssh("docker stats --no-stream --format '" + DockerInfo.StatsFormat + "' portainer", 40)).Out);
+                Ok(stt.Count == 1 && stt[0].Cpu.EndsWith("%"), "pemakaian dari Docker asli: " + (stt.Count == 1 ? stt[0].Cpu + " " + stt[0].Mem : "-"));
+                return;
+            }
+
+            if (part == "conn")
+            {
+                Func<Task<int>> pending = async () =>
+                {
+                    for (int i = 0; i < 8; i++)
+                    {
+                        var r = await vm.Ssh("ps -eo args | grep -cE '^sshd: .*[[](net|accepted)[]]'", 30);
+                        int n; if (int.TryParse(r.Out.Trim(), out n)) return n;
+                    }
+                    throw new Exception("SSH terus menolak koneksi");
+                };
+                int before = await pending();
+                await Task.WhenAll(Enumerable.Range(0, 6).Select(i => vm.GetStatus()));
+                await Task.Delay(1500);
+                int after = await pending();
+                Ok(after - before <= 2, "cek status tidak meninggalkan koneksi menggantung (" + before + " -> " + after + ")");
+                return;
+            }
+
+            if (part == "compose")
+            {
+                File.WriteAllText(file("compose.yml"), "services:\n  uji:\n    image: portainer/portainer-ce:latest\n");
+                using (var s1 = new ProjectSync(vm, p, m => { })) await s1.Full(false);
+                Ok((await vm.Ssh(Vm.Compose(p, "up -d --pull never"), 120)).Ok, "compose up");
+                try
+                {
+                    var s2 = await vm.GetStatus();
+                    Ok(s2.Containers.Any(c => c.Project == "Uji" && c.Running), "container dikenali sebagai milik proyek");
+                    Ok((await vm.Ssh(Vm.Compose(p, "stop"), 90)).Ok && !(await vm.GetStatus()).Containers.Any(c => c.Project == "Uji" && c.Running), "compose stop");
+                }
+                finally { Ok(vm.Ssh(Vm.Compose(p, "down -v"), 90).Result.Ok, "compose down"); }
+                return;
+            }
+
+            if (part == "cancel")
+            {
+                foreach (var root2 in new[] { false, true, false, true, false, true })
+                {
+                    string pid = null; var t0 = DateTime.UtcNow;
+                    var run = vm.Ssh("echo \"@@PID $$\"; sleep 50; echo x", 60, root2, l => { if (l.StartsWith("@@PID ")) pid = l.Substring(6).Trim(); });
+                    while (pid == null && !run.IsCompleted) await Task.Delay(200);
+                    var k = await vm.Ssh("kill -TERM -- -" + pid, 20, true); var rr = await run; var left = await vm.Ssh("kill -0 -- -" + pid + " 2>/dev/null", 20, true);
+                    Ok((DateTime.UtcNow - t0).TotalSeconds < 30 && left.Code == 1, "pembatalan menghentikan proses di VM (root=" + root2 + ") pid=" + pid + " kill=" + k.Code + " " + k.Message + " run=" + rr.Code + " sisa=" + left.Code + " " + left.Message + " " + (int)(DateTime.UtcNow - t0).TotalSeconds + "s");
+                }
+                return;
+            }
+
+            using (var sync = new ProjectSync(vm, p, m => { }))
+            {
+                Ok((await sync.Full(false)).Sent == 3, "salinan pertama");
+                Ok((await sync.Full(false)).Sent == 0, "salinan kedua tidak mengirim apa pun");
+                Ok((await vm.Ssh("cat " + Vm.ShQuote(p.VmDir + "/a b's é日.txt"))).Out.Trim() == "satu", "nama file dengan spasi, kutip, dan Unicode");
+                await vm.Ssh("echo diubah > " + p.VmDir + "/compose.yml; touch -d '+1 hour' " + p.VmDir + "/compose.yml " + p.VmDir + "/hapus.txt");
+                var r = await sync.Full(false);
+                Ok(r.Sent == 0 && r.Conflicts.Count == 1 && r.Conflicts[0] == "compose.yml", "perubahan di VM tidak ditimpa; isi sama bukan konflik");
+                Ok((await sync.Full(true)).Sent == 2, "timpa paksa");
+
+                sync.Watch(); await sync.Pump();
+                File.WriteAllText(file("live.txt"), "live"); File.Delete(file("hapus.txt"));
+                Directory.CreateDirectory(file("sub\\dalam")); File.WriteAllText(file("sub\\dalam\\z.txt"), "z");
+                await Task.Delay(1200); await sync.Pump();
+                Ok((await vm.Ssh("cd " + p.VmDir + "; cat live.txt sub/dalam/z.txt; ls hapus.txt node_modules 2>/dev/null")).Out.Trim() == "livez", "perubahan langsung: kirim, hapus, subfolder");
+            }
+            using (var t = new Tunnels(vm) { UseWebPorts = false })
+            {
+                var ct = new CancellationTokenSource();
+                var srv = vm.Ssh("cd " + p.VmDir + " && timeout 40 python3 -m http.server 18765 --bind 127.0.0.1", 60, false, null, ct.Token);
+                                bool ok = false;
+                for (int i = 0; i < 12 && !ok; i++) { t.Ensure(); await Task.Delay(1500); ok = Vm.CheckUrl("http://127.0.0.1:18765/live.txt"); }
+                Ok(ok, "port baru terbuka lewat tunnel");
+                var many = await Task.WhenAll(Enumerable.Range(0, 24).Select(i => Task.Factory.StartNew(() => Vm.CheckUrl("http://127.0.0.1:18765/live.txt"), TaskCreationOptions.LongRunning)));
+                Ok(many.All(x => x), "24 permintaan bersamaan lewat tunnel: " + many.Count(x => x) + " berhasil");
+                ct.Cancel(); await srv;
+            }
+        }
+        finally
+        {
+            vm.Ssh("rm -rf -- /home/dev/" + name).Wait();
+            for (int i = 1; ; i++)
+                try { Directory.Delete(root, true); break; }
+                catch (IOException) { if (i == 10) throw; Thread.Sleep(300); } // pemindai Windows bisa masih memegang file
+        }
+    }
+}

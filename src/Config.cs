@@ -1,0 +1,150 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Web.Script.Serialization;
+
+namespace VmControl
+{
+    public class ProjectConfig
+    {
+        public string Name { get; set; }
+        public string WindowsDir { get; set; }
+        public string VmDir { get; set; }
+        /// <summary>Dipisah koma. Kosong = bawaan docker compose.</summary>
+        public string ComposeFiles { get; set; }
+        public string Url { get; set; }
+        /// <summary>Port yang dibuka ke Windows, dipisah koma.</summary>
+        public string Ports { get; set; }
+        public bool AutoSync { get; set; }
+        public bool AutoStart { get; set; }
+        /// <summary>Tidak pernah disalin. "/nama" = hanya di akar proyek, "nama" = di folder mana pun.</summary>
+        public string Exclude { get; set; }
+        /// <summary>Hanya disalin saat folder di VM belum ada.</summary>
+        public string FirstCopyOnly { get; set; }
+
+        public ProjectConfig()
+        {
+            Name = ""; WindowsDir = ""; VmDir = ""; ComposeFiles = ""; Url = ""; Ports = "";
+            AutoSync = true;
+            Exclude = DefaultExclude;
+            FirstCopyOnly = "/storage";
+        }
+
+        public const string DefaultExclude = "/vendor, node_modules, .git, .idea, /public/build, /public/hot";
+
+        public static List<string> Split(string s)
+        {
+            return (s ?? "").Split(new[] { ',', ';', '\n' }, StringSplitOptions.RemoveEmptyEntries)
+                .Select(x => x.Trim()).Where(x => x.Length > 0).ToList();
+        }
+
+        public List<int> PortList()
+        {
+            var r = new List<int>();
+            foreach (var p in Split(Ports))
+            {
+                int n;
+                if (int.TryParse(p, out n) && n > 0 && n < 65536) r.Add(n);
+            }
+            return r;
+        }
+
+        /// <summary>Alamat browser: alamat aplikasi dulu, lalu tiap port yang ditentukan. Tanpa duplikat.</summary>
+        public List<KeyValuePair<int, string>> WebLinks()
+        {
+            var r = new List<KeyValuePair<int, string>>();
+            Uri u;
+            if (Uri.TryCreate(Url, UriKind.Absolute, out u) && (u.Scheme == "http" || u.Scheme == "https"))
+                r.Add(new KeyValuePair<int, string>(u.Port, u.AbsoluteUri));
+            foreach (var p in PortList())
+                if (r.All(x => x.Key != p))
+                    r.Add(new KeyValuePair<int, string>(p, (p == 8443 || p == 9443 ? "https" : "http") + "://127.0.0.1:" + p + "/"));
+            return r;
+        }
+
+        public ProjectConfig Clone() { return (ProjectConfig)MemberwiseClone(); }
+
+        /// <summary>Mengembalikan pesan kesalahan, atau null jika valid.</summary>
+        public string Validate(string vmUser)
+        {
+            if (string.IsNullOrWhiteSpace(Name)) return "Nama proyek harus diisi.";
+            if (!IsSafeVmDir(VmDir, vmUser))
+                return "Folder di VM harus berada di dalam /home/" + vmUser + "/, misalnya /home/" + vmUser + "/toko. Hanya huruf, angka, titik, minus, dan garis bawah.";
+            if (AutoSync && !Directory.Exists(WindowsDir)) return "Folder Windows tidak ditemukan: " + WindowsDir;
+            foreach (var p in Split(Ports))
+            {
+                int n;
+                if (!int.TryParse(p, out n) || n < 1024 || n > 65535) return "Port tidak valid: " + p + " (gunakan 1024-65535).";
+            }
+            Uri u;
+            if (!string.IsNullOrWhiteSpace(Url) &&
+                (!Uri.TryCreate(Url, UriKind.Absolute, out u) || (u.Scheme != "http" && u.Scheme != "https")))
+                return "Alamat aplikasi harus diawali http:// atau https://.";
+            return null;
+        }
+
+        /// <summary>Pengaman: sinkronisasi menghapus file di folder ini, jadi folder home sendiri ditolak.</summary>
+        public static bool IsSafeVmDir(string dir, string user)
+        {
+            if (string.IsNullOrEmpty(dir)) return false;
+            var prefix = "/home/" + user + "/";
+            if (!dir.StartsWith(prefix, StringComparison.Ordinal)) return false;
+            var parts = dir.Substring(prefix.Length).Split('/');
+            return parts.All(p => Regex.IsMatch(p, @"^[A-Za-z0-9_][A-Za-z0-9._-]*\z"));
+        }
+    }
+
+    public class AppConfig
+    {
+        public string QemuDir { get; set; }
+        public string User { get; set; }
+        public int SshPort { get; set; }
+        public int Cpus { get; set; }
+        public int MemoryMb { get; set; }
+        public bool DockerTunnel { get; set; }
+        public bool Notify { get; set; }
+        public List<ProjectConfig> Projects { get; set; }
+
+        [ScriptIgnore] public string FilePath;
+        [ScriptIgnore] public string DataDir { get { return Path.GetDirectoryName(FilePath); } }
+
+        public AppConfig()
+        {
+            QemuDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "qemu-ubuntu");
+            User = "dev"; SshPort = 2222; Cpus = 2; MemoryMb = 6144;
+            DockerTunnel = true; Notify = true;
+            Projects = new List<ProjectConfig>();
+        }
+
+        public static string DefaultPath()
+        {
+            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VMControl", "config.json");
+        }
+
+        public static AppConfig Load(string path)
+        {
+            AppConfig c;
+            if (File.Exists(path))
+            {
+                c = new JavaScriptSerializer().Deserialize<AppConfig>(File.ReadAllText(path, Encoding.UTF8));
+                if (c == null) throw new InvalidDataException("File pengaturan kosong: " + path);
+                if (c.Projects == null) c.Projects = new List<ProjectConfig>();
+            }
+            else c = new AppConfig();
+            c.FilePath = path;
+            Directory.CreateDirectory(c.DataDir);
+            return c;
+        }
+
+        public void Save()
+        {
+            var tmp = FilePath + ".tmp";
+            File.WriteAllText(tmp, new JavaScriptSerializer().Serialize(this), new UTF8Encoding(false));
+            if (File.Exists(FilePath)) File.Replace(tmp, FilePath, FilePath + ".bak");
+            else File.Move(tmp, FilePath);
+        }
+    }
+}
