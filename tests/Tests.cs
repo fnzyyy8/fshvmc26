@@ -26,6 +26,7 @@ static partial class Tests
         {
             Unit();
             await ViewModels();
+            await Cli();
         }
         else if (a[0] == "ui")
             RunUi(a[1]);

@@ -71,6 +71,9 @@ public class ProjectConfig
         return r;
     }
 
+    /// <summary>Container milik proyek ini, termasuk yang dijalankan dari subfoldernya.</summary>
+    public bool Owns(string workingDir) => !string.IsNullOrEmpty(VmDir) && ((workingDir ?? "") + "/").StartsWith(VmDir.TrimEnd('/') + "/", StringComparison.Ordinal);
+
     public ProjectConfig Clone() => (ProjectConfig)MemberwiseClone();
 
     /// <summary>Mengembalikan pesan kesalahan, atau null jika valid.</summary>

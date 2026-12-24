@@ -206,7 +206,7 @@ public partial class AppState : ObservableObject
     }
 
     public List<ContainerInfo> ContainersOf(ProjectConfig p) =>
-        Status.Containers.Where(c => c.WorkingDir == p.VmDir).OrderBy(c => c.Name, StringComparer.Ordinal).ToList();
+        Status.Containers.Where(c => p.Owns(c.WorkingDir)).OrderBy(c => c.Name, StringComparer.Ordinal).ToList();
 
     // ---------- log ----------
 

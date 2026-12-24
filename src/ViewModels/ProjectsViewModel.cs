@@ -63,7 +63,7 @@ public partial class ProjectsViewModel : PageViewModel
     }
 
     List<ContainerInfo> Others() =>
-        app.Status.Containers.Where(c => app.Config.Projects.All(p => p.VmDir != c.WorkingDir))
+        app.Status.Containers.Where(c => app.Config.Projects.All(p => !p.Owns(c.WorkingDir)))
             .OrderBy(c => c.Name, StringComparer.Ordinal).ToList();
 
     List<NavRow> BuildRows()

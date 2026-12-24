@@ -86,16 +86,16 @@ public class StatusService
 
         foreach (var c in s.Containers)
         {
-            var pr = Cfg.Projects.FirstOrDefault(p => p.VmDir == c.WorkingDir);
+            var pr = Cfg.Projects.FirstOrDefault(p => p.Owns(c.WorkingDir));
             c.Project = pr != null ? pr.Name : Path.GetFileName(c.WorkingDir ?? "");
         }
         var checks = Cfg.Projects.Where(p => !string.IsNullOrWhiteSpace(p.Url) &&
-            s.Containers.Any(c => c.WorkingDir == p.VmDir && c.Running)).ToList();
+            s.Containers.Any(c => p.Owns(c.WorkingDir) && c.Running)).ToList();
         var results = await Task.WhenAll(checks.Select(p => Task.Run(() => CheckUrl(p.Url))));
         for (int i = 0; i < checks.Count; i++)
         {
             s.Urls[checks[i].Name] = results[i];
-            if (!results[i] && s.Containers.Any(c => c.WorkingDir == checks[i].VmDir && c.Running && c.Young))
+            if (!results[i] && s.Containers.Any(c => checks[i].Owns(c.WorkingDir) && c.Running && c.Young))
                 s.Starting.Add(checks[i].Name);
         }
         return s;
