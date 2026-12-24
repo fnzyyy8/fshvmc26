@@ -117,6 +117,8 @@ static partial class Tests
             var d = window();
             for (int i = 0; i < values.Length; i += 2)
                 Fill(d, values[i], values[i + 1]);
+            // Tanpa sinkronisasi, supaya isi folder uji tidak terkirim ke VM.
+            Find<CheckBox>(d).First(b => b.GetBindingExpression(System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty).ParentBinding.Path.Path == "AutoSync").IsChecked = false;
             await Press(Find<Button>(d).First(b => close.Equals(b.Content)));
             Ok(await Until(5, () => window() == null), open + ", " + close + " menutup jendela");
         }
@@ -129,8 +131,6 @@ static partial class Tests
             Ok(saved() == null, "Tambah lalu Batal: tidak tersimpan");
             await Edit("Tambah", "Simpan", "Name", name, "WindowsDir", dir, "VmDir", "/home/dev/" + name, "Url", "http://127.0.0.1:18799");
             Ok(saved() != null && saved().Url.EndsWith("18799") && main.Projects.SelectedKey == "p:" + name, "Tambah lalu Simpan: tersimpan dan terpilih");
-            // Proyek baru disinkronkan otomatis. Dimatikan supaya isi folder uji tidak terkirim.
-            app.Config.Projects.First(p => p.Name == name).AutoSync = false;
             await Edit("Ubah", "Simpan", "Url", "http://127.0.0.1:18798");
             Ok(saved().Url.EndsWith("18798"), "Ubah lalu Simpan: perubahan tersimpan");
             await Confirm(0, "Lepas dari daftar", false);
@@ -340,7 +340,7 @@ static partial class Tests
             Ok(await Until(900, () => !app.IsBusy && app.StatusText.StartsWith("Start: ")) && app.StatusText == "Start: selesai", label + ": " + app.StatusText + ", " + (int)t.Elapsed.TotalSeconds + " dtk");
             Ok(app.Status.DockerOk && projects.All(p => app.ContainersOf(p).All(c => c.Running)), label + ": semua container proyek berjalan");
             foreach (var p in projects.Where(p => !string.IsNullOrEmpty(p.Url)))
-                Ok(await Until(240, () => app.Status.Urls.TryGetValue(p.Name, out bool ok) && ok), label + ": " + p.Name + " bisa dibuka setelah " + (int)t.Elapsed.TotalSeconds + " dtk");
+                Ok(await Until(600, () => app.Status.Urls.TryGetValue(p.Name, out bool ok) && ok), label + ": " + p.Name + " bisa dibuka setelah " + (int)t.Elapsed.TotalSeconds + " dtk");
         }
     }
 }

@@ -57,7 +57,9 @@ Butuh .NET 10 SDK (versinya dikunci di `global.json`). Tanpa admin, SDK dipasang
 .\build.ps1          # membangun dist\VMControl.exe (tutup aplikasinya dulu)
 .\build.ps1 -Test    # tes tanpa VM
 .\build.ps1 -TestVm  # ditambah tes ke VM yang sedang menyala
-.\build.ps1 -TestUi  # membuka aplikasi dan menekan tombolnya, sekitar 2 menit
+.\build.ps1 -TestUi  # membuka aplikasi dan menekan tombolnya, sekitar 4 menit
+.\build.ps1 -TestLinks  # tombol yang membuka browser dan Remote Desktop
+.\build.ps1 -TestPower  # Stop, Start, dan Restart VM: semua proyek berhenti sekitar 12 menit
 .\build.ps1 -Format  # merapikan kode sesuai .editorconfig
 .\assets\make-icon.ps1  # menggambar ulang logo, lalu jalankan build.ps1
 ```
@@ -72,13 +74,14 @@ Butuh .NET 10 SDK (versinya dikunci di `global.json`). Tanpa admin, SDK dipasang
 | `tests/Tests.cs` | Tes service, tanpa VM dan ke VM |
 | `tests/ViewModelTests.cs` | Tes isi dan tombol halaman, tanpa jendela |
 | `tests/UiTests.cs` | Membuka aplikasi sungguhan, menekan tombolnya, dan menyimpan gambar ke `artifacts/ui` |
+| `tests/UiActionTests.cs` | Tombol yang mengubah sesuatu, terminal, snapshot, dan daya VM |
 | `.editorconfig` | Aturan format kode |
 | `Directory.Build.props` | Pengaturan bersama kedua proyek |
 | `artifacts/`, `dist/` | Hasil build, tidak disimpan di Git |
 
 Aplikasinya memakai pola MVVM. Kalau terbiasa dengan Laravel: View = Blade, ViewModel = controller, Service = service class.
 
-`-TestUi` butuh VM yang menyala dan satu proyek yang berjalan. Tombol yang mengubah sesuatu hanya ditekan pada proyek dan container sementara, yang dihapus lagi setelahnya. Hasil Info dan log proyek Anda ikut tersimpan di gambarnya.
+`-TestUi` butuh VM yang menyala dan satu proyek yang berjalan. Tombol yang mengubah sesuatu hanya ditekan pada proyek, container, dan layanan sementara, yang dihapus lagi setelahnya. Snapshot diuji pada disk kecil sementara. Beberapa jendela terminal terbuka sebentar lalu tertutup sendiri. Hasil Info dan log proyek Anda ikut tersimpan di gambarnya.
 
 | Ingin mengubah | Buka |
 | --- | --- |

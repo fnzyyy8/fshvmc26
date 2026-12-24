@@ -29,7 +29,7 @@ static partial class Tests
     const string UiClean = """
         sudo systemctl disable --runtime --now NAME; sudo rm -f /run/systemd/system/NAME.service; sudo systemctl daemon-reload
         docker rm -f -v NAME; cd ~/NAME && docker compose down -v; cd ~; rm -f NAME/compose.yml; rmdir NAME
-        ! docker ps -a --format '{{.Names}}' | grep NAME
+        ! { docker ps -a --format '{{.Names}}'; ls; } | grep NAME
         """;
 
     /// <summary>

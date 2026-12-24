@@ -2,9 +2,11 @@
 #   .\build.ps1          membangun dist\VMControl.exe
 #   .\build.ps1 -Test    menjalankan tes tanpa VM
 #   .\build.ps1 -TestVm  ditambah tes ke VM yang sedang menyala (memakai folder sementara)
-#   .\build.ps1 -TestUi  membuka aplikasi sungguhan dan menekan tombolnya (sekitar 2 menit)
+#   .\build.ps1 -TestUi  membuka aplikasi sungguhan dan menekan tombolnya (sekitar 4 menit)
+#   .\build.ps1 -TestLinks  tombol yang membuka browser dan Remote Desktop
+#   .\build.ps1 -TestPower  Stop, Start, dan Restart VM sungguhan. Semua proyek ikut berhenti sekitar 12 menit!
 #   .\build.ps1 -Format  merapikan kode C# sesuai .editorconfig
-param([switch]$Test, [switch]$TestVm, [switch]$TestUi, [switch]$Format)
+param([switch]$Test, [switch]$TestVm, [switch]$TestUi, [switch]$TestLinks, [switch]$TestPower, [switch]$Format)
 $ErrorActionPreference = 'Stop'
 
 # SDK di folder akun (tanpa admin) didahulukan, lalu yang ada di PATH.
@@ -23,7 +25,7 @@ if ($Format) {
     exit $LASTEXITCODE
 }
 
-if ($Test -or $TestVm -or $TestUi) {
+if ($Test -or $TestVm -or $TestUi -or $TestLinks -or $TestPower) {
     & $dotnet build "$PSScriptRoot\tests\Tests.csproj" -c Release -v quiet
     if ($LASTEXITCODE) { exit 1 }
     $exe = "$PSScriptRoot\artifacts\bin\Tests\release\Tests.exe"
@@ -41,7 +43,8 @@ if ($Test -or $TestVm -or $TestUi) {
     $bad = 0
     foreach ($r in $run) { $r.P.WaitForExit(); Get-Content -Encoding UTF8 $r.Log, "$($r.Log).err"; if ($r.P.ExitCode) { $bad = 1 } }
     # Setelah tes lain, bukan bersamaan, supaya VM tidak kelebihan beban.
-    if ($TestUi) { & $exe ui "$PSScriptRoot\artifacts\ui"; if ($LASTEXITCODE) { $bad = 1 } }
+    $ui = @(); if ($TestUi) { $ui += 'snapshot', 'ui' }; if ($TestLinks) { $ui += 'links' }; if ($TestPower) { $ui += 'power' }
+    foreach ($p in $ui) { & $exe $p "$PSScriptRoot\artifacts\ui"; if ($LASTEXITCODE) { $bad = 1 } }
     exit $bad
 }
 
