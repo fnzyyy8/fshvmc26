@@ -75,6 +75,8 @@ namespace VmControl
             if (shots != null) Shots(shots);
         }
 
+        /// <summary>Tanpa UseShellExecute, .NET mencoba menjalankan alamat sebagai file.</summary>
+        static void OpenUrl(string url) { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); }
         static Stream Logo() { return System.Reflection.Assembly.GetExecutingAssembly().GetManifestResourceStream("app.ico"); }
 
         public void Show()
@@ -307,7 +309,7 @@ namespace VmControl
             };
             using (ct.Register(() =>
             {
-                if (pid != null && Regex.IsMatch(pid, @"^\d+\z")) vm.Ssh("kill -TERM -- -" + pid, 20, true);
+                if (pid != null && Regex.IsMatch(pid, @"^\d+\z")) _ = vm.Ssh("kill -TERM -- -" + pid, 20, true);
             }))
             {
                 // Beri waktu proses di VM berhenti sendiri sebelum koneksinya diputus.
@@ -368,7 +370,7 @@ namespace VmControl
             B("BtnCancel").Click += (s, e) => { if (cancel != null) { cancel.Cancel(); B("BtnCancel").IsEnabled = false; F<TextBlock>("StatusText").Text = "Membatalkan..."; } };
             B("BtnTerm").Click += (s, e) => vm.OpenTerminal(null);
             B("BtnTermRoot").Click += (s, e) => vm.OpenTerminal("sudo -i");
-            B("BtnPortainer").Click += (s, e) => Process.Start("https://127.0.0.1:9443");
+            B("BtnPortainer").Click += (s, e) => OpenUrl("https://127.0.0.1:9443");
             B("BtnDesktop").Click += (s, e) => Process.Start("mstsc.exe", "/v:127.0.0.1:3390");
 
             WireProjectPage();
@@ -498,6 +500,13 @@ namespace VmControl
             catch (Exception e) { Log("Gagal membaca snapshot: " + e.Message); }
         }
 
+        static void CreateShortcut(string path)
+        {
+            dynamic sh = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
+            var l = sh.CreateShortcut(path);
+            l.TargetPath = Environment.ProcessPath; l.Arguments = "--tray"; l.Save();
+        }
+
         void SaveSettings()
         {
             int cpu, ram; var status = F<TextBlock>("StatusText");
@@ -507,11 +516,7 @@ namespace VmControl
             cfg.Save();
             bool login = F<CheckBox>("SetLogin").IsChecked == true;
             if (login && !File.Exists(StartupLink))
-            {
-                dynamic sh = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
-                var l = sh.CreateShortcut(StartupLink);
-                l.TargetPath = Assembly.GetExecutingAssembly().Location; l.Arguments = "--tray"; l.Save();
-            }
+                CreateShortcut(StartupLink);
             else if (!login && File.Exists(StartupLink)) File.Delete(StartupLink);
             status.Text = "Pengaturan disimpan.";
         }
@@ -646,6 +651,9 @@ namespace VmControl
             for (int i = 0; i < 40 && !loaded; i++) await Task.Delay(500);
             var tabs = F<TabControl>("Tabs");
             await ShotProject(dir);
+            var lnk = Path.Combine(dir, "uji.lnk"); CreateShortcut(lnk);
+            dynamic wsh = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
+            Log("UJI shortcut autostart: " + ((string)wsh.CreateShortcut(lnk).TargetPath == Environment.ProcessPath) + ", .NET " + Environment.Version);
             for (int i = 1; i < tabs.Items.Count; i++)
             {
                 tabs.SelectedIndex = i;

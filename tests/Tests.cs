@@ -16,7 +16,6 @@ static class Tests
 
     static int Main(string[] a)
     {
-        System.Net.ServicePointManager.DefaultConnectionLimit = 50;
         if (a.Length == 0) Unit(); else Live(a[0]).GetAwaiter().GetResult();
         Console.WriteLine(fail == 0 ? "SEMUA LULUS" : fail + " GAGAL");
         return fail;
@@ -68,6 +67,14 @@ static class Tests
         Ok(web("http://127.0.0.1:8000", "8000, 5173, 8443") == "http://127.0.0.1:8000/ http://127.0.0.1:5173/ https://127.0.0.1:8443/", "tombol browser: alamat, port, tanpa duplikat");
         Ok(web("", "3000") == "http://127.0.0.1:3000/" && web("", "") == "" && web("file:///C:/x.exe", "") == "", "tombol browser: hanya port, kosong, dan alamat bukan web");
         Ok(Vm.Refused(255, "Connection closed by 127.0.0.1 port 2222") && !Vm.Refused(255, "Connection to 127.0.0.1 closed by remote host.") && !Vm.Refused(1, "x"), "hanya koneksi yang belum login yang diulang");
+        // File yang ditulis versi C# 5 (JavaScriptSerializer) harus tetap terbaca.
+        var cfgDir = Path.Combine(Path.GetTempPath(), "vmc-cfg-" + Guid.NewGuid().ToString("N")); var cfgFile = Path.Combine(cfgDir, "config.json");
+        Directory.CreateDirectory(cfgDir);
+        File.WriteAllText(cfgFile, "{\"QemuDir\":\"C:\\\\q\",\"User\":\"dev\",\"SshPort\":2222,\"Cpus\":3,\"MemoryMb\":4096,\"DockerTunnel\":false,\"Notify\":true,\"Projects\":[{\"Name\":\"A\\u0026B é\",\"WindowsDir\":\"C:\\\\a b\",\"VmDir\":\"/home/dev/a\",\"ComposeFiles\":null,\"Ports\":\"\",\"AutoSync\":false,\"AutoStart\":true}]}");
+        var c1 = AppConfig.Load(cfgFile); c1.Save(); c1.Save(); var c2 = AppConfig.Load(cfgFile);
+        Ok(c2.QemuDir == "C:\\q" && c2.Cpus == 3 && !c2.DockerTunnel && c2.Projects.Single().Name == "A&B é" && c2.Projects[0].WindowsDir == "C:\\a b" && !c2.Projects[0].AutoSync && c2.Projects[0].AutoStart
+            && c2.Projects[0].Exclude == ProjectConfig.DefaultExclude && !File.ReadAllText(cfgFile).Contains("FilePath") && File.Exists(cfgFile + ".bak"), "pengaturan versi lama terbaca dan tersimpan");
+        Directory.Delete(cfgDir, true);
         Func<string, string, ContainerInfo> ci = (st, s) => C("a", st, s);
         Ok(DockerInfo.Of(ci("running", "Up 3 minutes (healthy)")) == Health.Ok && DockerInfo.Of(ci("running", "Up 3 seconds (health: starting)")) == Health.Warn
             && DockerInfo.Of(ci("exited", "Exited (1) 2 hours ago")) == Health.Bad && DockerInfo.Of(ci("exited", "Exited (137) 2 hours ago")) == Health.Off

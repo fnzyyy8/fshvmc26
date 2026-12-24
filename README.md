@@ -45,9 +45,26 @@ Di halaman Proyek:
 
 ## Mengubah aplikasi
 
+Butuh .NET 10 SDK (versinya dikunci di `global.json`). Tanpa admin, SDK dipasang ke `%LOCALAPPDATA%\Microsoft\dotnet` dengan [skrip resmi Microsoft](https://dot.net/v1/dotnet-install.ps1):
+
+```powershell
+.\dotnet-install.ps1 -Channel 10.0 -NoPath
+```
+
+`build.ps1` menemukan SDK di folder itu sendiri, jadi PATH tidak perlu diubah.
+
 ```powershell
 .\build.ps1          # membangun dist\VMControl.exe (tutup aplikasinya dulu)
 .\build.ps1 -Test    # tes tanpa VM
 .\build.ps1 -TestVm  # ditambah tes ke VM yang sedang menyala
 .\assets\make-icon.ps1  # menggambar ulang logo, lalu jalankan build.ps1
 ```
+
+| Lokasi | Isi |
+| --- | --- |
+| `src/` | Aplikasi (`VmControl.csproj`) |
+| `tests/` | Tes (`Tests.csproj`) |
+| `Directory.Build.props` | Pengaturan bersama kedua proyek |
+| `artifacts/`, `dist/` | Hasil build, tidak disimpan di Git |
+
+`VMControl.exe` sudah berisi .NET, jadi bisa dijalankan di komputer yang tidak memasangnya.

@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Bagian yang tidak bergantung pada tampilan. -->
+    <Compile Include="..\src\Config.cs;..\src\Vm.cs;..\src\Sync.cs;..\src\TarWriter.cs;..\src\Docker.cs" LinkBase="src" />
+    <PackageReference Include="System.Management" Version="10.0.0" />
+  </ItemGroup>
+</Project>

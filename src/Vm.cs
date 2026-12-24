@@ -5,6 +5,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Net;
+using System.Net.Http;
 using System.Net.NetworkInformation;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -333,18 +334,17 @@ namespace VmControl
             return s;
         }
 
+        static readonly HttpClient web = new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = false, UseProxy = false, UseCookies = false }) { Timeout = TimeSpan.FromSeconds(10) };
+
         public static bool CheckUrl(string url)
         {
             try
             {
-                var q = (HttpWebRequest)WebRequest.Create(url);
-                q.Timeout = 10000; q.AllowAutoRedirect = false; q.Proxy = null;
-                using (var r = (HttpWebResponse)q.GetResponse()) return (int)r.StatusCode < 500;
+                using (var q = new HttpRequestMessage(HttpMethod.Get, url))
+                using (var r = web.Send(q, HttpCompletionOption.ResponseHeadersRead)) return (int)r.StatusCode < 500;
             }
-            catch (WebException e)
-            {
-                using (var r = e.Response as HttpWebResponse) return r != null && (int)r.StatusCode < 500;
-            }
+            catch (HttpRequestException) { return false; }
+            catch (TaskCanceledException) { return false; } // batas waktu habis
         }
 
         // ---------- docker compose ----------

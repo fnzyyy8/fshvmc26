@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>VMControl</AssemblyName>
+    <AssemblyTitle>VM Control</AssemblyTitle>
+    <Product>VM Control</Product>
+    <Version>2.0.0</Version>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>..\assets\app.ico</ApplicationIcon>
+    <!-- DPI diatur di app.manifest karena jendela utamanya WPF. -->
+    <NoWarn>$(NoWarn);WFO0003</NoWarn>
+    <!-- XAML masih dimuat saat aplikasi berjalan. Diubah di tahap MVVM. -->
+    <EnableDefaultPageItems>false</EnableDefaultPageItems>
+
+    <!-- Satu file exe yang berjalan tanpa memasang .NET. -->
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <DebugType>embedded</DebugType>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="*.xaml" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\assets\app.ico" LogicalName="app.ico" />
+  </ItemGroup>
+</Project>

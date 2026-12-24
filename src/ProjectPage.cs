@@ -69,7 +69,7 @@ namespace VmControl
                 var b = e.OriginalSource as Button; var tag = b == null ? null : b.Tag as string;
                 if (tag == null) return;
                 if (tag.StartsWith("toggle:")) Toggle(tag.Substring(7));
-                else { Process.Start(tag); Log("Membuka " + tag); }
+                else { OpenUrl(tag); Log("Membuka " + tag); }
             }));
             nav.KeyDown += (s, e) =>
             {

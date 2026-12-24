@@ -4,7 +4,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Text.RegularExpressions;
-using System.Web.Script.Serialization;
+using System.Text.Json;
 
 namespace VmControl
 {
@@ -71,6 +71,20 @@ namespace VmControl
             return Regex.Replace(s, @"((?:pass(?:word|wd)?|secret|token|key)[\w-]*[=:]\s*)[^\s,;]+", "$1" + Hidden, RegexOptions.IgnoreCase);
         }
 
+        static object Plain(JsonElement e)
+        {
+            switch (e.ValueKind)
+            {
+                case JsonValueKind.Object: return e.EnumerateObject().GroupBy(p => p.Name).ToDictionary(g => g.Key, g => Plain(g.Last().Value));
+                case JsonValueKind.Array: return e.EnumerateArray().Select(Plain).ToArray();
+                case JsonValueKind.String: return e.GetString();
+                case JsonValueKind.True: return true;
+                case JsonValueKind.False: return false;
+                case JsonValueKind.Number: return e.GetRawText();
+                default: return null;
+            }
+        }
+
         static object Get(object o, params string[] path)
         {
             foreach (var p in path)
@@ -90,7 +104,8 @@ namespace VmControl
 
         public static List<InfoRow> ParseInspect(string json)
         {
-            var c = List(new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.DeserializeObject(json)).First();
+            object c;
+            using (var doc = JsonDocument.Parse(json)) c = List(Plain(doc.RootElement)).First();
             var r = new List<InfoRow>();
             Action<string, string> add = (n, v) => r.Add(new InfoRow { Name = n, Value = string.IsNullOrWhiteSpace(v) ? "-" : v });
             add("Image", Str(Get(c, "Config", "Image")));

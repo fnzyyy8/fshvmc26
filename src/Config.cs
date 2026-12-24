@@ -4,7 +4,9 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
-using System.Web.Script.Serialization;
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace VmControl
 {
@@ -108,8 +110,10 @@ namespace VmControl
         public bool Notify { get; set; }
         public List<ProjectConfig> Projects { get; set; }
 
-        [ScriptIgnore] public string FilePath;
-        [ScriptIgnore] public string DataDir { get { return Path.GetDirectoryName(FilePath); } }
+        [JsonIgnore] public string FilePath;
+        [JsonIgnore] public string DataDir { get { return Path.GetDirectoryName(FilePath); } }
+
+        static readonly JsonSerializerOptions Json = new JsonSerializerOptions { WriteIndented = true, PropertyNameCaseInsensitive = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
         public AppConfig()
         {
@@ -129,7 +133,7 @@ namespace VmControl
             AppConfig c;
             if (File.Exists(path))
             {
-                c = new JavaScriptSerializer().Deserialize<AppConfig>(File.ReadAllText(path, Encoding.UTF8));
+                c = JsonSerializer.Deserialize<AppConfig>(File.ReadAllText(path, Encoding.UTF8), Json);
                 if (c == null) throw new InvalidDataException("File pengaturan kosong: " + path);
                 if (c.Projects == null) c.Projects = new List<ProjectConfig>();
             }
@@ -142,7 +146,7 @@ namespace VmControl
         public void Save()
         {
             var tmp = FilePath + ".tmp";
-            File.WriteAllText(tmp, new JavaScriptSerializer().Serialize(this), new UTF8Encoding(false));
+            File.WriteAllText(tmp, JsonSerializer.Serialize(this, Json), new UTF8Encoding(false));
             if (File.Exists(FilePath)) File.Replace(tmp, FilePath, FilePath + ".bak");
             else File.Move(tmp, FilePath);
         }

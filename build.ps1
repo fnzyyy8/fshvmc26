@@ -1,23 +1,29 @@
-# Membangun VM Control dengan compiler bawaan Windows. Tidak perlu instalasi atau hak admin.
-#   .\build.ps1          membangun aplikasi
-#   .\build.ps1 -Test    menjalankan tes unit (tanpa VM)
+# Membangun VM Control dengan .NET 10 SDK.
+#   .\build.ps1          membangun dist\VMControl.exe
+#   .\build.ps1 -Test    menjalankan tes tanpa VM
 #   .\build.ps1 -TestVm  ditambah tes ke VM yang sedang menyala (memakai folder sementara)
 param([switch]$Test, [switch]$TestVm)
 $ErrorActionPreference = 'Stop'
-$fw  = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
-$out = Join-Path $PSScriptRoot 'dist'
-New-Item -ItemType Directory -Force $out | Out-Null
-$common = '/nologo', '/codepage:65001', '/platform:x64', '/optimize+', '/warn:4', "/lib:$fw\WPF",
-          '/r:System.dll', '/r:System.Core.dll', '/r:System.Web.Extensions.dll'
-$core = 'Config.cs', 'Vm.cs', 'Sync.cs', 'TarWriter.cs', 'Docker.cs' | ForEach-Object { "$PSScriptRoot\src\$_" }
+
+# SDK di folder akun (tanpa admin) didahulukan, lalu yang ada di PATH.
+$root = "$env:LOCALAPPDATA\Microsoft\dotnet"
+$dotnet = "$root\dotnet.exe"
+if (Test-Path $dotnet) { $env:DOTNET_ROOT = $root }
+else {
+    $found = Get-Command dotnet -ErrorAction SilentlyContinue
+    if (-not $found) { throw '.NET 10 SDK belum terpasang. Lihat README.md, bagian Mengubah aplikasi.' }
+    $dotnet = $found.Source
+}
+$env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'; $env:DOTNET_NOLOGO = '1'
 
 if ($Test -or $TestVm) {
-    & "$fw\csc.exe" $common /r:System.Management.dll /target:exe "/out:$out\tests.exe" $core "$PSScriptRoot\tests\Tests.cs"
+    & $dotnet build "$PSScriptRoot\tests\Tests.csproj" -c Release -v quiet
     if ($LASTEXITCODE) { exit 1 }
-    $parts = @(""); if ($TestVm) { $parts += "basic", "sync", "compose", "cancel", "conn", "log" }
+    $exe = "$PSScriptRoot\artifacts\bin\Tests\release\Tests.exe"
+    $parts = @(''); if ($TestVm) { $parts += 'basic', 'sync', 'compose', 'cancel', 'conn', 'log' }
     $run = foreach ($p in $parts) {
-        $log = "$out\test-$(if ($p) { $p } else { 'unit' }).log"
-        $o = @{ FilePath = "$out\tests.exe"; NoNewWindow = $true; PassThru = $true; RedirectStandardOutput = $log; RedirectStandardError = "$log.err" }
+        $log = "$PSScriptRoot\artifacts\test-$(if ($p) { $p } else { 'unit' }).log"
+        $o = @{ FilePath = $exe; NoNewWindow = $true; PassThru = $true; RedirectStandardOutput = $log; RedirectStandardError = "$log.err" }
         if ($p) { $o.ArgumentList = $p }
         $x = Start-Process @o; $null = $x.Handle
         [pscustomobject]@{ P = $x; Log = $log }
@@ -27,10 +33,6 @@ if ($Test -or $TestVm) {
     exit $bad
 }
 
-& "$fw\csc.exe" $common /target:winexe "/out:$out\VMControl.exe" "/win32manifest:$PSScriptRoot\src\app.manifest" "/win32icon:$PSScriptRoot\assets\app.ico" "/res:$PSScriptRoot\assets\app.ico,app.ico" `
-    /r:PresentationFramework.dll /r:PresentationCore.dll /r:WindowsBase.dll /r:System.Xaml.dll /r:System.Xml.dll `
-    /r:Microsoft.VisualBasic.dll /r:Microsoft.CSharp.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll `
-    "/res:$PSScriptRoot\src\MainWindow.xaml,MainWindow.xaml" "/res:$PSScriptRoot\src\ProjectWindow.xaml,ProjectWindow.xaml" `
-    "/res:$PSScriptRoot\src\Theme.xaml,Theme.xaml" $core "$PSScriptRoot\src\App.cs" "$PSScriptRoot\src\MainWindow.cs" "$PSScriptRoot\src\ProjectPage.cs"
+& $dotnet publish "$PSScriptRoot\src\VmControl.csproj" -c Release -v quiet -o "$PSScriptRoot\dist"
 if ($LASTEXITCODE) { exit 1 }
-Write-Output "Selesai: $out\VMControl.exe"
+Write-Output "Selesai: $PSScriptRoot\dist\VMControl.exe"
