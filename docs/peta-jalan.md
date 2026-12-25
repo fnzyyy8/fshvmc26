@@ -72,6 +72,7 @@ Versi diperiksa di nuget.org pada 25 Desember 2026 (Lepo.i18n pada 26 Desember 2
 | --- | --- | --- | --- | --- |
 | [SSH.NET](https://www.nuget.org/packages/SSH.NET) | 2026.0.1 | Perintah latar | Satu koneksi dipakai berulang, tanpa login lagi untuk tiap perintah | Tahap 2, hanya untuk perintah; port tetap lewat `ssh.exe` |
 | [Ignore](https://www.nuget.org/packages/Ignore) | 0.2.1 | Membaca pola `.gitignore` | Aturan `.gitignore` rumit dan mudah salah jika ditulis sendiri | Tahap 1, Task 5 |
+| [WPF-UI](https://www.nuget.org/packages/WPF-UI) | 4.3.0 | Tampilan Windows 11, tema terang dan gelap | Diminta pengguna 26 Desember 2026, sebelum halaman Siapkan dibuat | Tahap 4, sebelum Task 4.6 |
 | [Microsoft.Windows.CsWin32](https://www.nuget.org/packages/Microsoft.Windows.CsWin32) | 0.3.382 | Memanggil fungsi Windows | Deklarasi dibuat otomatis. Hanya dipakai saat build, tidak ikut ke aplikasi | Tahap 1, Task 7 dan 8; Tahap 2 |
 | [LTRData.DiscUtils.Iso9660](https://www.nuget.org/packages/LTRData.DiscUtils.Iso9660) | 1.0.93 | Membuat ISO untuk menyiapkan Ubuntu | Memasukkan kunci dan setelan ke VM tanpa admin dan tanpa program tambahan | Tahap 4 |
 | [Lepo.i18n](https://www.nuget.org/packages/Lepo.i18n) | 2.1.0 | Menyimpan teks dua bahasa | Pilihan pengguna 26 Desember 2026. Penghubung ke tampilan dibuat sendiri, karena paketnya tidak mengganti teks di jendela yang terbuka | [Rencana tampilan](rencana-tampilan.md), Task 1 |

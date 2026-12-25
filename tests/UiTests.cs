@@ -99,8 +99,13 @@ static partial class Tests
             PresentationTraceSources.Refresh();
             PresentationTraceSources.DataBindingSource.Listeners.Add(bindings);
             PresentationTraceSources.DataBindingSource.Switch.Level = SourceLevels.Error;
-            Action<string, FrameworkElement, double> draw = (name, x, width) =>
+            var theme = "";
+            Action<string, FrameworkElement, double> draw = (name, page, width) =>
             {
+                // Warna tulisan dan latar biasanya berasal dari jendelanya.
+                var x = new Border { Child = page, Padding = new Thickness(16) };
+                x.SetResourceReference(Border.BackgroundProperty, "SolidBackgroundFillColorBaseBrush");
+                x.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "TextFillColorPrimaryBrush");
                 x.Measure(new Size(width, double.PositiveInfinity));
                 x.Arrange(new Rect(0, 0, width, Math.Max(60, x.DesiredSize.Height)));
                 x.UpdateLayout();
@@ -114,8 +119,9 @@ static partial class Tests
                 bitmap.Render(visual);
                 var png = new PngBitmapEncoder();
                 png.Frames.Add(BitmapFrame.Create(bitmap));
-                using var file = File.Create(Path.Combine(dir, name));
+                using var file = File.Create(Path.Combine(dir, theme + name));
                 png.Save(file);
+                x.Child = null;
             };
             var config = AppConfig.Load(Path.Combine(dir, "gambar.json"));
             config.Projects.Clear();
@@ -137,6 +143,33 @@ static partial class Tests
                 w.Content = null;
                 body.DataContext = w.DataContext;
                 draw(name, body, 560);
+            }
+            foreach (var look in new[] { Wpf.Ui.Appearance.ApplicationTheme.Light, Wpf.Ui.Appearance.ApplicationTheme.Dark })
+            {
+                Look.Use(look);
+                theme = look == Wpf.Ui.Appearance.ApplicationTheme.Dark ? "gelap-" : "terang-";
+                var main = new MainViewModel(new AppState(config, new FakeDialogs()), new Autostart());
+                var window = new MainWindow(main);
+                Look.Use(look); // jendelanya sendiri mengikuti Windows
+                var body = (FrameworkElement)window.Content;
+                window.Content = null;
+                body.DataContext = main;
+                body.Height = 700;
+                var tabs = window.Tabs;
+                for (int i = 0; i < tabs.Items.Count; i++)
+                {
+                    tabs.SelectedIndex = i;
+                    draw("utama-" + i + ".png", body, 1180);
+                }
+                var ask = new AskWindow("Hapus container milik Toko? Data di volume tetap ada.");
+                var question = (FrameworkElement)ask.Content;
+                ask.Content = null;
+                draw("tanya.png", question, 480);
+                var edit = new ProjectWindow(new ProjectEditViewModel(config, p, app.Dialogs));
+                var form = (FrameworkElement)edit.Content;
+                edit.Content = null;
+                form.DataContext = edit.DataContext;
+                draw("ubah.png", form, 640);
             }
             Ok(bindings.Text.Length == 0, "jendela dan halaman tergambar, semua binding menemukan datanya " + bindings.Text);
         });
@@ -326,7 +359,7 @@ static partial class Tests
             var visual = new DrawingVisual();
             using (var c = visual.RenderOpen())
             {
-                c.DrawRectangle(w.Background, null, area);
+                c.DrawRectangle((Brush)w.FindResource("SolidBackgroundFillColorBaseBrush"), null, area); // latar jendelanya tembus pandang (Mica)
                 c.DrawRectangle(new VisualBrush(root), null, area);
             }
             var bitmap = new RenderTargetBitmap((int)area.Width, (int)area.Height, 96, 96, PixelFormats.Pbgra32);
@@ -524,7 +557,8 @@ static partial class Tests
             await Task.Delay(1200);
             var job = app.Run("Uji kunci", ct => app.Ssh.Stream("sleep 40", false, 60, app.LogOutput, ct));
             await Task.Delay(5000);
-            var active = Find<Button>(w).Where(Clickable).Select(b => "" + b.Content)
+            var window = Find<Button>(w.Bar).ToHashSet(); // kecilkan, besarkan, tutup: milik jendelanya
+            var active = Find<Button>(w).Where(b => Clickable(b) && !window.Contains(b)).Select(b => "" + b.Content)
                 .Concat(tabs.Items.Cast<TabItem>().Where(t => t.IsEnabled).Select(t => "tab " + t.Header));
             Ok(string.Join(", ", active) == "Batalkan", "selama proses berjalan hanya ini yang aktif: " + string.Join(", ", active));
             for (int i = 0; i < tabs.Items.Count; i++)

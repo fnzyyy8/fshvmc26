@@ -52,7 +52,7 @@ static class Program
         // Supaya kelanjutan await kembali ke thread tampilan, termasuk yang dimulai sebelum app.Run().
         SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
-        app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/VMControl;component/Views/Theme.xaml") });
+        Look.AddTo(app);
         return app;
     }
 
@@ -68,6 +68,7 @@ static class Program
         var window = new MainWindow(main);
         using (var s = Logo())
             window.Icon = BitmapFrame.Create(s, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
+        window.Bar.Icon = new Wpf.Ui.Controls.ImageIcon { Source = window.Icon, Width = 16, Height = 16 };
         TrayIcon tray = null;
         Action quit = () => { if (main.Quit()) { tray.Dispose(); app.Shutdown(); } };
         tray = new TrayIcon(window, main, quit);

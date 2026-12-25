@@ -11,8 +11,7 @@ public class Dialogs : IDialogs
     public Window Owner;
     public Action<string> OnNotify;
 
-    public bool Ask(string question) =>
-        MessageBox.Show(Owner, question, "VM Control", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes;
+    public bool Ask(string question) => new AskWindow(question).ShowOver(Owner);
 
     public void Notify(string message) => OnNotify?.Invoke(message);
 
@@ -26,8 +25,8 @@ public class Dialogs : IDialogs
 
     public int[] PickMany(string title, string[] items)
     {
-        var w = new PickWindow(title, items) { Owner = Owner, Icon = Owner.Icon };
-        return w.ShowDialog() == true ? w.Chosen : null;
+        var w = new PickWindow(title, items);
+        return w.ShowOver(Owner) ? w.Chosen : null;
     }
 
     public bool Copy(string text)

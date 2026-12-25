@@ -1,35 +1,42 @@
-<Window x:Class="VmControl.ProjectWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:v="clr-namespace:VmControl" Title="{Binding Title}"
-        Width="640" SizeToContent="Height" ResizeMode="NoResize" WindowStartupLocation="CenterOwner" FontFamily="Segoe UI"
-        FontSize="13.5" Background="#F6F8FA" Foreground="#1B2430">
-  <StackPanel Margin="20">
+<ui:FluentWindow x:Class="VmControl.ProjectWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:v="clr-namespace:VmControl" xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml" Title="{Binding Title}"
+        Width="640" SizeToContent="Height" ResizeMode="NoResize" WindowStartupLocation="CenterOwner" MinHeight="0"
+        ExtendsContentIntoTitleBar="True">
+  <DockPanel>
+  <ui:TitleBar DockPanel.Dock="Top" Title="{Binding Title}" ShowMaximize="False" ShowMinimize="False"/>
+  <StackPanel DockPanel.Dock="Bottom" Margin="24,8,24,20">
+    <TextBlock Text="{Binding Error}" Foreground="{DynamicResource SystemFillColorCriticalBrush}" TextWrapping="Wrap" Margin="0,6,0,6"/>
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+      <ui:Button IsCancel="True">Batal</ui:Button>
+      <ui:Button Command="{Binding SaveCommand}" Style="{DynamicResource Primary}" Margin="0" IsDefault="True">Simpan</ui:Button>
+    </StackPanel>
+  </StackPanel>
+  <ScrollViewer VerticalScrollBarVisibility="Auto">
+  <StackPanel Margin="24,8,24,0">
     <TextBlock>Folder proyek di Windows</TextBlock>
-    <DockPanel Margin="0,4,0,10">
-      <Button Command="{Binding BrowseCommand}" DockPanel.Dock="Right" Margin="8,0,0,0">Pilih...</Button>
+    <DockPanel Margin="0,3,0,8">
+      <ui:Button Command="{Binding BrowseCommand}" DockPanel.Dock="Right" Margin="8,0,0,0">Pilih...</ui:Button>
       <TextBox Text="{Binding WindowsDir, UpdateSourceTrigger=PropertyChanged}"/>
     </DockPanel>
     <TextBlock>Nama</TextBlock>
-    <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" Margin="0,4,0,10"/>
+    <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" Margin="0,3,0,8"/>
     <TextBlock>Folder di VM</TextBlock>
-    <TextBox Text="{Binding VmDir, UpdateSourceTrigger=PropertyChanged}" Margin="0,4,0,10"/>
+    <TextBox Text="{Binding VmDir, UpdateSourceTrigger=PropertyChanged}" Margin="0,3,0,8"/>
     <TextBlock>File compose, dipisah koma (kosongkan untuk bawaan)</TextBlock>
-    <TextBox Text="{Binding ComposeFiles, UpdateSourceTrigger=PropertyChanged}" Margin="0,4,0,10"/>
+    <TextBox Text="{Binding ComposeFiles, UpdateSourceTrigger=PropertyChanged}" Margin="0,3,0,8"/>
     <TextBlock TextWrapping="Wrap">Alamat aplikasi (opsional, untuk memantau apakah aplikasinya bisa dibuka)</TextBlock>
-    <TextBox Text="{Binding Url, UpdateSourceTrigger=PropertyChanged}" Margin="0,4,0,10"/>
+    <TextBox Text="{Binding Url, UpdateSourceTrigger=PropertyChanged}" Margin="0,3,0,8"/>
     <TextBlock TextWrapping="Wrap">Port tambahan, dipisah koma (opsional: port di file compose dikenali dan dibuka otomatis)</TextBlock>
-    <TextBox Text="{Binding Ports, UpdateSourceTrigger=PropertyChanged}" Margin="0,4,0,10"/>
+    <TextBox Text="{Binding Ports, UpdateSourceTrigger=PropertyChanged}" Margin="0,3,0,8"/>
     <TextBlock>Jangan disalin (awali / untuk folder di akar proyek saja)</TextBlock>
-    <TextBox Text="{Binding Exclude, UpdateSourceTrigger=PropertyChanged}" Margin="0,4,0,10"/>
+    <TextBox Text="{Binding Exclude, UpdateSourceTrigger=PropertyChanged}" Margin="0,3,0,8"/>
     <TextBlock>Salin hanya saat pertama kali</TextBlock>
     <TextBox Text="{Binding FirstCopyOnly, UpdateSourceTrigger=PropertyChanged}" Margin="0,4,0,6"/>
     <CheckBox IsChecked="{Binding UseGitIgnore}">Lewati folder yang ada di .gitignore</CheckBox>
     <CheckBox IsChecked="{Binding AutoSync}">Sinkronkan perubahan ke VM secara otomatis</CheckBox>
     <CheckBox IsChecked="{Binding TwoWay}">Ambil juga perubahan dari VM ke folder Windows (uji coba)</CheckBox>
     <CheckBox IsChecked="{Binding AutoStart}">Jalankan proyek ini saat tombol Start ditekan</CheckBox>
-    <TextBlock Text="{Binding Error}" Foreground="#B3261E" TextWrapping="Wrap" Margin="0,6,0,6"/>
-    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-      <Button IsCancel="True">Batal</Button>
-      <Button Command="{Binding SaveCommand}" Style="{DynamicResource Primary}" Margin="0" IsDefault="True">Simpan</Button>
-    </StackPanel>
   </StackPanel>
-</Window>
+  </ScrollViewer>
+  </DockPanel>
+</ui:FluentWindow>

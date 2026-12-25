@@ -18,35 +18,18 @@ static partial class Tests
     {
         // ---------- kotak konfirmasi ----------
 
-        [DllImport("user32.dll")] static extern IntPtr GetLastActivePopup(IntPtr window);
-        [DllImport("user32.dll")] static extern IntPtr GetDlgItem(IntPtr dialog, int id);
-        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr window, StringBuilder text, int max);
-        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr window, StringBuilder text, int max);
-        [DllImport("user32.dll")] static extern bool PostMessage(IntPtr window, uint message, IntPtr w, IntPtr l);
-
         /// <summary>Menekan tombol, lalu menjawab kotak konfirmasinya. Mengembalikan pertanyaannya, atau "" jika tidak ditanya.</summary>
         async Task<string> PressAndAnswer(Button button, bool yes)
         {
+            Func<AskWindow> dialog = () => w.OwnedWindows.OfType<AskWindow>().FirstOrDefault(x => x.IsLoaded);
             await Press(button);
-            var owner = new WindowInteropHelper(w).Handle;
-            Func<IntPtr> dialog = () =>
-            {
-                var popup = GetLastActivePopup(owner);
-                var name = new StringBuilder(64);
-                GetClassName(popup, name, name.Capacity);
-                return name.ToString() == "#32770" ? popup : IntPtr.Zero;
-            };
-            if (!await Until(5, () => dialog() != IntPtr.Zero))
+            if (!await Until(5, () => dialog() != null))
                 return "";
             var box = dialog();
-            var question = new StringBuilder(2000);
-            GetWindowText(GetDlgItem(box, 0xFFFF), question, question.Capacity);
-            const int Command = 0x111, Yes = 6, No = 7;
-            int id = yes ? Yes : No;
-            PostMessage(box, Command, (IntPtr)id, GetDlgItem(box, id));
-            await Until(5, () => dialog() == IntPtr.Zero);
+            await Press(Find<Button>(box).First(x => (yes ? "Ya" : "Tidak").Equals(x.Content)));
+            await Until(5, () => dialog() == null);
             await Task.Delay(300);
-            return question.ToString();
+            return box.Question;
         }
 
         async Task<string> Confirm(int page, string label, bool yes)
