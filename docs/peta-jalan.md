@@ -10,15 +10,37 @@
 | [rancangan-pengganti-docker-desktop.md](rancangan-pengganti-docker-desktop.md) | Alasan dan keputusan |
 | [rencana-tahap-0-dan-1.md](rencana-tahap-0-dan-1.md) | Langkah rinci tahap 0 dan 1 |
 
-Status: 25 Desember 2026, belum ada kode yang diubah.
+| [hasil-tahap-0.md](hasil-tahap-0.md) | Hasil ukur dan uji coba |
+
+Status per 26 Desember 2026:
+
+| Tahap | Keadaan | Branch lokal |
+| --- | --- | --- |
+| 0 | Selesai, kecuali 0D yang menunggu laptop baru | `tahap-1-perintah-docker` |
+| 1 | Selesai dan terpasang | `tahap-1-perintah-docker` |
+| 2 | Selesai dan terpasang. Sisa: uji manual tampilan port (2.5) | `tahap-2-port-otomatis` |
+| 3 | Selesai dan terpasang, bawaannya mati. Sisa: masa percobaan di proyek nyata (3.8) | `tahap-3-sinkron-dua-arah` |
+| 4 | Task 4.1 sampai 4.5 selesai, belum dipasang. Berikutnya 4.6 | `tahap-4-penyiapan` |
+| 5 | Belum dimulai | |
+
+Tampilan baru dengan WPF UI (di luar daftar task, diminta 26 Desember 2026) selesai di branch `tampilan-wpf-ui`, belum dipasang.
+
+Yang terpasang di `dist` adalah versi sampai Tahap 3 (`cc3cfb0`). Semua branch masih lokal: belum ada yang digabungkan ke `main` atau di-push, karena repo GitHub-nya belum ada (P3).
+
+**Menunggu Anda:**
+
+1. Memakai **Ambil juga perubahan dari VM** di satu proyek nyata selama beberapa hari (3.8).
+2. Melihat tampilan port di aplikasi yang terpasang (2.5).
+3. Membuat repo GitHub privat (P3), lalu menggabungkan branch ke `main`.
+4. Menguji di laptop baru (0D) sebelum aplikasi dibagikan.
 
 ## 1. Cara mencicil
 
 1. Kerjakan satu task sampai selesai, baru pindah. Tiap task berakhir dengan aplikasi yang tetap bisa dipakai.
-2. Satu task satu branch, lalu gabungkan ke `main` setelah tesnya lulus.
+2. Satu tahap satu branch lokal, dengan satu commit atau lebih untuk tiap task. Branch tahap berikutnya dimulai dari branch sebelumnya, dan digabungkan ke `main` setelah disetujui.
 3. Tulis tesnya dulu, lalu kodenya. Tes tanpa VM: `.\build.ps1 -Test`. Tes dengan VM: `.\build.ps1 -TestVm`. Lulus berarti baris terakhir `SEMUA LULUS`.
 4. Centang task di dokumen ini, dan sertakan perubahannya di commit yang sama.
-5. Untuk melanjutkan bersama Claude di sesi baru, cukup tulis: `Kerjakan Task 2.2 dari docs/peta-jalan.md`.
+5. Untuk melanjutkan bersama Claude di sesi baru, cukup tulis: `Kerjakan Task 4.6 dari docs/peta-jalan.md`.
 
 **Titik berhenti yang aman:** setelah tahap mana pun, hasilnya sudah berguna walaupun tahap berikutnya belum dikerjakan.
 
@@ -47,13 +69,13 @@ Versi diperiksa di nuget.org pada 25 Desember 2026.
 
 | Paket | Versi | Untuk | Mengapa membantu | Dipakai di |
 | --- | --- | --- | --- | --- |
-| [SSH.NET](https://www.nuget.org/packages/SSH.NET) | 2026.0.1 | Perintah latar | Satu koneksi dipakai berulang, tanpa login lagi untuk tiap perintah | Tahap 2, setelah lulus uji 0E |
+| [SSH.NET](https://www.nuget.org/packages/SSH.NET) | 2026.0.1 | Perintah latar | Satu koneksi dipakai berulang, tanpa login lagi untuk tiap perintah | Tahap 2, hanya untuk perintah; port tetap lewat `ssh.exe` |
 | [Ignore](https://www.nuget.org/packages/Ignore) | 0.2.1 | Membaca pola `.gitignore` | Aturan `.gitignore` rumit dan mudah salah jika ditulis sendiri | Tahap 1, Task 5 |
 | [Microsoft.Windows.CsWin32](https://www.nuget.org/packages/Microsoft.Windows.CsWin32) | 0.3.382 | Memanggil fungsi Windows | Deklarasi dibuat otomatis. Hanya dipakai saat build, tidak ikut ke aplikasi | Tahap 1, Task 7 dan 8; Tahap 2 |
 | [LTRData.DiscUtils.Iso9660](https://www.nuget.org/packages/LTRData.DiscUtils.Iso9660) | 1.0.93 | Membuat ISO untuk menyiapkan Ubuntu | Memasukkan kunci dan setelan ke VM tanpa admin dan tanpa program tambahan | Tahap 4 |
 | [Velopack](https://www.nuget.org/packages/Velopack) | 1.2.161 | Installer dan pembaruan | Menghasilkan `Setup.exe` yang memasang ke folder pengguna tanpa admin, dan bisa membaca rilis GitHub | Tahap 4 |
 
-Semua bisa dipakai di .NET 10 dan berlisensi MIT.
+Semua bisa dipakai di .NET 10 dan berlisensi MIT. Semuanya sudah dipakai, kecuali Velopack yang baru dibutuhkan di Task 4.7.
 
 Catatan:
 
@@ -100,8 +122,8 @@ Ukuran relatif: K = kecil, S = sedang, B = besar.
 - [x] **0A** (S) Terminal, waktu, dan jumlah CPU. *Wajib sebelum tahap 1*
 - [x] **0B** (K) Hak akses file. *Wajib sebelum tahap 3*
 - [x] **0C** (S) Kunci SSH saat booting pertama. *Wajib sebelum tahap 4*
-- [ ] **0D** (K) Laptop baru pertama. *Saat laptopnya datang* Dilewati dulu atas permintaan pengguna, 25 Desember 2026.
-- [x] **0E** (K) SSH.NET. *Wajib sebelum tahap 2* Perintah lulus, port tidak: lihat hasil-tahap-0.md.
+- [ ] **0D** (K) Laptop baru pertama. *Saat laptopnya datang.* Dilewati dulu atas permintaan pengguna, 25 Desember 2026.
+- [x] **0E** (K) SSH.NET. *Wajib sebelum tahap 2.* Perintah lulus, port tidak: lihat [hasilnya](hasil-tahap-0.md).
 
 ### Tahap 1: perintah `docker`
 
@@ -123,7 +145,7 @@ Task 1.1 sampai 1.9 sama dengan Task 1 sampai 9 di rencana tahap 1.
 - [x] **2.2** (K) Membaca port container
 - [x] **2.3** (S) Membuka port dan menjelaskan bentrok
 - [x] **2.4** (S) Bereaksi langsung saat container berubah
-- [ ] **2.5** (K) Tampilan port
+- [ ] **2.5** (K) Tampilan port. Kodenya selesai, sisa uji manual dengan proyek nyata
 
 ### Tahap 3: sinkronisasi dua arah
 
@@ -134,7 +156,7 @@ Task 1.1 sampai 1.9 sama dengan Task 1 sampai 9 di rencana tahap 1.
 - [x] **3.5** (S) Mendeteksi perubahan di VM
 - [x] **3.6** (S) Sambungkan ke perintah `docker`
 - [x] **3.7** (K) Folder dependensi untuk IDE
-- [ ] **3.8** (S) Uji acak anti-kehilangan data
+- [ ] **3.8** (S) Uji acak anti-kehilangan data. Tesnya lulus, sisa masa percobaan di proyek nyata
 
 ### Tahap 4: penyiapan dan rilis
 
@@ -142,7 +164,7 @@ Task 1.1 sampai 1.9 sama dengan Task 1 sampai 9 di rencana tahap 1.
 - [x] **4.2** (S) Unduhan yang bisa dilanjutkan
 - [x] **4.3** (S) Identitas dan ISO penyiapan
 - [x] **4.4** (S) Argumen QEMU untuk VM baru
-- [ ] **4.5** (B) Rangkaian penyiapan
+- [x] **4.5** (B) Rangkaian penyiapan
 - [ ] **4.6** (S) Halaman Siapkan
 - [ ] **4.7** (S) Installer
 - [ ] **4.8** (K) Pembaruan aplikasi
@@ -165,13 +187,15 @@ Langkah rincinya ada di [rencana-tahap-0-dan-1.md](rencana-tahap-0-dan-1.md). Ya
 
 ### Task 0E: SSH.NET
 
-- [ ] Buat program konsol sementara di luar repo dengan paket SSH.NET dan kunci VM yang ada.
-- [ ] Ukur 20 perintah `true` lewat `ssh.exe`, lalu lewat satu koneksi SSH.NET.
-- [ ] Buka satu port lewat `ForwardedPortLocal`, lalu kirim 24 permintaan HTTP bersamaan.
-- [ ] Putuskan jaringan VM sebentar, lalu pastikan putusnya terdeteksi dan sambungan bisa dibuat ulang.
-- [ ] Catat hasilnya di `docs/hasil-tahap-0.md`.
+- [x] Buat program konsol sementara di luar repo dengan paket SSH.NET dan kunci VM yang ada.
+- [x] Ukur 20 perintah `true` lewat `ssh.exe`, lalu lewat satu koneksi SSH.NET.
+- [x] Buka satu port lewat `ForwardedPortLocal`, lalu kirim 24 permintaan HTTP bersamaan.
+- [x] Putuskan jaringan VM sebentar (ditiru di perantara lokal), lalu pastikan putusnya terdeteksi dan sambungan bisa dibuat ulang.
+- [x] Catat hasilnya di `docs/hasil-tahap-0.md`.
 
 **Lulus jika** SSH.NET lebih cepat, semua 24 permintaan berhasil, dan pemutusan terdeteksi. **Jika gagal,** lewati Task 2.1 dan tetap gunakan `ssh.exe`; task lain di tahap 2 tidak berubah.
+
+**Hasil:** perintah lulus, port tidak. Diputuskan: SSH.NET hanya untuk perintah latar, sedangkan port, log, dan terminal tetap lewat `ssh.exe`.
 
 ---
 
@@ -187,8 +211,6 @@ Langkah rincinya ada di [rencana-tahap-0-dan-1.md](rencana-tahap-0-dan-1.md). Ya
 public class SshConnection : IDisposable
 {
     public Task<CmdResult> Run(string command, int timeoutSec, Action<string> onLine, CancellationToken ct);
-
-
 }
 ```
 
@@ -364,7 +386,7 @@ public void Clean(DateTime now); // hapus yang lebih tua dari 14 hari
 - Buat tes yang menjalankan ratusan urutan acak: ubah, hapus, ganti nama, dan putus koneksi di kedua sisi. Pakai VM tiruan di memori supaya selesai sekitar satu menit, dan cetak benih acaknya agar kegagalan bisa diulang.
 - Aturan yang diperiksa: setiap isi yang pernah ditulis pengguna dan belum ia ganti atau hapus sendiri harus ada di Windows, di VM, atau di folder cadangan.
 
-- [x] Lulus dengan 500 urutan.
+- [x] Lulus dengan 500 urutan. Pada 26 Desember 2026 juga lulus dengan 5.000 urutan (10 × 500, benih berbeda).
 - [x] Jalankan juga satu versi pendek terhadap VM sungguhan.
 - [ ] Pakai pada satu proyek nyata selama beberapa hari kerja sebelum menjadikannya bawaan.
 - [x] Commit: `Uji sinkronisasi dengan urutan acak`
@@ -422,7 +444,7 @@ public record SeedOptions(string InstanceId, string User, string PublicKey, stri
 ```
 
 - ISO berlabel `CIDATA` berisi `user-data` dan `meta-data`, dibuat dengan `CDBuilder`.
-- `user-data` membuat akun `dev` tanpa password dengan `sudo` dan grup `docker`, mematikan login password SSH, lalu memasang Docker dan Compose dari repositori resmi (`inotify-tools` tidak perlu: pemantau memakai perl bawaan Ubuntu).
+- `user-data` membuat akun `dev` tanpa password dengan `sudo` dan grup `docker`, mematikan login password SSH, dan menaruh skrip pemasangan Docker dan Compose dari repositori resmi. Skripnya dijalankan di Task 4.5. `inotify-tools` tidak perlu, karena pemantau memakai perl bawaan Ubuntu.
 - File kunci pribadi hanya bisa dibaca akun Windows itu.
 
 - [x] Tes: ISO dibaca kembali dan isinya sesuai; dua kali membuat identitas di folder berbeda menghasilkan kunci berbeda; proxy dan sertifikat dengan karakter khusus tidak merusak YAML.
@@ -446,19 +468,38 @@ public record SeedOptions(string InstanceId, string User, string PublicKey, stri
 ```csharp
 public enum SetupStep { Check, Download, Disk, Identity, Boot, Install, Verify, Command }
 public Task Run(IProgress<(SetupStep Step, string Text)> progress, CancellationToken ct);
-public static bool SetupService.Needed(AppConfig config); // true jika disk VM belum ada
+public static bool SetupService.Needed(AppConfig config); // true jika disk VM belum ada, atau penyiapannya belum selesai
 ```
 
 - Tiap langkah memeriksa hasilnya sendiri, sehingga penyiapan yang terputus dilanjutkan dari langkah terakhir.
-- Langkah Disk menyalin QEMU ke `QemuDir`, lalu menyalin image dan memperbesarnya dengan `qemu-img resize`. QEMU tidak dijalankan dari folder aplikasi, supaya pembaruan aplikasi tidak terhalang VM yang menyala.
-- Langkah Boot dan Install memakai batas waktu sendiri, bukan 5 menit seperti Start biasa, dan menampilkan log Ubuntu.
+- Selama belum selesai ada penanda `vm\penyiapan.belum-selesai` di `QemuDir`. Penanda dihapus setelah semua langkah berhasil, dan ISO dihapus paling lambat saat VM dinyalakan berikutnya karena masih dipegang QEMU.
+- Langkah Disk menyalin QEMU ke `QemuDir`, lalu menyalin image dan memperbesarnya menjadi 40 GB dengan `qemu-img resize`. QEMU tidak dijalankan dari folder aplikasi, supaya pembaruan aplikasi tidak terhalang VM yang menyala.
+- VM memakai paling banyak 4 CPU (hasil uji 0A) dan separuh RAM laptop, paling banyak 12 GB.
+- Langkah Boot memakai batas waktu 20 menit, bukan 5 menit seperti Start biasa, dan menampilkan log Ubuntu.
+- Langkah Install memasang Docker lewat SSH, bukan `runcmd` cloud-init, supaya kemajuannya terlihat dan pemasangan yang terputus bisa dilanjutkan.
+- Proxy Windows dan sertifikat perusahaan yang dipercaya laptop diteruskan ke VM.
 - Langkah Verify menjalankan `docker info` dan container `hello-world`.
 - Langkah Command mengaktifkan perintah `docker` di PATH pengguna.
 - **Disk VM yang sudah ada tidak pernah ditimpa.**
 
-- [ ] Tes: menghentikan aplikasi di tiap langkah lalu mengulang tetap berhasil; `Needed` bernilai `false` pada pemasangan Anda sekarang.
-- [ ] Uji penuh satu kali dengan folder terpisah, dari unduhan sampai `docker compose up -d`.
-- [ ] Commit: `Siapkan VM secara otomatis`
+- [x] Tes: menghentikan aplikasi di tiap langkah lalu mengulang tetap berhasil; `Needed` bernilai `false` pada pemasangan Anda sekarang.
+- [x] Uji penuh dengan folder terpisah, dari unduhan sampai `docker compose up -d`.
+- [x] Commit: `Siapkan VM secara otomatis`
+
+**Hasil uji penuh, 26 Desember 2026,** di VM uji terpisah pada laptop ini (port 2299, 4 CPU, RAM 12 GB):
+
+| Yang diuji | Hasil |
+| --- | --- |
+| Dihentikan di tengah unduhan, lalu dilanjutkan | lulus (putaran pertama) |
+| VM mati paksa saat booting pertama dan saat memasang Docker | dilanjutkan sampai selesai |
+| Dibatalkan saat pemasangan dilanjutkan | dilanjutkan sampai selesai |
+| Lama penyiapan, termasuk semua gangguan itu | 535 sampai 729 detik dalam tiga putaran |
+| Yang terpasang | Docker 29.10.2 dan Compose 5.8.1, tanpa image atau container |
+| `docker compose up -d`, lalu VM dimatikan dan dinyalakan tanpa ISO | halaman menjawab, container berjalan lagi sendiri |
+
+- Dua putaran pertama melaporkan satu kegagalan pada `docker compose up -d`. Penyebabnya tes itu sendiri: pesan kemajuan Compose tercetak setelah jawaban yang dicari. Tesnya diperbaiki dan seluruh uji diulang.
+- Tanpa gangguan belum diukur. Proxy dan sertifikat perusahaan baru diuji lewat tes unit, karena laptop ini tidak memakainya.
+- Kernel VM kadang panic saat booting (`IO-APIC + timer doesn't work`). VM Control mencoba lagi sampai tiga kali.
 
 ### Task 4.6: Halaman Siapkan
 
@@ -589,9 +630,9 @@ Tidak diperlukan untuk mencapai tujuan. Pilih hanya jika tim benar-benar membutu
 | Kejadian | Akibatnya |
 | --- | --- |
 | Laptop baru memblokir program dari folder pengguna | Berhenti dan tinjau ulang seluruh pendekatan |
-| Uji terminal 0A gagal | Task 1.8 dirancang ulang dengan pseudo-terminal |
-| SSH.NET gagal di 0E | Task 2.1 dilewati |
 | Sinkronisasi dua arah tidak cukup aman | Batasi menjadi tombol **Ambil dari VM** yang dijalankan manual |
 | Repo GitHub privat | Pembaruan aplikasi dilakukan manual |
+
+Dua kemungkinan lain sudah terjawab: uji terminal 0A lulus, dan SSH.NET dipakai hanya untuk perintah latar.
 
 Rincian tahap 2 sampai 5 ditulis sebelum tahap sebelumnya selesai. Baca ulang bagian tahapnya sebelum mulai, lalu sesuaikan dengan hasil yang sudah ada.

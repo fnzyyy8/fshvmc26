@@ -8,7 +8,7 @@ Berjalan sebagai akun Windows biasa. Akses root hanya berlaku di dalam VM.
 | Menu | Isi |
 | --- | --- |
 | Proyek | Daftar proyek dan container-nya. Pilih salah satu untuk melihat Log, Info, dan Pemakaian (CPU, RAM) serta tombol kendalinya |
-| VM | Status VM, terminal, Portainer, desktop Ubuntu, aktivitas, log booting dan log Ubuntu |
+| VM | Status VM, terminal, aktivitas, log booting dan log Ubuntu. Tombol Portainer dan desktop Ubuntu hanya ada jika VM-nya memilikinya |
 | Konsol | Jalankan perintah di VM, bisa sebagai root |
 | Sistem | Layanan Ubuntu, pembaruan paket, dan pembersihan cache Docker |
 | Setelan | CPU, RAM, notifikasi, akses Docker, dan snapshot disk |
@@ -21,6 +21,14 @@ Di halaman Proyek:
 - Log berhenti mengikuti saat Anda menggulir ke atas, dan mengikuti lagi saat kembali ke bawah.
 - Password dan kunci di tab Info disamarkan berdasarkan nama variabelnya. Isi log tidak disamarkan.
 - Warna: hijau berjalan, kuning disiapkan atau bermasalah, abu-abu berhenti, merah berhenti karena error.
+
+## VM yang dipakai
+
+VM Control memakai VM Ubuntu yang sudah ada di folder QEMU pada `config.json`.
+
+Penyiapan VM baru secara otomatis (unduh Ubuntu, buat disk dan kunci, pasang Docker) sudah ada di kode dan lulus uji, tetapi belum punya tombol. Halaman **Siapkan** dibuat di Task 4.6. Disk dan kunci yang sudah ada tidak pernah ditimpa.
+
+Rencana dan kemajuannya ada di [docs/peta-jalan.md](docs/peta-jalan.md).
 
 ## Menambah proyek
 
@@ -117,6 +125,8 @@ Butuh .NET 10 SDK (versinya dikunci di `global.json`). Tanpa admin, SDK dipasang
 | `tests/Tests.cs` | Tes service, tanpa VM dan ke VM |
 | `tests/ViewModelTests.cs` | Tes isi dan tombol halaman, tanpa jendela |
 | `tests/CliTests.cs`, `tests/Cli*Tests.cs`, `tests/DockerExeTests.cs` | Tes perintah docker. `CliLiveTests.cs` berjalan ke VM |
+| `tests/Sync*Tests.cs`, `tests/TwoWay*Tests.cs`, `tests/RandomSyncTests.cs` | Tes sinkronisasi, termasuk urutan acak |
+| `tests/Setup*Tests.cs`, `tests/NewVmTests.cs` | Tes penyiapan VM. `SetupLiveTests.cs` dan `NewVmTests.cs` menyalakan VM uji sendiri |
 | `tests/UiTests.cs` | Membuka aplikasi sungguhan, menekan tombolnya, dan menyimpan gambar ke `artifacts/ui` |
 | `tests/UiActionTests.cs` | Tombol yang mengubah sesuatu, terminal, snapshot, dan daya VM |
 | `.editorconfig` | Aturan format kode |
@@ -126,6 +136,15 @@ Butuh .NET 10 SDK (versinya dikunci di `global.json`). Tanpa admin, SDK dipasang
 Aplikasinya memakai pola MVVM. Kalau terbiasa dengan Laravel: View = Blade, ViewModel = controller, Service = service class.
 
 `-TestUi` butuh VM yang menyala dan satu proyek yang berjalan. Tombol yang mengubah sesuatu hanya ditekan pada proyek, container, dan layanan sementara, yang dihapus lagi setelahnya. Snapshot diuji pada disk kecil sementara. Beberapa jendela terminal terbuka sebentar lalu tertutup sendiri. Hasil Info dan log proyek Anda ikut tersimpan di gambarnya.
+
+Penyiapan VM diuji terpisah, di terminal yang sama setelah menjalankan `.\build.ps1 -Test`. Uji ini memakai folder, disk, dan port sendiri, jadi VM Anda tidak disentuh:
+
+```powershell
+.\artifacts\bin\Tests\release\Tests.exe penyiapan              # tanpa VM
+.\artifacts\bin\Tests\release\Tests.exe siap C:\Temp\uji-siap   # mengunduh Ubuntu dan Docker, sekitar 15 menit
+```
+
+Folder `siap` harus belum ada, dan boleh dihapus setelah selesai.
 
 | Ingin mengubah | Buka |
 | --- | --- |
@@ -152,8 +171,12 @@ Service utama:
 | `DockerPorts`, `WebProbe` | Membaca port container, dan mengenali yang bisa dibuka di browser |
 | `DockerEvents` | Memberi tahu begitu ada container yang menyala atau mati |
 | `SyncService`, `ProjectSync` | Menyalin file proyek ke VM |
+| `SyncPlan`, `SyncRecord`, `GitIgnore` | Menentukan arah tiap file, mencatat keadaan terakhir, dan memilih folder yang dilewati |
+| `VmReader`, `VmWatcher`, `RecoveryStore` | Mengambil file dari VM, memantau perubahannya, dan menyimpan cadangan |
 | `ProjectFinder`, `DockerCommandLine`, `ComposeEnvironment` | Menerjemahkan folder, argumen, dan variabel perintah docker ke VM |
 | `CliInstaller` | Memasang `docker.exe` dan PATH pengguna |
+| `SetupService` | Menyiapkan VM baru dari awal sampai Docker siap, bisa dilanjutkan jika terputus |
+| `LaptopCheck`, `ComponentDownload`, `VmIdentity`, `SeedIso` | Langkah penyiapan: memeriksa laptop, mengunduh Ubuntu, membuat kunci, dan membuat ISO booting pertama |
 
 `ViewModels/CliHost.cs` melayani `docker.exe` lewat named pipe yang hanya bisa dibuka akun Windows yang sama.
 

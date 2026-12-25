@@ -1,10 +1,10 @@
 # Rancangan: VM Control sebagai pengganti Docker Desktop
 
 Tanggal: 25 Desember 2026
-Status: disetujui 25 Desember 2026. Belum ada kode yang diubah.
+Status: disetujui 25 Desember 2026. Per 26 Desember 2026, Tahap 1 sampai 3 sudah dibuat dan Tahap 4 sebagian. Kemajuan terbaru ada di peta jalan.
 Urutan kerja sampai final: [peta-jalan.md](peta-jalan.md). Langkah rinci awal: [tahap 0 dan 1](rencana-tahap-0-dan-1.md).
 
-Tanda **[usulan]** berarti keputusan itu diambil penulis rancangan dan belum dibahas. Silakan dikoreksi.
+Tanda **[usulan]** berarti keputusan itu diambil penulis rancangan dan belum dibahas. Yang tahapnya sudah selesai dibuat sesuai usulan itu, kecuali ditulis lain. Silakan dikoreksi.
 
 ## 1. Tujuan
 
@@ -37,7 +37,9 @@ Tim akan menerima laptop kantor dengan akun Windows biasa. Docker Desktop dan WS
 - Developer harus memahami VM untuk menyelesaikan pekerjaan sehari-hari.
 - Perintah terlihat berhasil padahal kode yang dipakai masih versi lama.
 
-## 2. Keadaan sekarang
+## 2. Keadaan sebelum dikerjakan
+
+Keadaan pada 25 Desember 2026, sebelum Tahap 1. Keadaan terbaru ada di [README](../README.md).
 
 | Kebutuhan | Yang sudah ada | Yang kurang |
 | --- | --- | --- |
@@ -202,14 +204,14 @@ Untuk autocomplete IDE, sediakan tombol **Ambil folder dependensi** yang menyali
 Langkah, masing-masing bisa diulang atau dilanjutkan jika terputus:
 
 1. **Periksa laptop:** RAM, ruang disk, OpenSSH bawaan Windows, izin menjalankan program dari folder pengguna, dan koneksi internet.
-2. **Tentukan sumber daya.** Laptop tim sama dengan laptop saat ini: 16 inti, 32 GB RAM. Bawaannya **8 CPU dan 12 GB RAM**. **[usulan]** Angka CPU dipastikan lewat pengukuran di tahap 0. Jika laptopnya ternyata lebih kecil, pakai batas yang sudah ada di Setelan.
+2. **Tentukan sumber daya.** Laptop tim sama dengan laptop saat ini: 16 inti, 32 GB RAM. Bawaannya **4 CPU dan 12 GB RAM**, paling banyak separuh RAM laptop. Usulan semula 8 CPU, tetapi [pengukuran Tahap 0](hasil-tahap-0.md) menunjukkan sebagian besar manfaatnya sudah didapat dengan 4.
 3. **Ambil komponen** dari cache, lalu internet.
 4. **Buat identitas baru:** kunci SSH dibuat di laptop itu. Kunci publiknya dimasukkan ke VM saat booting pertama.
 5. **Pilih port internal** yang kosong untuk SSH, bukan selalu 2222.
 6. **Nyalakan dan uji:** login SSH, `docker info`, lalu jalankan container uji kecil.
 7. **Pasang perintah `docker`** ke PATH pengguna.
 
-VM berisi Ubuntu, Docker, Compose, dan alat sinkronisasi saja. Tidak ada proyek, password, atau kunci. Portainer dan desktop Ubuntu tidak disertakan, dan tombolnya hanya muncul jika layanannya ada.
+VM berisi Ubuntu, Docker, dan Compose saja. Sinkronisasi memakai perl bawaan Ubuntu. Tidak ada proyek, password, atau kunci. Portainer dan desktop Ubuntu tidak disertakan, dan tombolnya hanya muncul jika layanannya ada.
 
 Proxy Windows dan sertifikat perusahaan yang sudah dipercaya akun tersebut diterapkan ke VM, supaya `docker pull` tetap jalan. Proxy yang meminta login belum didukung.
 
@@ -221,7 +223,7 @@ Tidak ada folder bersama. Setiap laptop memasang sendiri dari dua sumber:
 | --- | --- |
 | VM Control dan QEMU portable, dalam satu `Setup.exe` | Halaman rilis GitHub, diunduh lewat browser |
 | Image Ubuntu | Situs resmi Ubuntu, diunduh aplikasi |
-| Docker dan Compose | Repositori resmi, dipasang otomatis saat booting pertama |
+| Docker dan Compose | Repositori resmi, dipasang otomatis lewat SSH setelah booting pertama |
 
 - Installer diunduh lewat browser supaya repo privat tetap bisa dipakai tanpa menyimpan token GitHub di aplikasi.
 - Alamat, versi, dan hash image Ubuntu tertanam di aplikasi. File yang hash-nya tidak cocok ditolak. Karena itu tidak diperlukan manifest atau kunci penandatangan.
@@ -265,9 +267,11 @@ Hal berikut disampaikan terus terang di panduan:
 - `config.json`, VM, dan proyek lama tetap dipakai. Penyiapan tidak pernah menimpa disk VM yang ada.
 - Pengecualian proyek lama dipertahankan. Aturan `.gitignore` hanya untuk proyek baru.
 - Sinkronisasi dua arah pada proyek lama dimulai tanpa catatan, jadi tidak ada penghapusan pada proses pertama.
-- VM lama mungkin belum memiliki pemantau file. Aplikasi menawarkan pemasangannya, atau memakai perbandingan penuh.
+- VM lama tidak perlu dipasangi apa pun: pemantau file memakai perl yang sudah ada di Ubuntu. Jika tidak bisa berjalan, dipakai perbandingan penuh.
 
 ## 8. Uji coba kecil sebelum membangun
+
+Semua sudah diuji kecuali baris pertama, yang menunggu laptop baru. Hasilnya ada di [hasil-tahap-0.md](hasil-tahap-0.md).
 
 | Yang diuji | Mengapa penting | Jika gagal |
 | --- | --- | --- |

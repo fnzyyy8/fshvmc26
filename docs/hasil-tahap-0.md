@@ -53,7 +53,7 @@ Tiap pilihan: VM dimatikan rapi dan dinyalakan lima kali, lalu BUKU dibangun sek
 - Build hanya diukur sekali per pilihan, unduhan paketnya bergantung pada internet, dan selama itu laptop juga menjalankan tes lain. Selisih beberapa persen tidak berarti.
 - Lima kali booting tanpa panic belum membuktikan panic tidak akan terjadi.
 
-**Saran bawaan tahap 4: 4 CPU.** Sebagian besar manfaatnya sudah didapat, dan laptop tetap punya sisa CPU untuk IDE. Setelan VM yang sekarang dikembalikan ke 2 CPU.
+**Bawaan tahap 4: 4 CPU.** Sudah dipakai di Task 4.5. Sebagian besar manfaatnya sudah didapat, dan laptop tetap punya sisa CPU untuk IDE. Setelan VM yang sekarang dikembalikan ke 2 CPU.
 
 ### Step 5: keputusan
 
@@ -96,7 +96,7 @@ Status: selesai, 25 Desember 2026, SSH.NET 2026.0.1. **Tidak lulus penuh:** peri
 
 Pemutusan ditiru di perantara lokal di Windows, bukan dengan mematikan jaringan VM.
 
-**Saran:** pakai SSH.NET hanya untuk perintah latar, dengan perintah kecil berbatas waktu untuk memeriksa koneksi. Port tetap lewat `ssh.exe`. Menurut rencana semula, Task 2.1 dilewati jika uji ini gagal, jadi pembagian ini perlu diputuskan sebelum tahap 2.
+**Keputusan:** SSH.NET hanya dipakai untuk perintah latar, dengan perintah kecil berbatas waktu untuk memeriksa koneksi. Port tetap lewat `ssh.exe`. Sudah dibuat di Task 2.1.
 
 ## 0C: Kunci SSH saat booting pertama
 
@@ -112,7 +112,7 @@ Diuji dengan image cloud resmi Ubuntu 24.04 (`https://cloud-images.ubuntu.com/re
 | Login password SSH | mati |
 | Booting kedua tanpa ISO | berhasil setelah 66 detik |
 
-**Perbaikan yang wajib dibawa ke Task 4.3:** ISO buatan `CDBuilder` 1.0.93 dengan `UseJoliet = true` tidak dikenali cloud-init. Sisa label Joliet diisi byte `20 20`, yang dalam UTF-16 adalah `†`, sehingga Linux membaca labelnya `CIDATA††††`. Kunci tidak terpasang dan tidak ada pesan kesalahan.
+**Perbaikan yang wajib dibawa ke Task 4.3** (sudah dibuat, beserta tesnya)**:** ISO buatan `CDBuilder` 1.0.93 dengan `UseJoliet = true` tidak dikenali cloud-init. Sisa label Joliet diisi byte `20 20`, yang dalam UTF-16 adalah `†`, sehingga Linux membaca labelnya `CIDATA††††`. Kunci tidak terpasang dan tidak ada pesan kesalahan.
 
 - Perbaikannya: setelah ISO dibuat, tulis ulang 32 byte di posisi 17 × 2048 + 40 dengan `CIDATA` yang diisi spasi UTF-16BE.
 - Mematikan Joliet tidak membantu, karena nama filenya berubah menjadi `user_data` dan `meta_data`.
