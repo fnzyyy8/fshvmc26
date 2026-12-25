@@ -123,3 +123,19 @@ Cara kedua (server HTTP lokal) tidak diuji karena tidak diperlukan.
 ## 0D: Laptop baru
 
 Dilewati atas permintaan pengguna. Belum diketahui apakah laptop lain mengizinkan program dari folder pengguna, jadi uji ini tetap perlu sebelum aplikasi dibagikan ke tim.
+
+## Uji manual Tahap 1 (Task 9 Step 3), 25 Desember 2026
+
+Memakai proyek BUKU dan `docker.exe` yang terpasang di PATH pengguna.
+
+| Uji | Hasil | Cara |
+| --- | --- | --- |
+| `docker compose up -d` dari VM mati | Lulus | Pengguna, terminal IntelliJ |
+| `exec` interaktif: panah, Tab, Ctrl+C | Lulus | Pengguna di IntelliJ; program uji ConPTY dengan PowerShell dan bash milik Git |
+| Terminal penuh dan ukuran jendela di Git Bash (mintty) | Lulus | Jendela mintty uji, tanpa menekan tombol |
+| `docker compose up`, lalu Ctrl+C | Lulus | Panel Terminal PowerShell, semua container keluar dengan kode 0 |
+| `git switch` ke branch lain lalu kembali | Lulus | File terkirim, lalu terhapus di container |
+| `docker compose down` tanpa peringatan | Lulus | 0 peringatan baru dalam 45 detik |
+| `docker` ditemukan di jendela baru | Lulus | Dibuka lewat Explorer |
+
+Belum diuji: VS Code (tidak terpasang di laptop ini), serta mengetik langsung di jendela Windows Terminal dan Git Bash. `sh` di image Debian adalah `dash`, yang tidak mendukung panah dan Tab; pakai `bash`.

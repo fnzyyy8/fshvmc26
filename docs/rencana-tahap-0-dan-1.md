@@ -504,7 +504,7 @@ public class CliInstaller
   - Mematikan `docker.exe` saat `docker compose build` yang lama menghentikan prosesnya di VM dalam 30 detik.
   - Setelah selesai: container, folder VM, dan file PID uji dibersihkan.
 - [ ] **Step 2:** Jalankan `.\build.ps1 -TestVm` dengan VM menyala. Harus `SEMUA LULUS`. Perbaiki penyebabnya jika gagal; jangan melonggarkan tes.
-- [ ] **Step 3: Uji manual** di Windows Terminal, terminal VS Code, dan Git Bash, dimulai dari VM mati:
+- [x] **Step 3: Uji manual** di Windows Terminal, terminal VS Code, dan Git Bash, dimulai dari VM mati:
   - `docker compose up -d` pada proyek nyata.
   - `git switch` ke branch lain lalu kembali: isi folder di VM mengikuti, dan aplikasi tetap berjalan.
   - `docker compose exec <layanan> sh`: panah, Tab, dan Ctrl+C.

@@ -113,7 +113,7 @@ Ukuran relatif: K = kecil, S = sedang, B = besar.
 - [x] **1.6** (B) Protokol dan pelayan perintah
 - [x] **1.7** (S) Memasang `docker.exe` ke PATH pengguna
 - [x] **1.8** (S) Program `docker.exe`
-- [ ] **1.9** (S) Uji menyeluruh dan dokumentasi
+- [x] **1.9** (S) Uji menyeluruh dan dokumentasi
 
 Task 1.1 sampai 1.9 sama dengan Task 1 sampai 9 di rencana tahap 1.
 
