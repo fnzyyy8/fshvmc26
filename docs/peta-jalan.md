@@ -11,6 +11,7 @@
 | [rencana-tahap-0-dan-1.md](rencana-tahap-0-dan-1.md) | Langkah rinci tahap 0 dan 1 |
 
 | [hasil-tahap-0.md](hasil-tahap-0.md) | Hasil ukur dan uji coba |
+| [rancangan-tampilan.md](rancangan-tampilan.md) | Rancangan pengalaman pengguna dan tampilan, menunggu persetujuan |
 
 Status per 26 Desember 2026:
 
