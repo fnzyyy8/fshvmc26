@@ -8,6 +8,7 @@ using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using System.Threading;
 using DiscUtils.Iso9660;
 
 namespace VmControl;
@@ -49,7 +50,13 @@ public static class SeedIso
             f.Position = 17 * 2048 + 40;
             f.Write(Encoding.BigEndianUnicode.GetBytes("CIDATA".PadRight(16)));
         }
-        File.Move(tmp, path, true);
+        for (int i = 1; ; i++)
+            try
+            {
+                File.Move(tmp, path, true);
+                return;
+            }
+            catch (Exception e) when (i < 20 && (e is IOException || e is UnauthorizedAccessException)) { Thread.Sleep(100); } // pemindai Windows
     }
 
     static string Json(object x) => JsonSerializer.Serialize(x, new JsonSerializerOptions { WriteIndented = true, NewLine = "\n", Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping });

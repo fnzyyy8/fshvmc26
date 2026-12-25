@@ -292,6 +292,11 @@ static partial class Tests
         var iso = Path.Combine(dir, "seed.iso");
         var plain = new SeedOptions("vmc-1", "dev", key, null, new string[0]);
         SeedIso.Write(iso, plain);
+        // Pemindai Windows bisa memegang cakram lama sesaat.
+        var held = File.Open(iso, FileMode.Open, FileAccess.Read, FileShare.Read);
+        var release = Task.Delay(400).ContinueWith(_ => held.Dispose());
+        Ok(!Throws(() => SeedIso.Write(iso, plain)), "cakram penyiapan yang sedang dipegang program lain dicoba lagi");
+        release.Wait();
         Ok(File.Exists(iso), "ISO dibuat");
         if (!File.Exists(iso))
             return;
