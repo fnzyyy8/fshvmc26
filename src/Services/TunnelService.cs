@@ -70,7 +70,9 @@ public class TunnelService : IDisposable
         {
             if (disposed)
                 return new List<PortState>();
-            var own = new HashSet<int> { Cfg.SshPort, Portainer, Desktop };
+            var own = new HashSet<int> { Cfg.SshPort };
+            if (Cfg.Extras)
+                own.UnionWith(new[] { Portainer, Desktop });
             if (Cfg.DockerTunnel)
                 own.Add(DockerPort);
             var want = new SortedDictionary<int, string>();
@@ -119,6 +121,17 @@ public class TunnelService : IDisposable
         if (name == "qemu-system-x86_64")
             return "Port " + port + " masih dipegang VM yang dinyalakan versi lama atau Ubuntu VM.bat. Tekan Restart supaya halaman web tidak gagal dimuat.";
         return "Port " + port + " sudah dipakai " + (name ?? "program lain") + ". Tutup program itu, atau pakai port lain di file compose.";
+    }
+
+    /// <summary>Port pertama yang kosong untuk SSH, mulai dari nomor ini.</summary>
+    public static int FreePort(int from)
+    {
+        var used = Listening();
+        used.UnionWith(new[] { DockerPort, Portainer, Desktop });
+        for (int p = from; p <= 65535; p++)
+            if (!used.Contains(p) && CanBind(IPAddress.Loopback, p))
+                return p;
+        throw new InvalidOperationException("Tidak ada port kosong mulai " + from + ". Tutup program yang memakai banyak port, lalu coba lagi.");
     }
 
     static bool CanBind(IPAddress address, int port)

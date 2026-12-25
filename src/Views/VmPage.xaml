@@ -26,8 +26,8 @@
     <WrapPanel DockPanel.Dock="Top" Margin="0,6,0,14">
       <Button Command="{Binding TerminalCommand}">Terminal VM</Button>
       <Button Command="{Binding RootTerminalCommand}">Terminal root</Button>
-      <Button Command="{Binding PortainerCommand}">Portainer</Button>
-      <Button Command="{Binding RemoteDesktopCommand}">Desktop Ubuntu</Button>
+      <Button Command="{Binding PortainerCommand}" Visibility="{Binding HasExtras, Converter={StaticResource Show}}">Portainer</Button>
+      <Button Command="{Binding RemoteDesktopCommand}" Visibility="{Binding HasExtras, Converter={StaticResource Show}}">Desktop Ubuntu</Button>
     </WrapPanel>
     <TabControl SelectedIndex="{Binding SelectedTab}" Background="Transparent" BorderThickness="0" Padding="0,10,0,0">
       <TabItem Header="Aktivitas">

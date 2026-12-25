@@ -29,6 +29,7 @@ static partial class Tests
             await Cli();
             await EventGathering();
             await WebPorts();
+            await Setup();
         }
         else if (a[0] == "dua-arah")
             TwoWaySuite(a.Length > 1 ? int.Parse(a[1]) : 0, a.Length > 2 ? int.Parse(a[2]) : 500);
@@ -36,6 +37,10 @@ static partial class Tests
             await TunnelChild(a[1], int.Parse(a[2]));
         else if (a[0] == "ui")
             RunUi(a[1]);
+        else if (a[0] == "penyiapan")
+            await Setup();
+        else if (a[0] == "vm-baru")
+            await NewVm(a[1], a[2]);
         else if (a[0] == "gambar")
             RunPictures(a[1]);
         else if (a[0] == "snapshot")

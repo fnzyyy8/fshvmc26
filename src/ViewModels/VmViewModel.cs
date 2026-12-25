@@ -49,6 +49,9 @@ public partial class VmViewModel : PageViewModel
 
     [RelayCommand] void Terminal() => app.Ssh.OpenTerminal(null);
     [RelayCommand] void RootTerminal() => app.Ssh.OpenTerminal("sudo -i");
+    /// <summary>Portainer dan desktop Ubuntu tidak ada di VM hasil penyiapan otomatis.</summary>
+    public bool HasExtras => app.Config.Extras;
+
     [RelayCommand] void Portainer() => Desktop.OpenUrl("https://127.0.0.1:9443");
     [RelayCommand] void RemoteDesktop() => Desktop.OpenRemoteDesktop();
 

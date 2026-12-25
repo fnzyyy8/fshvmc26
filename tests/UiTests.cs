@@ -85,6 +85,9 @@ static partial class Tests
         }
     }
 
+    static IEnumerable<DependencyObject> Descendants(DependencyObject x) =>
+        Enumerable.Range(0, VisualTreeHelper.GetChildrenCount(x)).Select(i => VisualTreeHelper.GetChild(x, i)).SelectMany(c => Descendants(c).Prepend(c));
+
     /// <summary>Menggambar jendela dan halaman ke file, tanpa menampilkannya dan tanpa VM.</summary>
     static void RunPictures(string dir)
     {
@@ -121,6 +124,12 @@ static partial class Tests
             var app = new AppState(config, new FakeDialogs());
             var page = new ProjectsViewModel(app);
             page.SelectKey(NavRow.KeyOf(p));
+            draw("halaman-vm.png", new VmPage { DataContext = new VmViewModel(app) }, 1000);
+            config.Extras = false;
+            var fresh = new VmPage { DataContext = new VmViewModel(app) };
+            draw("halaman-vm-baru.png", fresh, 1000);
+            var hidden = Descendants(fresh).OfType<Button>().Where(b => b.Visibility != Visibility.Visible).Select(b => b.Content).ToArray();
+            Ok(hidden.SequenceEqual(new object[] { "Portainer", "Desktop Ubuntu" }), "VM baru: tombol layanan yang tidak ada disembunyikan");
             draw("halaman-proyek.png", new ProjectsPage { DataContext = page }, 1000);
             foreach (var (name, w) in new (string, Window)[] { ("ubah-proyek.png", new ProjectWindow(new ProjectEditViewModel(config, p, app.Dialogs))), ("pilih-folder.png", new PickWindow("Pilih yang disalin sekali ke Windows.", new[] { "node_modules  (310 MB)", "vendor  (120 MB, sudah ada di Windows)" })) })
             {

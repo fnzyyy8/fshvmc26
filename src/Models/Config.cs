@@ -125,6 +125,8 @@ public class AppConfig
     public int MemoryMb { get; set; }
     public bool DockerTunnel { get; set; }
     public bool Notify { get; set; }
+    /// <summary>VM ini punya Portainer dan desktop Ubuntu. Tidak ada di VM hasil penyiapan otomatis; setelan lama tanpa isian ini berarti ada.</summary>
+    public bool Extras { get; set; }
     public List<ProjectConfig> Projects { get; set; }
 
     [JsonIgnore] public string FilePath;
@@ -146,6 +148,7 @@ public class AppConfig
         MemoryMb = 6144;
         DockerTunnel = true;
         Notify = true;
+        Extras = true;
         Projects = new List<ProjectConfig>();
     }
 

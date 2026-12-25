@@ -1,0 +1,81 @@
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using VmControl;
+
+/// <summary>Booting pertama VM baru dengan ISO penyiapan. Folder, disk, dan port sendiri; VM pengguna tidak disentuh.</summary>
+static partial class Tests
+{
+    /// <param name="image">Image Ubuntu yang sudah diunduh. Hanya dibaca.</param>
+    static async Task NewVm(string dir, string image)
+    {
+        var own = AppConfig.Load(AppConfig.DefaultPath());
+        var tools = Path.Combine(own.QemuDir, "qemu");
+        foreach (var r in await new LaptopCheck(dir, Path.Combine(tools, "qemu-system-x86_64.exe")).Run(default))
+            Ok(r.Ok, "laptop ini: " + r.Name + ": " + r.Message);
+
+        if (Directory.Exists(dir))
+            throw new Exception("Folder uji sudah ada: " + dir);
+        var c = AppConfig.Load(Path.Combine(dir, "data", "config.json"));
+        c.QemuDir = dir;
+        c.Extras = false;
+        c.SshPort = TunnelService.FreePort(2299);
+        c.Cpus = 4;
+        c.MemoryMb = 2048;
+        Directory.CreateDirectory(Path.Combine(dir, "vm"));
+        using var ssh = new SshClient(c);
+        var qemu = new QemuService(c, ssh);
+        var key = await new VmIdentity().Create(ssh.Key);
+        var ca = Certificate("CN=\"Kantor: 'A' # é\"");
+        SeedIso.Write(qemu.SeedIso, new SeedOptions("vmc-uji", "dev", key, "http://127.0.0.1:3128", new[] { ca }));
+        var made = await ProcessRunner.Exec(Path.Combine(tools, "qemu-img.exe"), "create -q -f qcow2 -F qcow2 -b \"" + image + "\" \"" + qemu.Disk + "\" 40G", 60000, null, default);
+        Ok(made.Ok, "disk sementara siap " + made.Message);
+
+        // Tanpa internet: pemasangan Docker sengaja gagal, supaya uji ini tidak mengunduh apa pun.
+        var args = qemu.QemuArgs().Replace("user,id=n0,", "user,id=n0,restrict=on,");
+        using var vm = Process.Start(new ProcessStartInfo(Path.Combine(tools, "qemu-system-x86_64.exe"), args) { UseShellExecute = true, WindowStyle = ProcessWindowStyle.Hidden });
+        try
+        {
+            var t = Stopwatch.StartNew();
+            bool ready = false;
+            while (!ready && t.Elapsed.TotalMinutes < 8 && !vm.HasExited)
+            {
+                ready = (await ssh.Run("echo READY", 25)).Out.Contains("READY");
+                if (!ready)
+                    await Task.Delay(2000);
+            }
+            Ok(ready, "login dengan kunci baru setelah " + (int)t.Elapsed.TotalSeconds + " detik");
+            if (!ready)
+                return;
+            Func<string, Task<string>> run = async s => { var r = await ssh.Run(s, 60); return (r.Out + r.Err).Trim(); };
+            Ok((await run("cloud-id")).EndsWith("nocloud"), "cloud-init membaca ISO");
+            var who = await run("id -nG; sudo -n passwd -S dev | cut -d' ' -f2; sudo -n sshd -T | grep -i ^passwordauth");
+            Ok(who.Contains("docker") && who.Contains("\nL\n") && who.EndsWith("no"), "akun, grup docker, dan login password mati: " + who.Replace("\n", " | "));
+            Ok((await run("grep -c http://10.0.2.2:3128/ /etc/docker/daemon.json; python3 -m json.tool /etc/docker/daemon.json >/dev/null && echo SAH")).Contains("SAH"), "setelan proxy Docker sah");
+            Ok((await run("apt-config dump | grep -i 'proxy \"'")).Split('\n').Count(l => l.Contains("http://10.0.2.2:3128/")) == 2, "proxy apt terbaca");
+            Ok((await run("bash -lc 'echo $https_proxy $NO_PROXY'")).StartsWith("http://10.0.2.2:3128/ localhost"), "proxy terminal terbaca");
+            File.WriteAllText(Path.Combine(dir, "ca.pem"), ca);
+            var body = ca.Split('\n')[1];
+            Ok(await run("grep -c '" + body + "' /etc/ssl/certs/ca-certificates.crt") == "1", "sertifikat perusahaan dipercaya VM");
+            Ok(await run("stat -c %a " + SeedIso.Script + "; sudo -n bash -n " + SeedIso.Script + " && echo SAH") == "755\nSAH", "skrip pemasangan utuh");
+            var schema = await run("sudo -n cloud-init schema --system");
+            Ok(schema.Contains("Valid"), "susunan user-data diterima cloud-init: " + schema.Replace("\n", " | "));
+            string log = "";
+            for (int i = 0; i < 30 && !log.Contains("percobaan 1 gagal"); i++)
+            {
+                log = await run("sudo -n cat /var/log/cloud-init-output.log | grep 'VM Control'");
+                await Task.Delay(2000);
+            }
+            Ok(log.Contains("memasang Docker") && log.Contains("percobaan 1 gagal") && await run("test -e " + SeedIso.Done + " || echo BELUM") == "BELUM", "tanpa internet: dicoba ulang, dan tidak dianggap siap: " + log.Replace("\n", " | "));
+        }
+        finally
+        {
+            ProcessRunner.TryKill(vm); // disk ini hanya untuk uji
+            vm.WaitForExit(15000);
+        }
+        Directory.Delete(dir, true);
+    }
+}

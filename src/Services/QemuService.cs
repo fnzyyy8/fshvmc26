@@ -25,6 +25,8 @@ public class QemuService
     public string QemuExe => Path.Combine(Cfg.QemuDir, "qemu", "qemu-system-x86_64.exe");
     public string QemuImg => Path.Combine(Cfg.QemuDir, "qemu", "qemu-img.exe");
     public string Disk => Path.Combine(Cfg.QemuDir, "vm", "ubuntu.qcow2");
+    /// <summary>Hanya ada selama penyiapan pertama.</summary>
+    public string SeedIso => Path.Combine(Cfg.QemuDir, "vm", "penyiapan.iso");
     public string ConsoleLog => Path.Combine(Cfg.QemuDir, "vm", "console.log");
 
     public Process FindProcess()
@@ -47,11 +49,15 @@ public class QemuService
 
     public string QemuArgs()
     {
-        var fwd = new[] { Cfg.SshPort + "-:22", "9443-:9443", "3390-:3389" };
+        var fwd = new List<string> { Cfg.SshPort + "-:22" };
+        if (Cfg.Extras)
+            fwd.AddRange(new[] { "9443-:9443", "3390-:3389" });
+        Func<string, string> file = path => "file=" + path.Replace(",", ",,"); // koma memisahkan pilihan QEMU
         return "-name ubuntu-vm -accel \"tcg,thread=multi,tb-size=1024\" -cpu max -smp " + Cfg.Cpus + " -m " + Cfg.MemoryMb +
-            " -drive \"file=" + Disk + ",if=virtio,cache=writeback,discard=unmap\"" +
+            " -drive \"" + file(Disk) + ",if=virtio,cache=writeback,discard=unmap\"" +
             " -netdev \"user,id=n0," + string.Join(",", fwd.Select(f => "hostfwd=tcp:127.0.0.1:" + f)) + "\"" +
-            " -device virtio-net-pci,netdev=n0 -display none -serial \"file:" + ConsoleLog + "\"";
+            " -device virtio-net-pci,netdev=n0 -display none -serial \"file:" + ConsoleLog.Replace(",", ",,") + "\"" +
+            (File.Exists(SeedIso) ? " -drive \"" + file(SeedIso) + ",media=cdrom,readonly=on\"" : "");
     }
 
     public string ReadConsole(int maxBytes)
