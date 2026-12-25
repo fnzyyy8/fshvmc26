@@ -4,9 +4,9 @@
 
 **Goal:** VM Control bisa dipakai developer baru tanpa memahami VM, dalam bahasa Indonesia atau Inggris.
 
-**Architecture:** Semua teks pindah ke kelas `T` yang menyimpan kedua terjemahan berdampingan, sehingga kunci dan isian yang kurang ketahuan saat dibangun. Setelah itu menu, status, dan halaman disusun ulang. Keputusan "tombol mana yang tampil" ditulis sebagai fungsi murni di ViewModel dan diuji tanpa jendela.
+**Architecture:** Semua teks pindah ke file JSON, satu file tiap bahasa, dan disimpan di Lepo.i18n saat aplikasi berjalan. Kelas `T` memberi nama yang diperiksa saat dibangun, dan penghubung buatan sendiri mengganti teks di layar tanpa menutup jendela. Setelah itu menu, status, dan halaman disusun ulang. Keputusan "tombol mana yang tampil" ditulis sebagai fungsi murni di ViewModel dan diuji tanpa jendela.
 
-**Tech Stack:** C# / .NET 10, WPF, WPF UI 4.3.0, CommunityToolkit.Mvvm 8.4.2. Tidak ada paket baru.
+**Tech Stack:** C# / .NET 10, WPF, WPF UI 4.3.0, CommunityToolkit.Mvvm 8.4.2, Lepo.i18n 2.1.0 (satu-satunya paket baru).
 
 **Spec:** [rancangan-tampilan.md](rancangan-tampilan.md), disetujui 26 Desember 2026.
 
@@ -28,8 +28,10 @@ Setelah tiap kelompok, aplikasinya utuh dan bisa dipakai. Titik berhenti yang wa
 - Branch lokal baru `tampilan-dua-bahasa`, dimulai dari `tampilan-wpf-ui`. Tanpa push, tanpa merge ke `main`, dan tanpa menulis ke `dist`.
 - Semua berjalan sebagai akun Windows biasa, tanpa admin. Kode proyek pengguna tidak disentuh.
 - `Models`, `Services`, `ViewModels`, dan `Texts` tidak memakai `System.Windows` (dijaga tes `Layers`).
+- Setiap kalimat baru ditambahkan di tiga tempat sekaligus: `T`, `id.json`, dan `en.json`. Task di bawah hanya menyebut file `T`-nya.
 - Kalimat Indonesia dipindahkan **persis sama** di Task 1 sampai 6. Tes lama yang membaca kalimat harus lulus tanpa diubah. Kalimat baru dari rancangan masuk mulai Task 7.
 - Bawaan bahasa Indonesia. Nama bahasa di layar: `Indonesia` dan `English`.
+- Paket yang ditambahkan hanya `Lepo.i18n` 2.1.0. `Lepo.i18n.Wpf` tidak dipakai, karena teks dari XAML-nya tidak berganti di jendela yang terbuka (diuji 26 Desember 2026).
 - Tidak diterjemahkan: keluaran Docker, Ubuntu, dan `ssh`; isi log container; baris Aktivitas yang sudah tertulis; nama proyek dan perintah; komentar kode.
 - Layar harian memakai kata "Docker". Kata "VM" hanya di Lanjutan dan di **Ganti file di VM dengan versi Windows**.
 - Warna memakai `DynamicResource`. Jendela terkecil 980 × 560. Kontras teks minimal 4,5 : 1.
@@ -58,9 +60,11 @@ Tiap task memakai urutan yang sama: tulis tes, jalankan Unit dan lihat gagal kar
 
 | File | Tanggung jawab |
 | --- | --- |
-| `src/Texts/Lang.cs` (baru) | Bahasa yang dipakai, budaya angka, dan pemberitahuan saat berganti |
-| `src/Texts/T.*.cs` (baru) | Semua kalimat, satu file tiap bagian: `Common`, `Shell`, `Projects`, `Vm`, `Settings`, `Services`, `Sync`, `Setup`, `Guide` |
-| `src/Texts/CliText.cs` (baru) | Kalimat `docker.exe`. Dipakai juga oleh proyek `cli` |
+| `src/Texts/Lang.cs` (baru) | Penghubung ke Lepo.i18n: memuat JSON, mengambil teks, dan memberi tahu saat bahasa berganti. Hanya file ini yang mengenal Lepo.i18n |
+| `src/Texts/id.json`, `src/Texts/en.json` (baru) | Semua kalimat aplikasi: `{ "Kunci": "kalimat" }`, isian ditulis `{0}`, `{1:N0}` |
+| `src/Texts/cli.id.json`, `src/Texts/cli.en.json` (baru) | Kalimat `docker.exe` |
+| `src/Texts/T.*.cs` (baru) | Nama tiap kalimat tanpa isinya, satu file tiap bagian: `Common`, `Shell`, `Projects`, `Vm`, `Settings`, `Services`, `Sync`, `Setup`, `Guide` |
+| `src/Texts/CliText.cs` (baru) | Nama kalimat `docker.exe`. Dipakai juga oleh proyek `cli` |
 | `src/Views/TextExtension.cs` (baru) | `{v:Text Kunci}` di XAML, berganti langsung |
 | `src/ViewModels/StatusHead.cs` (baru) | Status di atas jendela: judul, keterangan, tombol |
 | `src/ViewModels/ProjectButtons.cs` (baru) | Tombol proyek yang tampil di tiap keadaan |
@@ -76,7 +80,7 @@ Tes baru dipanggil dari `Tests.Main` bersama tes unit lain.
 
 ### Task 1: Dasar bahasa
 
-**Files:** Create `src/Texts/Lang.cs`, `src/Texts/T.Common.cs`, `tests/LanguageTests.cs`. Modify `src/Models/Config.cs`, `src/Services/SshClient.cs:118`, `src/Services/SetupService.cs:215`, `src/Program.cs`, `tests/ViewModelTests.cs` (`Layers`).
+**Files:** Create `src/Texts/Lang.cs`, `src/Texts/T.Common.cs`, `src/Texts/id.json`, `src/Texts/en.json`, `tests/LanguageTests.cs`. Modify `src/VmControl.csproj` (paket, dan `Texts\*.json` sebagai `EmbeddedResource` dengan `LogicalName` `texts.<nama file>`), `src/Models/Config.cs`, `src/Services/SshClient.cs:118`, `src/Services/SetupService.cs:215`, `src/Program.cs`, `tests/ViewModelTests.cs` (`Layers`).
 
 **Interfaces — Produces:**
 
@@ -90,10 +94,10 @@ public static class Lang
     public static void Use(Language language);            // Changed hanya jika benar-benar berganti
     public static Language Parse(string code);            // "en" = English; selain itu Indonesian
     public static string Code(Language language);         // "id" atau "en"
-    public static string Of(string id, string en);        // kalimat tanpa isian
-    public static string Fill(FormattableString id, FormattableString en); // dengan isian, memakai Culture
+    /// Mengambil kalimat bernama key dan mengisinya dengan args memakai Culture.
+    public static string Text(object[] args = null, [CallerMemberName] string key = null);
 }
-public static partial class T { }                          // properti atau method string, contoh di Step 3
+public static partial class T { }                          // nama kalimat, contoh di Step 3
 public class ExitCodeException(int code, string message) : Exception(message) { public int Code { get; } }
 // AppConfig: public string Language { get; set; }  bawaan "id"
 ```
@@ -104,20 +108,30 @@ public class ExitCodeException(int code, string message) : Exception(message) { 
 Ok(Lang.Parse(null) == Language.Indonesian && Lang.Parse("fr") == Language.Indonesian && Lang.Parse("EN") == Language.English, "kode bahasa yang tidak dikenal berarti Indonesia");
 Ok(AppConfig.Load(lama).Language == "id", "setelan lama tanpa bahasa memakai Indonesia"); // lama: config.json tanpa isian Language
 Lang.Use(Language.English);
-Ok(Lang.Of("Siap", "Ready") == "Ready" && Lang.Fill($"{1234:N0} file", $"{1234:N0} files") == "1,234 files", "Inggris: kalimat dan angka");
+Ok(T.Ready == "Ready" && T.FilesSent("BUKU", 1234) == "BUKU: 1,234 files sent to the VM.", "Inggris: kalimat dan angka");
 Lang.Use(Language.Indonesian);
-Ok(Lang.Fill($"{1234:N0} file", $"{1234:N0} files") == "1.234 file", "Indonesia: angka memakai titik");
+Ok(T.Ready == "Siap" && T.FilesSent("BUKU", 1234) == "BUKU: 1.234 file dikirim ke VM.", "Indonesia: kalimat dan angka");
+Ok(Throws(() => Lang.Text(key: "TidakAda")), "kunci yang tidak ada melempar, bukan menampilkan nama kuncinya");
 ```
 
-Tambahkan juga: `Use` dengan bahasa yang sama tidak memicu `Changed`. Di `tests/SetupRunTests.cs`, `InVm` yang melempar `ExitCodeException(255, "apa saja")` pada langkah `Install` menghasilkan pesan "VM berhenti di tengah pemasangan Docker", karena QEMU tidak berjalan di tes ini. `ExitCodeException(1, "apa saja")` menghasilkan "Docker belum terpasang di VM".
+Tambahkan juga: `Use` dengan bahasa yang sama tidak memicu `Changed`; `CultureInfo.CurrentCulture` tidak berubah setelah `Use`, supaya angka yang dikirim ke VM tidak ikut berubah; dan membaca `T.Ready` dari thread lain selama bahasa berganti tidak pernah melempar. Di `tests/SetupRunTests.cs`, `InVm` yang melempar `ExitCodeException(255, "apa saja")` pada langkah `Install` menghasilkan pesan "VM berhenti di tengah pemasangan Docker", karena QEMU tidak berjalan di tes ini. `ExitCodeException(1, "apa saja")` menghasilkan "Docker belum terpasang di VM".
 
-- [ ] **Step 2: Tes kelengkapan `T`** (`TextsComplete`): lewat reflection, ambil semua anggota `string` publik `T` dan `CliText`. Method dipanggil dengan isian penanda (`"§1"`, `"§2"`, angka 71, 72). Kedua bahasa tidak boleh kosong, dan setiap penanda harus muncul di keduanya.
+- [ ] **Step 2: Tes kelengkapan** (`TextsComplete`). Lepo.i18n diam saja jika kunci atau terjemahan tidak ada, jadi tes ini yang menangkapnya. File JSON dibaca langsung dari `src/Texts`:
+  - Kunci di `id.json` dan `en.json` sama persis dengan anggota `string` publik `T`; begitu juga `cli.*.json` dengan `CliText` (mulai Task 5). Kunci yang kurang, berlebih, ganda, atau dipakai di kedua kelas dianggap gagal.
+  - Tidak ada terjemahan kosong. Nomor isian di kedua bahasa sama, dan jumlahnya sama dengan jumlah parameter anggota `T`.
 - [ ] **Step 3: Implementasikan.** Bentuk tiap kalimat:
 
 ```csharp
-public static string Ready => Lang.Of("Siap", "Ready");
-public static string FilesSent(string project, int count) => Lang.Fill($"{project}: {count} file dikirim ke VM.", $"{project}: {count} files sent to the VM.");
+public static string Ready => Lang.Text();
+public static string FilesSent(string project, int count) => Lang.Text([project, count]);
 ```
+
+```json
+"Ready": "Siap",
+"FilesSent": "{0}: {1:N0} file dikirim ke VM."
+```
+
+`Lang` membaca JSON dengan `JsonDocument`, bukan paket `Lepo.i18n.Json`, karena kode yang sama dipakai `docker.exe` yang dipangkas. Isinya didaftarkan lewat `LocalizationBuilder.AddLocalization(CultureInfo, ...)`, lalu diambil dengan `GetLocalizationSet(culture, null)`. Bahasa yang dipakai disimpan di `Lang` sendiri. `SetCulture` dari paket hanya dipanggil sekali saat menyusun, tidak saat berganti.
 
 `SshClient.Stream` melempar `ExitCodeException` dengan kalimat yang sama seperti sekarang; waktu habis tetap `Exception` biasa. `SetupService` memeriksa `Code == 255`. `Program.Open` memanggil `Lang.Use(Lang.Parse(config.Language))` sebelum membuat ViewModel.
 - [ ] **Step 4:** Unit lulus. Commit: `Siapkan dasar dua bahasa`
@@ -134,7 +148,7 @@ public static string FilesSent(string project, int count) => Lang.Fill($"{projec
   - Baris yang memang bukan kalimat untuk pengguna masuk daftar pengecualian di tes, dengan alasannya. Daftarnya harus tetap pendek.
   - Dipanggil dengan `src/Views` di task ini.
 - [ ] **Step 2: Tes `gambar`:** buka jendela utama, `Lang.Use(English)`, lalu judul menu pertama berubah tanpa membuat jendela baru.
-- [ ] **Step 3: Implementasikan.** `TextExtension` mengembalikan `Binding` ke pengindeks satu objek bersama yang memicu `PropertyChanged("Item[]")` saat `Lang.Changed`. Menu tray dibuat ulang saat bahasa berganti.
+- [ ] **Step 3: Implementasikan.** `TextExtension` mengembalikan `Binding` ke pengindeks satu objek bersama. Pengindeksnya memanggil `Lang.Text(key: ...)`, dan objeknya memicu `PropertyChanged("Item[]")` saat `Lang.Changed`. Menu tray dibuat ulang saat bahasa berganti.
 - [ ] **Step 4:** Unit dan Gambar lulus. Commit: `Pindahkan teks tampilan ke dua bahasa`
 
 ### Task 3: Teks di ViewModel dan Model
@@ -155,15 +169,16 @@ public static string FilesSent(string project, int count) => Lang.Fill($"{projec
 
 ### Task 5: Teks `docker.exe`
 
-**Files:** Create `src/Texts/CliText.cs`. Modify `cli/DockerCli.csproj` (tautkan `Lang.cs` dan `CliText.cs`), `cli/Program.cs`, `tests/DockerExeTests.cs`.
+**Files:** Create `src/Texts/CliText.cs`, `src/Texts/cli.id.json`, `src/Texts/cli.en.json`. Modify `cli/DockerCli.csproj` (paket `Lepo.i18n`, tautkan `Lang.cs` dan `CliText.cs`, sertakan hanya `cli.*.json`), `cli/Program.cs`, `tests/DockerExeTests.cs`.
 
 **Interfaces — Produces:** `public static Language CliText.FromConfig(string path)`; file yang tidak ada, rusak, atau terkunci berarti Indonesia dan tidak pernah melempar.
 
 - [ ] **Step 1: Tes yang gagal** di `DockerExeTests.cs`, dengan `docker.exe` sungguhan dan `VMCONTROL_CONFIG`:
   - `"Language": "en"` dan aplikasi tidak ditemukan → stderr memuat `[VM Control] VM Control is not running`.
   - Tanpa isian bahasa → kalimat Indonesia yang sekarang.
+  - `docker.exe` hasil publish dibangun tanpa peringatan pemangkasan, dan ukurannya bertambah kurang dari 1 MB.
   - Pertanyaan berbahasa Inggris berakhir `(y/n)`, Indonesia `(y/t)`. `y`, `ya`, dan `yes` diterima di keduanya.
-- [ ] **Step 2: Implementasikan.** Bahasa dibaca dengan `JsonDocument`, karena program ini dipangkas. Tambahkan `cli` ke `NoLooseText`.
+- [ ] **Step 2: Implementasikan.** Bahasa di `config.json` juga dibaca dengan `JsonDocument`. Tambahkan `cli` ke `NoLooseText`.
 - [ ] **Step 3:** Unit lulus. Commit: `Pakai bahasa pilihan di perintah docker`
 
 ### Task 6: Pilihan bahasa di Setelan

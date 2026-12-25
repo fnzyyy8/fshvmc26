@@ -317,6 +317,7 @@ Diminta pengguna 26 Desember 2026: bahasa bisa dipilih, **Indonesia** atau **Eng
 
 **Aturan pembuatannya:**
 
+- Teks disimpan dengan paket Lepo.i18n (pilihan pengguna, 26 Desember 2026), satu file JSON tiap bahasa. Paket itu tidak mengganti teks di jendela yang sedang terbuka, jadi penghubungnya dibuat sendiri.
 - Setiap teks punya satu kunci dengan dua terjemahan. Teks yang memuat nama atau angka memakai tempat isian, bukan potongan kalimat yang disambung.
 - Logika tidak boleh membaca kalimat. Sekarang `SetupService` mengenali koneksi putus dari kalimat "Kode keluar 255"; itu diganti dengan kode keluarnya.
 - `docker.exe` memakai bahasa yang sama dengan setelan aplikasi, termasuk saat aplikasinya belum terbuka.
