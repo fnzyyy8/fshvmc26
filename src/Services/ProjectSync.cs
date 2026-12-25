@@ -13,6 +13,8 @@ namespace VmControl;
 public class FileEntry
 {
     public long Size; public double Mtime;
+    /// <summary>Waktu file ini di VM. Hanya di catatan sinkronisasi dua arah; 0 jika tidak diketahui.</summary>
+    public double VmMtime;
 }
 
 public class SyncResult
