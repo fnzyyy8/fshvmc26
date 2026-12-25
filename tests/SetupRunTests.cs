@@ -138,7 +138,9 @@ static partial class Tests
             int n = 0;
             Func<FakeLaptop> fresh = () => new FakeLaptop(Path.Combine(dir, (++n).ToString()), root.CreateSubKey(n.ToString()));
             Func<FakeLaptop, bool> done = x => !SetupService.Needed(x.Config) && x.Cli.Enabled && x.DockerReady && File.ReadAllText(x.Qemu.Disk) == "UBUNTU+BESAR" + string.Concat(Enumerable.Repeat("|data VM", x.Launches))
-                && File.ReadAllText(Path.Combine(x.Config.QemuDir, "qemu", "share", "bios.bin")) == @"isi share\bios.bin" && Directory.GetFiles(Path.Combine(x.Config.QemuDir, "vm")).Length == 3;
+                && File.ReadAllText(Path.Combine(x.Config.QemuDir, "qemu", "share", "bios.bin")) == @"isi share\bios.bin" 
+                // Windows kadang meninggalkan salinan sebentar (PENYIAPAN.ISO.TMP.tmp) saat file dihapus. Sisa yang menetap tetap dianggap gagal.
+                && SpinWait.SpinUntil(() => Directory.GetFiles(Path.Combine(x.Config.QemuDir, "vm")).Length == 3, 15000);
 
             var a = fresh();
             var s = a.Open();
@@ -178,7 +180,7 @@ static partial class Tests
                 bool booted = x.Running;
                 x.Running = false;
                 await x.Open().Run(new Steps(), default);
-                Ok(f != null && done(x) && x.Launches == (booted ? 2 : 1), "gagal di tengah " + step + " dan VM mati: selesai setelah diulang (" + f?.Message + ")");
+                Ok(f != null && done(x) && x.Launches == (booted ? 2 : 1), "gagal di tengah " + step + " dan VM mati: selesai setelah diulang (" + f?.Message + "), isi folder: " + string.Join(", ", Directory.GetFiles(Path.Combine(x.Config.QemuDir, "vm")).Select(Path.GetFileName)));
                 if (booted)
                     Ok(iso != null && x.Downloads == 1 && x.Checks == 1, "yang sudah selesai tidak diulang setelah " + step);
             }

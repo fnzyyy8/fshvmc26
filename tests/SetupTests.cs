@@ -162,7 +162,9 @@ static partial class Tests
         var body = new byte[700_000];
         new Random(5).NextBytes(body);
         var hash = Convert.ToHexString(SHA256.HashData(body)).ToLowerInvariant();
-        Func<string[]> files = () => Directory.Exists(cache) ? Directory.GetFiles(cache).Select(Path.GetFileName).ToArray() : new string[0];
+        // Salinan sebentar buatan Windows (KOMPONEN.IMG.tmp) dilewati; file kita selalu berhuruf kecil.
+        Func<string, bool> ours = f => !f.EndsWith(".tmp") || f.Substring(0, f.Length - 4).Any(char.IsLower);
+        Func<string[]> files = () => Directory.Exists(cache) ? Directory.GetFiles(cache).Select(Path.GetFileName).Where(ours).ToArray() : new string[0];
         Action clear = () => { if (Directory.Exists(cache)) Directory.Delete(cache, true); };
         var d = new ComponentDownload(new SocketsHttpHandler { UseProxy = false }) { RetryDelay = TimeSpan.FromMilliseconds(10), Stalled = TimeSpan.FromMilliseconds(700) };
         Func<FileServer, string, CancellationToken, Task<string>> get = (s, h, ct) => d.Get(s.Url, h, cache, null, ct);

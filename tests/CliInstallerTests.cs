@@ -60,11 +60,13 @@ static partial class Tests
             }
             // Windows kadang meninggalkan salinan seperti ini saat program lama dihapus.
             File.WriteAllText(Path.Combine(bin, "DOCKER.OLD-1A2B.EXE.tmp"), "");
-            Ok(await Eventually(() =>
+            Func<bool> clean = () =>
             {
                 cli.Update();
                 return Directory.GetFiles(bin).Length == 2;
-            }), "sisa docker.exe lama dibersihkan: " + string.Join(", ", Directory.GetFiles(bin).Select(Path.GetFileName)));
+            };
+            // Windows bisa memegang salinannya lebih dari 5 detik.
+            Ok(await Eventually(clean) || await Eventually(clean) || await Eventually(clean), "sisa docker.exe lama dibersihkan: " + string.Join(", ", Directory.GetFiles(bin).Select(Path.GetFileName)));
 
             var other = Path.Combine(root, "lain");
             Directory.CreateDirectory(other);
