@@ -355,5 +355,6 @@ public partial class AppState : ObservableObject
         Quitting = true;
         Sync.Dispose();
         Tunnels.Dispose();
+        Ssh.Dispose();
     }
 }

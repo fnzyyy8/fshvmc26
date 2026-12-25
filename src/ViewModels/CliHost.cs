@@ -239,7 +239,7 @@ public class CliHost : IDisposable
     }
 
     /// <summary>Menghentikan seluruh grup proses: dengan sopan dulu, lalu TERM setelah 15 detik.</summary>
-    Task Kill(string id) => app.Ssh.Run(
+    Task Kill(string id) => app.Ssh.RunProcess(
         "f=" + PidFile(id) + "\n" +
         "for i in 1 2 3 4 5 6 7 8 9 10; do test -s $f && break; sleep 0.5; done\n" + // koneksi ssh bisa baru saja masuk
         "p=$(cat $f 2>/dev/null)\n" +

@@ -10,21 +10,28 @@ using System.Threading.Tasks;
 namespace VmControl;
 
 /// <summary>Menjalankan perintah di VM lewat SSH.</summary>
-public class SshClient
+public class SshClient : IDisposable
 {
     static readonly string Sys = Environment.GetFolderPath(Environment.SpecialFolder.System);
     public static readonly string SshExe = Path.Combine(Sys, "OpenSSH", "ssh.exe");
 
     readonly AppConfig Cfg;
-    public SshClient(AppConfig cfg) { Cfg = cfg; }
+    readonly SshConnection shared;
+    public SshClient(AppConfig cfg)
+    {
+        Cfg = cfg;
+        shared = new SshConnection(() => new SshConnection.Endpoint(Cfg.User, Cfg.SshPort, Key, KnownHostsFile));
+    }
 
     public string User => Cfg.User;
     public string DataDir => Cfg.DataDir;
     public string Key => Path.Combine(Cfg.QemuDir, "vm", "id_ed25519");
 
+    string KnownHostsFile => Path.Combine(Cfg.DataDir, "known_hosts");
+
     public string Options(bool batch)
     {
-        var known = Path.Combine(Cfg.DataDir, "known_hosts").Replace('\\', '/');
+        var known = KnownHostsFile.Replace('\\', '/');
         return "-i \"" + Key + "\" -p " + Cfg.SshPort +
             " -o StrictHostKeyChecking=accept-new -o \"UserKnownHostsFile=\\\"" + known + "\\\"\"" +
             " -o LogLevel=INFO -o ConnectTimeout=10 -o ServerAliveInterval=20 -o IdentitiesOnly=yes" +
@@ -33,12 +40,11 @@ public class SshClient
 
     public string Target => Cfg.User + "@127.0.0.1";
 
-    /// <summary>Skrip dikirim sebagai base64 agar tidak terpengaruh aturan tanda kutip Windows.</summary>
-    public static string RemoteCommand(string script, bool root)
-    {
-        var b64 = Convert.ToBase64String(Encoding.UTF8.GetBytes(script.Replace("\r", "")));
-        return "\"" + (root ? "sudo -n " : "") + "setsid -w bash -c \\\"$(echo " + b64 + " | base64 -d)\\\"\"";
-    }
+    static string Wrap(string script, bool root) =>
+        (root ? "sudo -n " : "") + "setsid -w bash -c \"$(echo " + Convert.ToBase64String(Encoding.UTF8.GetBytes(script.Replace("\r", ""))) + " | base64 -d)\"";
+
+    /// <summary>Untuk argumen ssh.exe. Skrip dikirim sebagai base64 agar tidak terpengaruh aturan tanda kutip Windows.</summary>
+    public static string RemoteCommand(string script, bool root) => "\"" + Wrap(script, root).Replace("\"", "\\\"") + "\"";
 
     /// <summary>
     /// Seperti RemoteCommand, tetapi tetap terhubung ke terminal: Ctrl+C dan ukuran jendela sampai ke programnya.
@@ -50,13 +56,17 @@ public class SshClient
         return "\"exec bash -c \\\"$(echo " + b64 + " | base64 -d)\\\"\"";
     }
 
-    public async Task<CmdResult> Run(string script, int timeoutSec = 60, bool root = false, Action<string> onLine = null,
-        CancellationToken ct = default(CancellationToken))
+    /// <summary>Lewat koneksi bersama. Stdin kosong, supaya perintah yang membacanya tidak menunggu selamanya.</summary>
+    public Task<CmdResult> Run(string script, int timeoutSec = 60, bool root = false, Action<string> onLine = null,
+        CancellationToken ct = default(CancellationToken)) => shared.Run(Wrap(script, root) + " </dev/null", timeoutSec, onLine, ct);
+
+    /// <summary>Lewat ssh.exe tersendiri, untuk perintah yang harus selesai walaupun aplikasi ditutup.</summary>
+    public async Task<CmdResult> RunProcess(string script, int timeoutSec)
     {
         for (int attempt = 1; ; attempt++)
         {
-            var r = await ProcessRunner.Exec(SshExe, Options(true) + " " + Target + " " + RemoteCommand(script, root), timeoutSec * 1000, onLine, ct);
-            if (attempt == 4 || r.TimedOut || ct.IsCancellationRequested || !Refused(r.Code, r.Err))
+            var r = await ProcessRunner.Exec(SshExe, Options(true) + " " + Target + " " + RemoteCommand(script, false), timeoutSec * 1000, null, CancellationToken.None);
+            if (attempt == 4 || r.TimedOut || !Refused(r.Code, r.Err))
                 return r;
             await Task.Delay(500 * attempt);
         }
@@ -109,4 +119,6 @@ public class SshClient
             }
         }
     }
+
+    public void Dispose() => shared.Dispose();
 }

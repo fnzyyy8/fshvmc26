@@ -47,7 +47,7 @@ Versi diperiksa di nuget.org pada 25 Desember 2026.
 
 | Paket | Versi | Untuk | Mengapa membantu | Dipakai di |
 | --- | --- | --- | --- | --- |
-| [SSH.NET](https://www.nuget.org/packages/SSH.NET) | 2026.0.1 | Perintah latar dan tunnel port | Satu koneksi dipakai berulang. Sekarang tiap perintah dan tiap port menjalankan `ssh.exe` baru yang harus login lagi | Tahap 2, setelah lulus uji 0E |
+| [SSH.NET](https://www.nuget.org/packages/SSH.NET) | 2026.0.1 | Perintah latar | Satu koneksi dipakai berulang, tanpa login lagi untuk tiap perintah | Tahap 2, setelah lulus uji 0E |
 | [Ignore](https://www.nuget.org/packages/Ignore) | 0.2.1 | Membaca pola `.gitignore` | Aturan `.gitignore` rumit dan mudah salah jika ditulis sendiri | Tahap 1, Task 5 |
 | [Microsoft.Windows.CsWin32](https://www.nuget.org/packages/Microsoft.Windows.CsWin32) | 0.3.382 | Memanggil fungsi Windows | Deklarasi dibuat otomatis. Hanya dipakai saat build, tidak ikut ke aplikasi | Tahap 1, Task 7 dan 8; Tahap 2 |
 | [LTRData.DiscUtils.Iso9660](https://www.nuget.org/packages/LTRData.DiscUtils.Iso9660) | 1.0.93 | Membuat ISO untuk menyiapkan Ubuntu | Memasukkan kunci dan setelan ke VM tanpa admin dan tanpa program tambahan | Tahap 4 |
@@ -119,7 +119,7 @@ Task 1.1 sampai 1.9 sama dengan Task 1 sampai 9 di rencana tahap 1.
 
 ### Tahap 2: port otomatis
 
-- [ ] **2.1** (B) Satu koneksi SSH untuk semua
+- [x] **2.1** (B) Satu koneksi SSH untuk semua
 - [ ] **2.2** (K) Membaca port container
 - [ ] **2.3** (S) Membuka port dan menjelaskan bentrok
 - [ ] **2.4** (S) Bereaksi langsung saat container berubah
@@ -187,19 +187,20 @@ Langkah rincinya ada di [rencana-tahap-0-dan-1.md](rencana-tahap-0-dan-1.md). Ya
 public class SshConnection : IDisposable
 {
     public Task<CmdResult> Run(string command, int timeoutSec, Action<string> onLine, CancellationToken ct);
-    public IDisposable Forward(string bindAddress, int port, string destHost, int destPort);
-    public event Action Lost;
+
+
 }
 ```
 
+- Port tetap lewat `ssh.exe` sesuai hasil 0E, jadi `Forward` tidak dibuat. Log langsung juga tetap lewat `ssh.exe`, karena VM mengenali putusnya dari stdin yang ditutup.
 - `SshClient.Run` dan `Stream` mempertahankan bentuknya yang sekarang, sehingga service lain tidak berubah.
 - Terminal interaktif dan pengiriman tar tetap memakai `ssh.exe`.
 - Sidik kunci server disimpan saat pertama tersambung. Jika kemudian berbeda, koneksi ditolak dengan pesan jelas.
 - Perintah yang terputus di tengah jalan **tidak** diulang otomatis, karena mungkin sudah berjalan.
 
-- [ ] Tes: kode keluar, stdout dan stderr terpisah, pembatalan menghentikan proses di VM, sambungan pulih setelah VM di-restart, kunci server yang berubah ditolak.
-- [ ] Semua bagian `-TestVm` yang sudah ada tetap lulus tanpa diubah.
-- [ ] Commit: `Pakai satu koneksi SSH untuk perintah latar`
+- [x] Tes: kode keluar, stdout dan stderr terpisah, pembatalan menghentikan proses di VM, sambungan pulih setelah VM di-restart, kunci server yang berubah ditolak.
+- [x] Semua bagian `-TestVm` yang sudah ada tetap lulus tanpa diubah.
+- [x] Commit: `Pakai satu koneksi SSH untuk perintah latar`
 
 ### Task 2.2: Membaca port container
 

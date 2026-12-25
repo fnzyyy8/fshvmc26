@@ -49,6 +49,7 @@ static partial class Tests
     {
         foreach (var bad in new[] { null, "", "/", "/home/dev", "/home/dev/", "/home/dev/..", "/home/dev/a/../..", "/etc", "/home/dev/.ssh", "/home/dev/a b", "/home/dev/a\n", "/home/dev/$(x)" })
             Ok(!ProjectConfig.IsSafeVmDir(bad, "dev"), "folder ditolak: " + (bad ?? "null").Replace("\n", "\\n"));
+        KnownHostsRules();
         Ok(ProjectConfig.IsSafeVmDir("/home/dev/toko-1/api", "dev"), "folder diterima");
 
         var ex = ProjectConfig.Split(ProjectConfig.DefaultExclude);
@@ -152,7 +153,7 @@ static partial class Tests
         var name = "vmc-test-" + Guid.NewGuid().ToString("N").Substring(0, 8);
         var p = new ProjectConfig { Name = "Uji", WindowsDir = src, VmDir = "/home/dev/" + name, Ports = "18765" };
         cfg.Projects.Add(p);
-        var ssh = new SshClient(cfg);
+        using var ssh = new SshClient(cfg);
         var qemu = new QemuService(cfg, ssh);
         var docker = new DockerService(ssh);
         var status = new StatusService(cfg, ssh, qemu);
@@ -238,6 +239,7 @@ static partial class Tests
                     }
                     throw new Exception("SSH terus menolak koneksi");
                 };
+                await ConnectionLive(cfg);
                 int before = await pending();
                 await Task.WhenAll(Enumerable.Range(0, 6).Select(i => status.Get()));
                 await Task.Delay(1500);
