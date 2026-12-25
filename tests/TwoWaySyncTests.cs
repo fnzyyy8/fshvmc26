@@ -253,5 +253,6 @@ static partial class Tests
     {
         TwoWayRules();
         TwoWaySync();
+        Random(seed, count);
     }
 }

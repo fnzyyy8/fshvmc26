@@ -345,7 +345,7 @@ public partial class ProjectSync
                     plan[f] = hashes.TryGetValue(f, out string h) && h == Sha(Local(f)) ? SyncAction.None
                         : SyncPlan.Differs(local[f], remote[f], known.Files.ContainsKey(f));
                 }
-                catch (IOException)
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
                 {
                     plan[f] = SyncAction.None;
                     res.Missed.Add(f); // terkunci: diputuskan lagi nanti

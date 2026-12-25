@@ -46,10 +46,9 @@ static partial class Tests
         Ok(one(null, null, was) == SyncAction.None, "dihapus di dua sisi");
         Ok(one(E(5, 100.6), sameR, was) == SyncAction.Send && one(sameL, E(5, 101), was) == SyncAction.Pull, "perubahan berukuran sama dalam 2 detik tetap terlihat");
 
-        Ok(one(E(5, 101.9), E(5, 100), null) == SyncAction.None, "tanpa catatan, beda waktu sampai 2 detik dianggap sama");
+        Ok(one(E(5, 100), E(5, 100), null) == SyncAction.NeedHash, "tanpa catatan, waktu yang sama belum membuktikan isinya sama");
         Ok(one(newL, null, null) == SyncAction.Send && one(null, newR, null) == SyncAction.Pull && one(newL, newR, null) == SyncAction.NeedHash, "tanpa catatan hanya digabungkan, tidak ada penghapusan");
         Ok(SyncPlan.Differs(newL, newR, false) == SyncAction.PullKeepLocal && SyncPlan.Differs(E(1, 300), E(2, 200), false) == SyncAction.SendKeepVm, "tanpa catatan, yang lebih baru dipakai dan yang lain dicadangkan");
-        Ok(one(sameL, E(5, 102), new FileEntry { Size = 5, Mtime = 100.5 }) == SyncAction.None, "catatan lama tanpa waktu VM memakai selisih 2 detik");
     }
 
     static void Names()
@@ -70,6 +69,8 @@ static partial class Tests
         string one = store.Save(p, "sub/asli.txt", src, "uji"), two = store.Save(p, "sub/asli.txt", src, "uji");
         Ok(one != two && File.ReadAllText(one) == "satu" && File.ReadAllText(two) == "satu" && File.Exists(src), "tiap cadangan menjadi file sendiri");
         Ok(one.StartsWith(Path.Combine(root, "pulih") + "\\") && File.ReadAllLines(Path.Combine(store.FolderOf(p), "catatan.txt")).Length == 2, "cadangan berada di folder pulih, alasannya dicatat");
+        var other = new ProjectConfig { Name = "Bentrok" };
+        Ok(new[] { "a", "a/x", "a", "b/c", "b" }.Select(n => store.Save(other, n, src, "uji")).Distinct().Count(File.Exists) == 5, "file dan folder bernama sama bisa dicadangkan bersamaan");
         Ok(Throws(() => store.Save(p, "../../lari.txt", src, "uji")) && !File.Exists(Path.Combine(root, "pulih", "lari.txt")), "cadangan tidak pernah keluar dari foldernya");
         Ok(new[] { "..", "CON", "" }.All(n => Path.GetDirectoryName(store.FolderOf(new ProjectConfig { Name = n })) == Path.Combine(root, "pulih")), "nama proyek aneh tetap di dalam folder pulih");
         foreach (var d in new[] { "2020-01-01 10.00.00", "milik saya" })

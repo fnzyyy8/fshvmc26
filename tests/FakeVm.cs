@@ -86,6 +86,8 @@ class FakeVm : IVmFiles
                 Before("send-satu");
                 if (Links.Any(l => f.StartsWith(l + "/")))
                     r.Failed[f] = "foldernya adalah tautan di VM";
+                else if (Files.Keys.Any(k => f.StartsWith(k + "/") || k.StartsWith(f + "/")))
+                    r.Failed[f] = "di VM bukan file biasa";
                 else if (!AsExpected(f, expected[f]))
                     r.Changed.Add(f);
                 else

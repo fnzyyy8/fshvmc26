@@ -379,7 +379,7 @@ public partial class ProjectSync : IDisposable
                 record.Files[l.Key] = sameContent.Contains(l.Key) && !pushed.Contains(l.Key) ? remote[l.Key] : l.Value;
         foreach (var f in record.Files.Keys.Where(f => !local.ContainsKey(f)).ToList())
             record.Files.Remove(f);
-        record.Save();
+        record.Save(true);
     }
 
     /// <summary>Path index.lock selama Git mengubah folder kerja, selain itu null.</summary>
@@ -589,7 +589,7 @@ public partial class ProjectSync : IDisposable
                 foreach (var s in send)
                     if (!res.Missed.Contains(s.Key))
                         record.Files[s.Key] = s.Value;
-                record.Save();
+                record.Save(true);
             }
             State = "Sinkron " + DateTime.Now.ToString("HH:mm:ss");
             log(P.Name + ": " + send.Count + " file dikirim, " + gone.Count + " dihapus" +

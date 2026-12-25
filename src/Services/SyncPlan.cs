@@ -43,7 +43,7 @@ public static class SyncPlan
             return SyncAction.None;
         // Tanpa catatan tidak bisa dibedakan antara "dibuat di sini" dan "dihapus di sana", jadi file hanya digabungkan.
         if (was == null)
-            return r == null ? SyncAction.Send : l == null ? SyncAction.Pull : SyncRecord.Same(l, r) ? SyncAction.None : SyncAction.NeedHash;
+            return r == null ? SyncAction.Send : l == null ? SyncAction.Pull : SyncAction.NeedHash;
         bool here = l == null || !SameLocal(was, l), there = r == null || !SameInVm(was, r);
         if (!here && !there)
             return SyncAction.None;
@@ -60,7 +60,5 @@ public static class SyncPlan
 
     public static bool SameLocal(FileEntry was, FileEntry now) => was.Size == now.Size && Math.Abs(was.Mtime - now.Mtime) <= 0.001;
 
-    /// <summary>Catatan lama tidak menyimpan waktu di VM. Untuk itu berlaku selisih 2 detik, karena tar hanya mengirim detiknya.</summary>
-    public static bool SameInVm(FileEntry was, FileEntry now) =>
-        was.VmMtime == 0 ? SyncRecord.Same(was, now) : was.Size == now.Size && Math.Abs(was.VmMtime - now.Mtime) <= 0.0005;
+    public static bool SameInVm(FileEntry was, FileEntry now) => was.Size == now.Size && Math.Abs(was.VmMtime - now.Mtime) <= 0.0005;
 }

@@ -67,12 +67,21 @@ public class SyncRecord
 
     public bool IsFrom(string windowsDir) => Source.Length > 0 && Source.Equals(windowsDir.TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase);
 
-    public void Save()
+    /// <param name="oneWay">Waktu file di VM tidak ikut tercatat, jadi sinkronisasi dua arah harus membandingkan semuanya lagi.</param>
+    public void Save(bool oneWay = false)
     {
+        if (oneWay)
+            Token = "";
         Directory.CreateDirectory(Path.GetDirectoryName(path));
         var tmp = path + ".tmp";
         File.WriteAllText(tmp, JsonSerializer.Serialize(new Content { Source = Source, Folder = Folder, Token = Token, Open = Open, Files = Files }, Json));
-        File.Move(tmp, path, true);
+        for (int i = 1; ; i++)
+            try
+            {
+                File.Move(tmp, path, true);
+                return;
+            }
+            catch (Exception e) when (i < 10 && (e is IOException || e is UnauthorizedAccessException)) { System.Threading.Thread.Sleep(50 * i); } // pemindai Windows bisa memegang file sesaat
     }
 
     /// <summary>Waktu di VM hanya sampai detik.</summary>

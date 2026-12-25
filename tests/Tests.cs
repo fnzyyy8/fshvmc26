@@ -58,6 +58,7 @@ static partial class Tests
         FolderGuard();
         TwoWayRules();
         TwoWaySync();
+        Random(0, 60);
         KnownHostsRules();
         PortParsing();
         PortConflicts();

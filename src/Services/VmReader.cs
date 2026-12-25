@@ -70,6 +70,8 @@ public class VmReader
                     res.Skipped[name] = problem;
                 else if (WindowsNames.ThroughLink(root, name))
                     res.Skipped[name] = "foldernya adalah tautan di Windows";
+                else if (WindowsNames.UnderFile(root, name))
+                    res.Skipped[name] = "foldernya di Windows adalah file";
                 else
                     await Write(e, name, was, before, res, ct);
             }

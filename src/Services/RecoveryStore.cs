@@ -31,8 +31,17 @@ public class RecoveryStore
     {
         if (WindowsNames.Problem(relativePath) is string problem)
             throw new IOException(relativePath + ": " + problem);
-        var folder = Path.Combine(FolderOf(p), DateTime.Now.ToString(Stamp, CultureInfo.InvariantCulture));
-        var wanted = Path.Combine(folder, relativePath.Replace('/', '\\'));
+        // "a" dan "a/x" bisa dicadangkan pada detik yang sama, tetapi tidak muat di satu folder.
+        var time = DateTime.Now;
+        string wanted;
+        do
+        {
+            var folder = Path.Combine(FolderOf(p), time.ToString(Stamp, CultureInfo.InvariantCulture));
+            time = time.AddSeconds(1);
+            wanted = Path.Combine(folder, relativePath.Replace('/', '\\'));
+            if (WindowsNames.UnderFile(folder, relativePath))
+                wanted = null;
+        } while (wanted == null || Directory.Exists(wanted));
         Directory.CreateDirectory(Path.GetDirectoryName(wanted));
         FileStream o = null;
         for (int n = 1; o == null; n++)

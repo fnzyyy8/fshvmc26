@@ -59,6 +59,15 @@ public static class WindowsNames
         yield return path;
     }
 
+    /// <summary>true jika salah satu folder induknya di Windows ternyata file.</summary>
+    public static bool UnderFile(string root, string path)
+    {
+        for (int i = path.IndexOf('/'); i >= 0; i = path.IndexOf('/', i + 1))
+            if (File.Exists(Path.Combine(root, path.Substring(0, i).Replace('/', '\\'))))
+                return true;
+        return false;
+    }
+
     /// <summary>true jika salah satu folder induknya di Windows adalah tautan, sehingga file akan tertulis di luar proyek.</summary>
     public static bool ThroughLink(string root, string path)
     {
