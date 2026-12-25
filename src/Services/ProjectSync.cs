@@ -70,6 +70,8 @@ public partial class ProjectSync : IDisposable
         exclude = ProjectConfig.Split(p.Exclude);
         firstOnly = ProjectConfig.Split(p.FirstCopyOnly);
         store = new RecoveryStore(client.DataDir);
+        if (vm == null)
+            StartWatcher = (prune, changed, ready) => new VmWatcher(client, p.VmDir, prune, changed, ready);
         if (p.UseGitIgnore || p.TwoWay)
             record = SyncRecord.Load(SyncRecord.PathFor(client.DataDir, p.VmDir));
     }
@@ -602,6 +604,7 @@ public partial class ProjectSync : IDisposable
     public void Dispose()
     {
         disposed = true;
+        vmWatcher?.Dispose();
         if (watcher != null)
         {
             watcher.Dispose();

@@ -111,6 +111,10 @@
         <Button CommandParameter="{StaticResource False}" Command="{Binding SyncCommand}" Margin="0,0,8,8">Sinkronkan</Button>
         <Button CommandParameter="{StaticResource True}" Command="{Binding SyncCommand}" Margin="0,0,8,8">Timpa VM</Button>
         <Button Command="{Binding TerminalCommand}" Margin="0,0,8,8">Terminal</Button>
+        <Button Command="{Binding CopyDependenciesCommand}" Margin="0,0,8,8"
+                ToolTip="Menyalin folder seperti vendor atau node_modules sekali dari VM, supaya IDE bisa membacanya.">Ambil folder dependensi</Button>
+        <Button Command="{Binding OpenRecoveryCommand}" Margin="0,0,8,8"
+                ToolTip="Versi file yang diganti atau dihapus oleh sinkronisasi. Disimpan 14 hari.">Buka folder cadangan</Button>
         <Button Command="{Binding EditSelectedCommand}" Margin="0,0,8,8">Ubah</Button>
         <Button CommandParameter="{x:Static v:ComposeCommand.Down}" Command="{Binding RunComposeCommand}"
                 Style="{DynamicResource Danger}" Margin="0,0,8,8">Hapus container</Button>

@@ -202,6 +202,7 @@ public partial class MainViewModel : ObservableObject
         App.Log("VM Control dibuka.");
         cli = new CliHost(App, CliProtocol.InstanceId(App.Config.FilePath));
         cli.Start();
+        _ = Task.Run(() => new RecoveryStore(App.Config.DataDir).Clean(DateTime.Now));
         UpdateCommand();
         Poll();
         App.Every(1000, Pump);
@@ -243,6 +244,7 @@ public partial class MainViewModel : ObservableObject
             try
             {
                 await App.Sync.Pump(p);
+                App.ReviewDeletes(p);
                 lastSyncError = "";
             }
             catch (Exception e)

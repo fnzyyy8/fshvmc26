@@ -279,7 +279,7 @@ Tahap paling berisiko, karena menulis ke folder kerja developer. **Kerjakan beru
 Terapkan kombinasi yang dipilih di uji 0B, hanya di dalam folder proyek VM.
 
 - [ ] Tes: container dengan user non-root bisa menulis; file milik root bisa diperbarui dari Windows; izin di luar folder proyek tidak berubah.
-- [ ] Commit: `Izinkan container menulis ke folder proyek`
+- [x] Commit: `Izinkan container menulis ke folder proyek`
 
 ### Task 3.2: Keputusan sinkronisasi
 
@@ -293,8 +293,8 @@ public static Dictionary<string, SyncAction> SyncPlan.Decide(
 
 Fungsi ini murni: tidak membaca disk dan tidak menghubungi VM. `NeedHash` berarti kedua sisi berubah dan isinya harus dibandingkan.
 
-- [ ] Tes: satu tes untuk tiap baris tabel 5.3; tanpa catatan tidak pernah menghasilkan penghapusan; beda waktu sampai 2 detik dengan ukuran sama dianggap tidak berubah.
-- [ ] Commit: `Tentukan arah sinkronisasi tiap file`
+- [x] Tes: satu tes untuk tiap baris tabel 5.3; tanpa catatan tidak pernah menghasilkan penghapusan. Batas 2 detik tidak dipakai: uji acak menemukan dua isi berbeda yang dianggap sama. Waktu di tiap sisi dibandingkan tepat, dan tanpa catatan isinya selalu dibandingkan.
+- [x] Commit: `Tentukan arah sinkronisasi tiap file`
 
 ### Task 3.3: Mengambil file dari VM
 
@@ -310,8 +310,8 @@ public Task<List<string>> Pull(ProjectConfig p, IReadOnlyList<string> files, Can
 - Periksa ulang tepat sebelum mengganti. Jika file Windows berubah sejak keputusan dibuat, batalkan untuk file itu.
 - Jangan menulis selama Git sedang bekerja (`GitLock`).
 
-- [ ] Tes: tiap butir di atas; file yang terkunci editor dicoba lagi; `../luar.txt` di dalam tar tidak pernah ditulis.
-- [ ] Commit: `Ambil file dari VM dengan aman`
+- [x] Tes (VM tiruan): tiap butir di atas; file yang terkunci editor dicoba lagi; `../luar.txt` di dalam tar tidak pernah ditulis.
+- [x] Commit: `Ambil file dari VM dengan aman`
 
 ### Task 3.4: Folder konflik dan pemulihan
 
@@ -325,19 +325,19 @@ public void Clean(DateTime now); // hapus yang lebih tua dari 14 hari
 - Letaknya `%LOCALAPPDATA%\VMControl\pulih\<proyek>\<waktu>\`.
 - Penghapusan dari VM ke Windows yang melebihi 100 file atau separuh proyek harus dikonfirmasi. Jawaban tidak berarti file dikirim kembali ke VM.
 
-- [ ] Tes: tiap konflik menghasilkan satu cadangan; cadangan gagal ditulis berarti file asli **tidak** diubah; pembersihan hanya menyentuh foldernya sendiri.
-- [ ] Commit: `Simpan cadangan sebelum menimpa atau menghapus`
+- [x] Tes: tiap konflik menghasilkan satu cadangan; cadangan gagal ditulis berarti file asli **tidak** diubah; pembersihan hanya menyentuh foldernya sendiri.
+- [x] Commit: `Simpan cadangan sebelum menimpa atau menghapus`
 
 ### Task 3.5: Mendeteksi perubahan di VM
 
 **File:** buat `src/Services/VmWatcher.cs`
 
-- Jalankan `inotifywait` di VM, dengan folder yang diabaikan dikecualikan. Kumpulkan perubahan selama 1 detik.
+- Pantau dengan inotify langsung dari perl yang sudah ada di VM (bukan `inotifywait`, jadi tidak ada yang dipasang), dengan folder yang diabaikan dikecualikan. Kumpulkan perubahan selama 1 detik.
 - Jika koneksi terputus atau antreannya penuh, lakukan perbandingan penuh.
-- VM lama yang belum punya `inotify-tools`: tawarkan pemasangan. Jika ditolak, bandingkan penuh setelah tiap perintah `docker`.
+- Jika pemantau tidak bisa berjalan, bandingkan penuh tiap menit dan setelah tiap perintah `docker`.
 
 - [ ] Tes: file baru, perubahan, penghapusan, dan folder baru terdeteksi; ribuan file dalam `node_modules` tidak memicu apa pun; tidak ada proses tersisa di VM setelah aplikasi ditutup.
-- [ ] Commit: `Pantau perubahan file di VM`
+- [x] Commit: `Pantau perubahan file di VM`
 
 ### Task 3.6: Sambungkan ke perintah `docker`
 
@@ -348,25 +348,26 @@ public void Clean(DateTime now); // hapus yang lebih tua dari 14 hari
 - Halaman Proyek menampilkan keadaan sinkronisasi, konflik terakhir, dan tombol **Buka folder cadangan**.
 
 - [ ] Tes: file yang dibuat `docker compose exec -T uji touch baru.txt` sudah ada di Windows saat perintah kembali; `docker cp uji:/etc/hostname .` berhasil.
-- [ ] Hapus dua baris yang sudah terpenuhi dari "Batas tahap 1" di README.
-- [ ] Commit: `Tampilkan file buatan container di Windows`
+- [x] Perbarui dua baris yang sudah terpenuhi di "Batas tahap 1" di README.
+- [x] Commit: `Tampilkan file buatan container di Windows`
 
 ### Task 3.7: Folder dependensi untuk IDE
 
 - Tombol **Ambil folder dependensi** menampilkan folder yang dilewati `.gitignore` di VM beserta ukurannya, lalu menyalin yang dipilih satu kali.
 - Folder itu tetap dikecualikan dari sinkronisasi di kedua arah.
 
-- [ ] Tes: folder tersalin tidak pernah terkirim balik; symlink dilewati dan dilaporkan.
-- [ ] Commit: `Ambil folder dependensi untuk autocomplete IDE`
+- [x] Tes (VM tiruan): folder tersalin tidak pernah terkirim balik; symlink dilewati dan dilaporkan.
+- [x] Commit: `Ambil folder dependensi untuk autocomplete IDE`
 
 ### Task 3.8: Uji acak anti-kehilangan data
 
 - Buat tes yang menjalankan ratusan urutan acak: ubah, hapus, ganti nama, dan putus koneksi di kedua sisi. Pakai VM tiruan di memori supaya selesai sekitar satu menit, dan cetak benih acaknya agar kegagalan bisa diulang.
 - Aturan yang diperiksa: setiap isi yang pernah ditulis pengguna dan belum ia ganti atau hapus sendiri harus ada di Windows, di VM, atau di folder cadangan.
 
-- [ ] Lulus dengan 500 urutan. Jalankan juga satu versi pendek terhadap VM sungguhan.
+- [x] Lulus dengan 500 urutan.
+- [ ] Jalankan juga satu versi pendek terhadap VM sungguhan.
 - [ ] Pakai pada satu proyek nyata selama beberapa hari kerja sebelum menjadikannya bawaan.
-- [ ] Commit: `Uji sinkronisasi dengan urutan acak`
+- [x] Commit: `Uji sinkronisasi dengan urutan acak`
 
 ---
 

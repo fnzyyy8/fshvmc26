@@ -17,6 +17,8 @@ public class CliPlan
     public List<string> Args;
     public Dictionary<string, string> Env;
     public string VmPath;
+    /// <summary>Folder yang harus ada di VM sebelum perintahnya menulis ke sana.</summary>
+    public List<string> Folders = new List<string>();
 
     public static CliPlan Create(AppConfig config, IReadOnlyList<string> args, string cwd, IReadOnlyDictionary<string, string> windowsEnv,
         Func<string, bool> taken = null)
@@ -31,6 +33,8 @@ public class CliPlan
         c.Match = ProjectFinder.Find(config, cwd, taken);
         c.VmPath = c.Match.VmPath;
         var p = c.Match.Project;
+        foreach (var o in c.Command.Outputs)
+            c.Folders.Add(OutputFolder(p, cwd, o));
         c.Args = c.Command.Translate(path => ToVm(p, cwd, path));
 
         var files = Files(p, c.Command, cwd, windowsEnv, out bool fromSettings);
@@ -67,6 +71,18 @@ public class CliPlan
                 return OverrideNames.Select(n => Path.Combine(d, n)).Where(File.Exists).Prepend(main).ToList();
         }
         return new List<string>();
+    }
+
+    static string OutputFolder(ProjectConfig p, string cwd, string typed)
+    {
+        if (!p.TwoWay || !p.AutoSync)
+            throw new InvalidOperationException("Hasil perintah ini (" + typed + ") akan berada di VM, bukan di Windows. Nyalakan \"Ambil juga perubahan dari VM\" pada proyek " + p.Name +
+                " lewat tombol Ubah di VM Control, lalu ulangi.");
+        var full = Path.GetFullPath(typed, cwd);
+        var vm = ToVm(p, cwd, full);
+        if (vm != p.VmDir && ProjectSync.NotSynced(p, vm.Substring(p.VmDir.Length + 1).TrimEnd('/')))
+            throw new InvalidOperationException("Folder tujuan " + typed + " tidak disamakan dengan VM (.gitignore atau daftar Jangan disalin), jadi hasilnya tidak akan muncul di Windows. Pilih folder lain di dalam proyek.");
+        return Directory.Exists(full) ? vm.TrimEnd('/') : ToVm(p, cwd, Path.GetDirectoryName(full));
     }
 
     static string ToVm(ProjectConfig p, string cwd, string typed)

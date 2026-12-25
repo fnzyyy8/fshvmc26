@@ -24,6 +24,12 @@ public class Dialogs : IDialogs
 
     public bool EditProject(ProjectEditViewModel project) => new ProjectWindow(project) { Owner = Owner, Icon = Owner.Icon }.ShowDialog() == true;
 
+    public int[] PickMany(string title, string[] items)
+    {
+        var w = new PickWindow(title, items) { Owner = Owner, Icon = Owner.Icon };
+        return w.ShowDialog() == true ? w.Chosen : null;
+    }
+
     public bool Copy(string text)
     {
         try

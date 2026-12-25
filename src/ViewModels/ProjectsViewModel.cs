@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -351,6 +352,9 @@ public partial class ProjectsViewModel : PageViewModel
         var rows = new List<InfoRow>();
         Action<string, string> add = (n, v) => rows.Add(new InfoRow { Name = n, Value = string.IsNullOrWhiteSpace(v) ? "-" : v });
         add("Sinkronisasi", app.Sync.StateOf(p));
+        add("Perubahan di VM", p.TwoWay ? "Diambil ke Windows (uji coba)" : "Tetap di VM");
+        if (p.TwoWay)
+            add("Konflik terakhir", app.Sync.LastConflict(p));
         add("Container", string.Join("\n", app.ContainersOf(p).Select(c => c.Name + "  ·  " + c.Status)));
         add("Alamat aplikasi", p.Url);
         add("Port tambahan", p.Ports);
@@ -428,7 +432,7 @@ public partial class ProjectsViewModel : PageViewModel
         if (p == null || !app.NeedVm())
             return;
         if (force && !app.Dialogs.Ask("Timpa file " + p.Name + " di VM dengan versi Windows? " +
-            "Perubahan yang dibuat langsung di VM pada file yang sama, termasuk .env, akan hilang."))
+            "Perubahan yang dibuat langsung di VM pada file yang sama, termasuk .env, akan " + (p.TwoWay ? "dipindahkan ke folder cadangan." : "hilang.")))
             return;
         await app.Run(p.Name, ct => app.SyncProject(p, force));
     }
@@ -436,6 +440,42 @@ public partial class ProjectsViewModel : PageViewModel
 
     [RelayCommand(CanExecute = nameof(VmReady))]
     void Terminal() { if (Project != null) app.Ssh.OpenTerminalAt(Project.VmDir); }
+
+    [RelayCommand]
+    void OpenRecovery()
+    {
+        if (Project == null)
+            return;
+        var dir = new RecoveryStore(app.Config.DataDir).FolderOf(Project);
+        if (Directory.Exists(dir))
+            Desktop.OpenFolder(dir);
+        else
+            app.StatusText = "Belum ada file cadangan untuk " + Project.Name + ".";
+    }
+
+    [RelayCommand(CanExecute = nameof(VmReady))]
+    async Task CopyDependencies()
+    {
+        var p = Project;
+        if (p == null || !app.NeedVm())
+            return;
+        await app.Run(p.Name, async ct =>
+        {
+            var found = await app.Sync.Dependencies(p);
+            if (found.Count == 0)
+            {
+                app.Log(p.Name + ": tidak ada folder dependensi di VM.");
+                return;
+            }
+            var pick = app.Dialogs.PickMany("Folder ini hanya ada di VM. Pilih yang disalin sekali ke Windows untuk dibaca IDE. File yang berbeda di folder yang sama akan diganti.",
+                found.Select(f => f.Folder + "  (" + (f.Kb >> 10).ToString("N0") + " MB" + (Directory.Exists(Path.Combine(p.WindowsDir, f.Folder)) ? ", sudah ada di Windows" : "") + ")").ToArray());
+            if (pick == null || pick.Length == 0)
+                return;
+            var r = await app.Sync.CopyDependencies(p, pick.Select(i => found[i].Folder).ToList(), ct);
+            app.Log(p.Name + ": " + r.Copied + " file dependensi disalin, " + r.Same + " sudah sama" + (r.Skipped.Count > 0
+                ? ", " + r.Skipped.Count + " dilewati, misalnya " + string.Join("; ", r.Skipped.Take(3).Select(s => s.Key + " (" + s.Value + ")")) : "") + ".");
+        });
+    }
 
     [RelayCommand] void Add() => Edit(null);
     [RelayCommand] void EditSelected() { if (Project != null) Edit(Project); }

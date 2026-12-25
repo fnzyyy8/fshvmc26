@@ -330,6 +330,7 @@ static partial class Tests
                 Ok((await ssh.Run("cd " + p.VmDir + "; cat live.txt sub/dalam/z.txt; ls hapus.txt node_modules 2>/dev/null")).Out.Trim() == "livez", "perubahan langsung: kirim, hapus, subfolder");
             }
             await SyncGit(ssh, root, "/home/dev/" + name + "/git");
+            await TwoWayLive(ssh, root, "/home/dev/" + name + "/dua");
             var foreign = new ProjectConfig { Name = "Asing", WindowsDir = src, VmDir = p.VmDir, NewVmDir = true };
             using (var s = new ProjectSync(ssh, foreign, m => { }))
                 Ok(await Refused(() => s.Full(false)) && foreign.NewVmDir, "folder VM yang sudah berisi file ditolak");

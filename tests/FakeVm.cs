@@ -48,6 +48,9 @@ class FakeVm : IVmFiles
         };
     });
 
+    public Task<List<(string Folder, long Kb)>> Folders(IReadOnlyList<string> prune) => Do("folders", () =>
+        Files.Keys.Concat(Links).Where(f => f.Contains('/')).Select(f => f.Substring(0, f.LastIndexOf('/'))).Where(d => Skips(d, prune)).Select(d => d.Split('/')[0]).Distinct().Select(d => (d, 4L)).ToList());
+
     public Task<Dictionary<string, string>> Hashes(IReadOnlyList<string> files) => Do("hash", () =>
         files.Where(f => Files.ContainsKey(f) && !Unreadable.Contains(f)).ToDictionary(f => f, f => Convert.ToHexString(SHA256.HashData(Files[f].Data)).ToLowerInvariant()));
 

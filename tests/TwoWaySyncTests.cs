@@ -232,6 +232,29 @@ static partial class Tests
             Ok(x.Vm.Lists == quiet, "tanpa perubahan, VM tidak ditanya");
         }
 
+        using (var x = new Pair("vendor/\nnode_modules/\n"))
+        {
+            x.Write("vendor/a.php", "lama");
+            x.Write("vendor/lokal.php", "lokal");
+            x.Vm.Put("vendor/a.php", "baru");
+            x.Vm.Put("vendor/dalam/b.php", "b");
+            x.Vm.Put("vendor/aux.php", "x");
+            x.Vm.Put("node_modules/n.js", "n");
+            x.Vm.Put("src/kode.php", "k");
+            x.Vm.Links.Add("vendor/bin");
+            x.Go();
+            Ok(string.Join(" ", x.Sync.Dependencies().Result.Select(d => d.Folder).OrderBy(d => d)) == "node_modules vendor", "folder dependensi di VM terdaftar");
+            var r = x.Sync.CopyDependencies(new[] { "vendor", "src" }, default).Result;
+            Ok(r.Copied == 2 && x.Read("vendor/a.php") == "baru" && x.Read("vendor/dalam/b.php") == "b" && x.Read("vendor/lokal.php") == "lokal" && x.Read("node_modules/n.js") == null, "folder yang dipilih disalin, tidak ada yang dihapus");
+            Ok(r.Skipped.ContainsKey("vendor/bin") && r.Skipped.ContainsKey("vendor/aux.php"), "tautan dan nama terlarang dilaporkan");
+            Ok(x.Sync.CopyDependencies(new[] { "vendor" }, default).Result.Copied == 0, "salinan kedua tidak mengulang file yang sama");
+            x.Write("vendor/a.php", "diubah di Windows");
+            x.Go();
+            Ok(x.Vm.Get("vendor/a.php") == "baru" && x.Vm.Get("vendor/lokal.php") == null, "folder dependensi tidak pernah terkirim balik");
+        }
+
+        Ok(VmWatcher.Decode("+612fc3a9") == "a/é" && new[] { "SIAP", "+", "+6", "+zz", "Connection closed" }.All(l => VmWatcher.Decode(l) == null), "laporan pemantau dibaca, pesan lain diabaikan");
+
         using (var x = new Pair(null))
         {
             // Proyek lama: daftar Jangan disalin, dan folder yang hanya disalin saat pertama.

@@ -72,6 +72,40 @@ static partial class Tests
         return (p.ExitCode, (await output).Replace("\r", "").Trim(), (await error).Trim());
     }
 
+    /// <summary>File buatan container dan hasil docker cp/save/export sudah ada di Windows saat perintahnya selesai.</summary>
+    static async Task CliFiles(SshClient ssh, string config, HeadlessApp app, string a, string b, string image)
+    {
+        var r = await RunDocker(config, a, "compose", "cp", "uji:/app/isi.txt", "hasil.txt");
+        Ok(r.Code != 0 && !File.Exists(Path.Combine(a, "hasil.txt")), "cp ke Windows ditolak selama perubahan VM tidak diambil: " + r.Err);
+        var p = app.Get(x => x.Config.Projects.Single(q => q.WindowsDir == a));
+        app.Get(x => p.TwoWay = true);
+        try
+        {
+            r = await RunDocker(config, a, "run", "--rm", "--network", "none", "--user", "12345:12345", "--entrypoint", "sh", "-v", ".:/w", image, "-c", "mkdir -p /w/buatan && echo container > /w/buatan/x.txt");
+            Ok(r.Code == 0 && File.Exists(Path.Combine(a, "buatan", "x.txt")), "file dari container tanpa root ada di Windows saat perintahnya selesai: " + r.Code + " " + r.Err);
+            r = await RunDocker(config, a, "run", "--rm", "--network", "none", "--entrypoint", "sh", "-v", ".:/w", image, "-c", "echo gagal > /w/gagal.txt; exit 9");
+            Ok(r.Code == 9 && File.Exists(Path.Combine(a, "gagal.txt")), "kode keluar tetap diteruskan dan filenya tetap diambil: " + r.Code);
+            File.WriteAllText(Path.Combine(a, "buatan", "x.txt"), "Windows");
+            r = await RunDocker(config, a, "compose", "exec", "-T", "uji", "cat", "buatan/x.txt");
+            Ok(r.Out == "Windows", "file buatan container bisa diubah dari Windows: " + r.Out + " " + r.Err);
+            r = await RunDocker(config, a, "compose", "cp", "uji:/app/isi.txt", "hasil.txt");
+            Ok(r.Code == 0 && File.Exists(Path.Combine(a, "hasil.txt")) && File.ReadAllText(Path.Combine(a, "hasil.txt")) == "dua", "docker compose cp ke Windows: " + r.Code + " " + r.Err);
+            Directory.CreateDirectory(Path.Combine(a, "kosong"));
+            r = await RunDocker(config, a, "compose", "cp", "uji:/app/isi.txt", "kosong");
+            Ok(r.Code == 0 && File.Exists(Path.Combine(a, "kosong", "isi.txt")), "cp ke folder kosong di Windows masuk ke folder itu: " + r.Code + " " + r.Err);
+
+            r = await RunDocker(config, a, "save", "-o", @"arsip\image.tar", image);
+            var tar = new FileInfo(Path.Combine(a, "arsip", "image.tar"));
+            Ok(r.Code == 0 && tar.Exists && tar.Length > 1000, "docker save -o ke Windows: " + (tar.Exists ? (tar.Length >> 20) + " MB" : "-") + " " + r.Err);
+            r = await RunDocker(config, a, "load", "-i", @"arsip\image.tar");
+            Ok(r.Code == 0 && r.Out.Contains("Loaded image"), "docker load -i dari Windows: " + r.Out + " " + r.Err);
+        }
+        finally
+        {
+            app.Get(x => p.TwoWay = false);
+        }
+    }
+
     static async Task CliLive(SshClient ssh, string root, string name)
     {
         // Image apa pun yang sudah ada dan punya sh; tidak ada yang diunduh.
@@ -132,6 +166,7 @@ static partial class Tests
                 Ok(r.Code == 0 && r.Out == "dua", "perubahan file langsung terlihat di container: " + r.Out + " " + r.Err);
                 r = await RunDocker(config, a, "compose", "exec", "-T", "uji", "sh", "-c", "exit 7");
                 Ok(r.Code == 7, "kode keluar diteruskan: " + r.Code);
+                await CliFiles(ssh, config, app, a, b, image);
 
                 var both = await Task.WhenAll(RunDocker(config, a, "compose", "ps", "-q"), RunDocker(config, b, "compose", "up", "-d"));
                 Ok(both.All(x => x.Code == 0) && both[0].Out != "", "dua proyek bersamaan: " + string.Join(" | ", both.Select(x => x.Code + " " + x.Err)));

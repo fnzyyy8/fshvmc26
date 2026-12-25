@@ -157,6 +157,19 @@ static partial class Tests
         Ok(p.VmPath == "/home/dev/toko/api" && p.Match.IsNew && string.Join(" ", p.Args) == "compose -f /home/dev/toko/dev.yml up", "path relatif dihitung dari folder terminal: " + string.Join(" ", p.Args));
         p = plan(toko, none, new[] { "cp", @".\api\.", "app:/x" });
         Ok(p.Args[1] == "/home/dev/toko/api/.", "akhiran titik pada cp dipertahankan: " + p.Args[1]);
+        var two = new ProjectConfig { Name = "Dua", WindowsDir = Path.Combine(root, "dua"), VmDir = "/home/dev/dua", Exclude = ".git", FirstCopyOnly = "", UseGitIgnore = true };
+        foreach (var d in new[] { "vendor", "isi" })
+            Directory.CreateDirectory(Path.Combine(two.WindowsDir, d));
+        File.WriteAllText(Path.Combine(two.WindowsDir, ".gitignore"), "vendor/\n");
+        c.Projects.Add(two);
+        Ok(Throws(() => plan(two.WindowsDir, none, new[] { "cp", "app:/a", "." })), "hasil ke Windows ditolak selama perubahan VM tidak diambil");
+        two.TwoWay = true;
+        p = plan(two.WindowsDir, none, new[] { "cp", "app:/a", @".\isi" });
+        Ok(p.Args[2] == "/home/dev/dua/isi" && p.Folders.Single() == "/home/dev/dua/isi", "folder tujuan yang kosong dibuat dulu di VM");
+        p = plan(two.WindowsDir, none, new[] { "save", "-o", @"baru\a.tar", "x" });
+        Ok(p.Args[2] == "/home/dev/dua/baru/a.tar" && p.Folders.Single() == "/home/dev/dua/baru", "folder induk file tujuan dibuat dulu di VM");
+        Ok(Throws(() => plan(two.WindowsDir, none, new[] { "cp", "app:/a", "vendor" })) && Throws(() => plan(two.WindowsDir, none, new[] { "cp", "app:/a", @".git\x" })) && Throws(() => plan(two.WindowsDir, none, new[] { "cp", "app:/a", @"C:\lain" })), "tujuan yang tidak disamakan ditolak, bukan hilang diam-diam");
+        c.Projects.Remove(two);
         p = plan(toko, none, new[] { "ps" });
         Ok(p.Match == null && p.VmPath == "/home/dev", "perintah tanpa folder tidak memakai proyek");
 

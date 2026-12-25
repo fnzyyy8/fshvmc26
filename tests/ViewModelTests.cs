@@ -19,6 +19,12 @@ static partial class Tests
         public void Notify(string m) => Notified.Add(m);
         public string PickFolder(string start) => Folder;
         public bool EditProject(ProjectEditViewModel p) => false;
+        public int[] Picks; public string[] Offered;
+        public int[] PickMany(string title, string[] items)
+        {
+            Offered = items;
+            return Picks;
+        }
         public bool Copy(string t)
         {
             Copied = t;
@@ -57,6 +63,7 @@ static partial class Tests
             Projects(app, ui);
             Log(app, ui);
             await PortView(app);
+            await TwoWayView(app, ui, dir);
             await Jobs(app);
             app.Shutdown();
         }
@@ -113,6 +120,9 @@ static partial class Tests
         own.VmDir = "/home/dev/toko-lain";
         own.SaveCommand.Execute(null);
         Ok(own.Result.NewVmDir, "folder VM yang diganti diperiksa lagi");
+        own.TwoWay = true;
+        own.SaveCommand.Execute(null);
+        Ok(own.Result.TwoWay && !new ProjectConfig().TwoWay, "sinkronisasi dua arah hanya menyala jika dipilih");
         ui.Folder = @"C:\Kode\Toko Saya";
         var b = new ProjectEditViewModel(c, null, ui);
         b.BrowseCommand.Execute(null);
@@ -156,6 +166,59 @@ static partial class Tests
         int before = app.Config.Projects.Count;
         p.RemoveCommand.Execute(null);
         Ok(app.Config.Projects.Count == before && ui.Asked.Last().StartsWith("Lepas Toko"), "lepas proyek bertanya dulu");
+    }
+
+    /// <summary>Pertanyaan penghapusan besar, dan tombol folder dependensi.</summary>
+    static async Task TwoWayView(AppState app, FakeDialogs ui, string dir)
+    {
+        var src = Path.Combine(dir, "dua");
+        Directory.CreateDirectory(src);
+        for (int i = 0; i < 4; i++)
+            File.WriteAllText(Path.Combine(src, "f" + i), "isi");
+        var p = new ProjectConfig { Name = "Dua", WindowsDir = src, VmDir = "/home/dev/dua", Exclude = ".git", FirstCopyOnly = "", UseGitIgnore = true, TwoWay = true };
+        var vm = new global::FakeVm();
+        app.Sync.Files = _ => vm;
+        app.Config.Projects.Add(p);
+        await app.Sync.Full(p, false);
+        vm.Files.Clear();
+        await app.Sync.Full(p, false);
+        ui.Asked.Clear();
+        ui.Notified.Clear();
+        app.WindowVisible = false;
+        app.ReviewDeletes(p);
+        app.ReviewDeletes(p);
+        Ok(ui.Asked.Count == 0 && ui.Notified.Count == 1 && File.Exists(Path.Combine(src, "f0")), "penghapusan besar saat jendela tersembunyi: satu pemberitahuan, belum ada yang dihapus");
+        app.WindowVisible = true;
+        ui.Answer = false;
+        app.ReviewDeletes(p);
+        await app.Sync.Full(p, false);
+        Ok(ui.Asked.Count == 1 && vm.Files.Count == 4, "dijawab tidak: file dikirim kembali ke VM");
+        vm.Files.Clear();
+        await app.Sync.Full(p, false);
+        ui.Answer = true;
+        app.ReviewDeletes(p);
+        await app.Sync.Full(p, false);
+        app.ReviewDeletes(p);
+        Ok(ui.Asked.Count == 2 && !File.Exists(Path.Combine(src, "f0")) && Directory.Exists(new RecoveryStore(app.Config.DataDir).FolderOf(p)), "dijawab ya: file dipindahkan ke cadangan, tidak ditanyakan lagi");
+
+        vm.Put("node_modules/a/i.js", "x");
+        app.ShowStatus(S());
+        var page = new ProjectsViewModel(app);
+        page.SelectKey(NavRow.KeyOf(p));
+        ui.Picks = null;
+        await page.CopyDependenciesCommand.ExecuteAsync(null);
+        Ok(ui.Offered.Single().StartsWith("node_modules") && !Directory.Exists(Path.Combine(src, "node_modules")), "folder dependensi ditawarkan, batal berarti tidak ada yang disalin: " + ui.Offered.Single());
+        ui.Picks = new[] { 0 };
+        app.ShowStatus(S()); // pekerjaan sebelumnya memeriksa VM yang sebenarnya
+        await page.CopyDependenciesCommand.ExecuteAsync(null);
+        Ok(File.Exists(Path.Combine(src, "node_modules", "a", "i.js")), "folder dependensi yang dipilih disalin: " + app.StatusText);
+        app.Config.Projects.Remove(p);
+        app.Sync.Drop(p);
+        app.Sync.Files = _ => null;
+        app.WindowVisible = false;
+        ui.Answer = false;
+        ui.Asked.Clear();
+        ui.Notified.Clear();
     }
 
     static async Task PortView(AppState app)

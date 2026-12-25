@@ -31,6 +31,7 @@ public partial class ProjectEditViewModel : ObservableObject
         FirstCopyOnly = p.FirstCopyOnly;
         UseGitIgnore = p.UseGitIgnore;
         AutoSync = p.AutoSync;
+        TwoWay = p.TwoWay;
         AutoStart = p.AutoStart;
     }
 
@@ -45,6 +46,7 @@ public partial class ProjectEditViewModel : ObservableObject
     [ObservableProperty] public partial string FirstCopyOnly { get; set; }
     [ObservableProperty] public partial bool UseGitIgnore { get; set; }
     [ObservableProperty] public partial bool AutoSync { get; set; }
+    [ObservableProperty] public partial bool TwoWay { get; set; }
     [ObservableProperty] public partial bool AutoStart { get; set; }
     [ObservableProperty] public partial string Error { get; set; }
 
@@ -80,6 +82,7 @@ public partial class ProjectEditViewModel : ObservableObject
         p.FirstCopyOnly = FirstCopyOnly ?? "";
         p.UseGitIgnore = UseGitIgnore;
         p.AutoSync = AutoSync;
+        p.TwoWay = TwoWay;
         p.AutoStart = AutoStart;
         p.NewVmDir |= original == null || p.VmDir != original.VmDir;
         var others = config.Projects.Where(x => x != original).ToList();

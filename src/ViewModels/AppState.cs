@@ -372,10 +372,30 @@ public partial class AppState : ObservableObject
     public async Task SyncProject(ProjectConfig p, bool force)
     {
         var r = await Sync.Full(p, force);
+        if (p.TwoWay)
+            return; // sudah dicatat oleh sinkronisasinya
         Log(p.Name + ": " + r.Sent + " file dikirim ke VM.");
         if (r.Conflicts.Count > 0)
             Log(p.Name + ": " + r.Conflicts.Count + " file tidak ditimpa karena lebih baru di VM: " + string.Join(", ", r.Conflicts.Take(10)));
     }
+
+    /// <summary>Banyak file dihapus di VM: hanya pengguna yang tahu apakah itu disengaja.</summary>
+    public void ReviewDeletes(ProjectConfig p)
+    {
+        var files = Sync.Waiting(p);
+        if (files.Count == 0)
+            return;
+        if (!WindowVisible)
+        {
+            if (reviewTold != files)
+                Notify(files.Count + " file proyek " + p.Name + " dihapus di VM. Buka VM Control untuk memutuskan apakah versi Windows ikut dihapus.");
+            reviewTold = files;
+            return;
+        }
+        Sync.Answer(p, files, Dialogs.Ask(files.Count + " file proyek " + p.Name + " dihapus di VM, misalnya " + string.Join(", ", files.Take(3)) + ".\n\n" +
+            "Hapus juga di Windows? Filenya dipindahkan ke folder cadangan dan disimpan 14 hari.\nPilih No untuk mengirimnya kembali ke VM."));
+    }
+    IReadOnlyList<string> reviewTold;
 
     public List<ContainerInfo> ContainersOf(ProjectConfig p) =>
         Status.Containers.Where(c => p.Owns(c.WorkingDir)).OrderBy(c => c.Name, StringComparer.Ordinal).ToList();

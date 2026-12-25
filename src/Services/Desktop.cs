@@ -9,6 +9,7 @@ public static class Desktop
 {
     /// <summary>Tanpa UseShellExecute, .NET mencoba menjalankan alamat sebagai file.</summary>
     public static void OpenUrl(string url) => Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+    public static void OpenFolder(string path) => Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
     public static void OpenRemoteDesktop() => Process.Start("mstsc.exe", "/v:127.0.0.1:3390");
     public static int MemoryMb => (int)(GC.GetGCMemoryInfo().TotalAvailableMemoryBytes / 1048576);
 }

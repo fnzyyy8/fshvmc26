@@ -13,6 +13,8 @@ public class SyncService : IDisposable
 
     /// <summary>Pengaturan proyek berubah dan perlu disimpan. Dipanggil dari thread lain.</summary>
     public Action Changed = () => { };
+    /// <summary>Hanya diganti oleh tes, yang tidak punya VM.</summary>
+    public Func<ProjectConfig, IVmFiles> Files = _ => null;
 
     public SyncService(SshClient ssh, Action<string> log)
     {
@@ -23,7 +25,7 @@ public class SyncService : IDisposable
     ProjectSync Of(ProjectConfig p)
     {
         if (!syncs.TryGetValue(p, out ProjectSync s))
-            syncs[p] = s = new ProjectSync(ssh, p, log) { Claimed = () => Changed() };
+            syncs[p] = s = new ProjectSync(ssh, p, log, Files(p)) { Claimed = () => Changed() };
         return s;
     }
 
@@ -49,11 +51,21 @@ public class SyncService : IDisposable
         return Task.Run(() => s.Flush(ct));
     }
 
-    /// <summary>Ukuran salinan pertama.</summary>
-    public Task<(int Files, long Bytes)> Measure(ProjectConfig p)
+    /// <summary>File yang dihapus di VM dalam jumlah besar dan menunggu jawaban pengguna.</summary>
+    public IReadOnlyList<string> Waiting(ProjectConfig p) => syncs.TryGetValue(p, out ProjectSync s) ? s.Waiting : new string[0];
+    public void Answer(ProjectConfig p, IReadOnlyList<string> files, bool remove) => Of(p).Answer(files, remove);
+    public string LastConflict(ProjectConfig p) => syncs.TryGetValue(p, out ProjectSync s) ? s.LastConflict : "";
+
+    public Task<List<(string Folder, long Kb)>> Dependencies(ProjectConfig p)
     {
         var s = Of(p);
-        return Task.Run(() => s.Measure());
+        return Task.Run(() => s.Dependencies());
+    }
+
+    public Task<(int Copied, int Same, Dictionary<string, string> Skipped)> CopyDependencies(ProjectConfig p, IReadOnlyList<string> folders, System.Threading.CancellationToken ct)
+    {
+        var s = Of(p);
+        return Task.Run(() => s.CopyDependencies(folders, ct));
     }
 
     /// <summary>Mengirim perubahan file sejak panggilan terakhir.</summary>

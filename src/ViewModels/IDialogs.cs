@@ -7,6 +7,8 @@ public interface IDialogs
     void Notify(string message);
     /// <summary>null jika dibatalkan.</summary>
     string PickFolder(string start);
+    /// <summary>Nomor pilihan yang dicentang, atau null jika dibatalkan.</summary>
+    int[] PickMany(string title, string[] items);
     bool EditProject(ProjectEditViewModel project);
     /// <summary>false jika clipboard sedang dipakai program lain.</summary>
     bool Copy(string text);

@@ -38,6 +38,8 @@ public interface IVmFiles
     /// <param name="scope">null untuk semuanya, atau path beserta isinya.</param>
     /// <param name="prune">Format sama dengan ProjectConfig.Exclude.</param>
     Task<VmListing> List(IReadOnlyCollection<string> scope, IReadOnlyList<string> prune);
+    /// <summary>Folder yang dilewati oleh prune, dengan ukurannya dalam KB.</summary>
+    Task<List<(string Folder, long Kb)>> Folders(IReadOnlyList<string> prune);
     /// <summary>SHA-256. File yang tidak bisa dibaca tidak disertakan.</summary>
     Task<Dictionary<string, string>> Hashes(IReadOnlyList<string> files);
     /// <summary>File yang pasti tidak ada, bukan sekadar tidak bisa dibaca.</summary>
@@ -130,6 +132,18 @@ public class VmFiles : IVmFiles
         return list;
     }
 
+    public async Task<List<(string Folder, long Kb)>> Folders(IReadOnlyList<string> prune)
+    {
+        var found = new List<(string, long)>();
+        if (prune.Count == 0)
+            return found;
+        var match = PruneExpression(prune);
+        var o = await Run("cd " + Shell.Quote(p.VmDir) + " && { find . " + match.Substring(0, match.Length - 3) + "-type d -print0 2>/dev/null | head -z -n 200 | du -skl0 --files0-from=- 2>/dev/null; true; }", 180, "Gagal membaca folder dependensi di VM");
+        foreach (var row in o.Split('\0').Select(r => r.Trim('\n').Split('\t', 2)).Where(r => r.Length == 2 && r[1].StartsWith("./")))
+            found.Add((row[1].Substring(2), long.Parse(row[0], CultureInfo.InvariantCulture)));
+        return found;
+    }
+
     public async Task<Dictionary<string, string>> Hashes(IReadOnlyList<string> files)
     {
         var all = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -199,7 +213,7 @@ public class VmFiles : IVmFiles
             @s = Time::HiRes::lstat($to);
             $say->("OK", $f, sprintf("%.6f", $s[9]));
         }
-        $say->("@@END", "", "");
+        $say->("\@\@END", "", "");
         """;
 
     static byte[] Listed(IEnumerable<KeyValuePair<string, FileEntry>> files) =>

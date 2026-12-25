@@ -54,9 +54,9 @@ Yang belum bisa:
 
 | Belum ada | Sementara ini |
 | --- | --- |
-| File buatan container muncul di Windows | File tetap di VM |
-| `docker cp` dari container ke Windows, `save -o`, `export -o`, `load -i` | Ditolak dengan pesan yang jelas |
-| Folder proyek bisa ditulis container non-root | Tergantung image |
+| File buatan container muncul di Windows | File tetap di VM, kecuali pilihan uji coba di bawah dinyalakan |
+| `docker cp` dari container ke Windows, `save -o`, `export -o` | Ditolak dengan pesan yang jelas, kecuali pilihan yang sama dinyalakan |
+| Folder proyek bisa ditulis container non-root | Tergantung image, kecuali pilihan yang sama dinyalakan |
 
 ## Sinkronisasi
 
@@ -65,6 +65,17 @@ Yang belum bisa:
 - File yang Anda simpan di Windows saat aplikasi berjalan langsung menggantikan versi di VM.
 - File yang dihapus di Windows ikut dihapus di VM. Tanpa pilihan **Lewati folder yang ada di .gitignore**, itu hanya terjadi jika aplikasi sedang berjalan.
 - Dengan pilihan itu, folder yang diabaikan `.gitignore` tidak disalin, sedangkan file seperti `.env` tetap disalin. Pilihan ini menyala untuk proyek yang didaftarkan lewat terminal.
+
+### Dua arah (uji coba)
+
+Nyalakan per proyek lewat **Ubah**, pilihan **Ambil juga perubahan dari VM ke folder Windows**. Bawaannya mati, dan aturan satu arah di atas tetap berlaku untuk proyek lain.
+
+- File yang dibuat, diubah, atau dihapus container ikut berubah di Windows, dan sudah ada saat perintah dockernya selesai.
+- Jika file yang sama berubah di dua sisi, satu versi dipakai dan versi lainnya disimpan di folder cadangan. Buka lewat **Buka folder cadangan**. Isinya dihapus setelah 14 hari.
+- Jika banyak file hilang di VM, versi Windows tidak dihapus sebelum Anda menjawab pertanyaannya.
+- Tautan (symlink), folder kosong, dan nama yang tidak didukung Windows tidak disamakan.
+- Folder yang dilewati, misalnya `vendor` atau `node_modules`, bisa disalin sekali lewat **Ambil folder dependensi** supaya IDE bisa membacanya.
+- Semua pengguna di dalam VM bisa menulis di folder proyek itu, supaya container tanpa root juga bisa.
 
 ## Perlu diketahui
 

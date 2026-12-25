@@ -13,6 +13,10 @@ public class DockerCommandLine
     public bool ChangesContainers;
     /// <summary>Container yang dinyalakan tetap berjalan setelah perintahnya selesai.</summary>
     public bool LeavesRunning;
+    /// <summary>Container bisa membuat atau mengubah file proyek.</summary>
+    public bool MayWriteFiles;
+    /// <summary>Path Windows, seperti yang diketik, yang akan ditulis perintah ini.</summary>
+    public List<string> Outputs = new List<string>();
     /// <summary>Nilai -f milik compose, seperti yang diketik.</summary>
     public List<string> ComposeFiles = new List<string>();
     /// <summary>Nama dari -e NAMA tanpa nilai.</summary>
@@ -34,6 +38,7 @@ public class DockerCommandLine
     static readonly HashSet<string> ComposeRunFlags = Set("-d -i -t -T -P -q --detach --interactive --tty --no-TTY --no-tty --build --rm --no-deps --quiet --quiet-pull --quiet-build --remove-orphans --service-ports --use-aliases --help");
     static readonly HashSet<string> ComposeExecFlags = Set("-d -i -t -T --detach --interactive --tty --no-TTY --no-tty --privileged --help");
     static readonly HashSet<string> Changing = Set("up down stop start restart rm kill run");
+    static readonly HashSet<string> Writing = Set("up down stop start restart kill run exec cp save export");
     static readonly string[] Remote = { "https://", "http://", "git://", "ssh://", "oci://", "git@", "github.com/" };
 
     DockerCommandLine(IReadOnlyList<string> args) { this.args = args.ToList(); }
@@ -70,6 +75,7 @@ public class DockerCommandLine
         if (command == "buildx" && At(i) == "build" || command == "image" && (At(i) == "build" || At(i) == "save" || At(i) == "load")
             || command == "builder" && At(i) == "build" || command == "container")
             command = At(i++);
+        MayWriteFiles = Writing.Contains(command);
         ChangesContainers = Changing.Contains(command) && command != "up" && command != "down";
         LeavesRunning = ChangesContainers && Leaves(command, i);
         switch (command)
@@ -98,9 +104,10 @@ public class DockerCommandLine
             case "load":
                 Options(i, n => n == "-o" || n == "--output" || n == "-i" || n == "--input" || n == "--platform", (o, v, at) =>
                 {
-                    if (o != "--platform")
-                        throw new InvalidOperationException("docker " + command + " " + o + " " + v.Text + " belum didukung, karena filenya akan berada di VM, bukan di Windows. " +
-                            (command == "load" ? "Kirim isinya lewat pipa: docker load < " : "Alihkan keluarannya di Command Prompt: docker " + command + " ... > ") + v.Text);
+                    if (command == "load" && (o == "-i" || o == "--input"))
+                        Local(at, v);
+                    else if (o != "--platform")
+                        Output(at, v);
                 }, _ => { });
                 break;
         }
@@ -118,6 +125,7 @@ public class DockerCommandLine
         var command = At(i++);
         NeedsProject = command != "" && command != "version" && command != "ls" && command != "help";
         ChangesContainers = Changing.Contains(command);
+        MayWriteFiles = Writing.Contains(command);
         LeavesRunning = Leaves(command, i);
         if (command == "run")
             Options(i, n => !ComposeRunFlags.Contains(n), (o, v, at) =>
@@ -169,7 +177,7 @@ public class DockerCommandLine
             return; // docker sendiri yang menjelaskan kesalahannya
         var target = args[paths[1]];
         if (target != "-" && !InContainer(target))
-            throw new InvalidOperationException("Menyalin dari container ke Windows (" + target + ") belum didukung. Tampilkan isinya dengan docker exec, misalnya: docker exec NAMA cat FILE");
+            Output(paths[1], new Value("", target));
         if (!InContainer(args[paths[0]]))
             Local(paths[0], new Value("", args[paths[0]]));
     }
@@ -191,6 +199,13 @@ public class DockerCommandLine
             return;
         NeedsProject = true;
         edits[at] = toVm => v.Prefix + toVm(v.Text);
+    }
+
+    /// <summary>Path di Windows yang akan ditulis. Docker menulisnya di VM, lalu sinkronisasi membawanya ke Windows.</summary>
+    void Output(int at, Value v)
+    {
+        Outputs.Add(v.Text);
+        Local(at, v);
     }
 
     /// <summary>asal:tujuan[:opsi]. Nama volume dan path Linux dibiarkan.</summary>

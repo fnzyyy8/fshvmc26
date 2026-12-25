@@ -47,8 +47,45 @@ public partial class ProjectSync
                 fromVm[f] = (fromVm.TryGetValue(f, out var was) ? was.First : now, now);
     }
 
+    VmWatcher vmWatcher;
+    string watched = "";
+    GitIgnore watchedRules;
+    /// <summary>Diganti oleh tes, yang tidak punya VM.</summary>
+    public Func<List<string>, Action<string>, Action, VmWatcher> StartWatcher;
+
+    /// <summary>Tanpa pemantau, dibandingkan seluruhnya tiap menit.</summary>
+    void WatchVm()
+    {
+        if (StartWatcher == null)
+            return;
+        if (P.UseGitIgnore && git == null)
+            LoadRules();
+        if (vmWatcher != null && !vmWatcher.Ended && watchedRules == git)
+            return;
+        var prune = Prune(exclude.Concat(firstOnly).Append(".git").ToList());
+        var key = string.Join("\n", prune);
+        if (vmWatcher != null && !vmWatcher.Ended && key == watched)
+        {
+            watchedRules = git;
+            return;
+        }
+        if (vmWatcher != null && vmWatcher.Ended)
+        {
+            if (vmWatcher.Started > DateTime.UtcNow.AddMinutes(-1))
+                return;
+            needFull = true;
+        }
+        vmWatcher?.Dispose();
+        watched = key;
+        watchedRules = git;
+        // Perubahan sebelum pemantaunya siap tidak dilaporkan, jadi setelah siap semuanya dibandingkan sekali.
+        vmWatcher = StartWatcher(prune, f => VmChanged(new[] { f }), () => needFull = true);
+    }
+
     async Task PumpBoth()
     {
+        if (record.Open)
+            WatchVm();
         List<string> due;
         lock (pending)
         {
@@ -97,7 +134,8 @@ public partial class ProjectSync
                 State = "Membandingkan file...";
             }
             await Claim(force);
-            LoadRules();
+            if (scope == null || git == null)
+                LoadRules(); // perubahan .gitignore selalu memicu perbandingan penuh
             var res = await Round(scope, force);
             Report(res);
             return res;
@@ -185,7 +223,7 @@ public partial class ProjectSync
         foreach (var f in of(SyncAction.None).Where(f => !res.Skipped.ContainsKey(f) && !res.Missed.Contains(f)))
             if (local.TryGetValue(f, out FileEntry l) && remote.TryGetValue(f, out FileEntry r))
             {
-                if (record.Files.TryGetValue(f, out FileEntry was) && SyncPlan.SameLocal(was, l) && was.VmMtime == r.Mtime)
+                if (record.Files.TryGetValue(f, out FileEntry was) && SyncPlan.SameLocal(was, l) && SyncPlan.SameInVm(was, r))
                     continue;
                 record.Files[f] = new FileEntry { Size = l.Size, Mtime = l.Mtime, VmMtime = r.Mtime };
                 dirty = true;
@@ -289,6 +327,69 @@ public partial class ProjectSync
             record.Save();
         }
         return res;
+    }
+
+    /// <summary>File di folder ini tidak pernah disamakan, jadi hasil perintah docker di sana tidak akan muncul di Windows.</summary>
+    public static bool NotSynced(ProjectConfig p, string rel)
+    {
+        var skip = ProjectConfig.Split(p.Exclude).Concat(ProjectConfig.Split(p.FirstCopyOnly)).ToList();
+        return InGit(rel) || Matches(rel, skip) || p.UseGitIgnore && GitIgnore.Load(p.WindowsDir) is GitIgnore g && (g.SkipsFolder(Parent(rel)) || Directory.Exists(Path.Combine(p.WindowsDir, rel.Replace('/', '\\'))) && g.SkipsFolder(rel));
+    }
+
+    // ---------- folder dependensi ----------
+
+    /// <summary>Folder yang tidak disamakan dan ada di VM, dengan ukurannya dalam KB.</summary>
+    public async Task<List<(string Folder, long Kb)>> Dependencies()
+    {
+        Guard();
+        LoadRules();
+        return (await vm.Folders(Prune(exclude))).Where(f => !InGit(f.Folder)).OrderBy(f => f.Folder, StringComparer.Ordinal).ToList();
+    }
+
+    /// <summary>Menyalin folder itu sekali ke Windows, untuk dibaca IDE. Tidak ada yang dihapus, dan foldernya tetap tidak disamakan.</summary>
+    public async Task<(int Copied, int Same, Dictionary<string, string> Skipped)> CopyDependencies(IReadOnlyList<string> folders, System.Threading.CancellationToken ct)
+    {
+        Guard();
+        await gate.WaitAsync(ct);
+        try
+        {
+            LoadRules();
+            var allowed = folders.Where(f => Skipped(f, exclude) || git != null && git.SkipsFolder(f)).ToList();
+            if (allowed.Count == 0)
+                return (0, 0, new Dictionary<string, string>());
+            State = "Mengambil folder dependensi...";
+            var list = await vm.List(allowed, new[] { ".git" });
+            var skipped = list.Links.ToDictionary(f => f, f => "tautan (symlink) di VM", StringComparer.Ordinal);
+            foreach (var f in WindowsNames.Collisions(new string[0], list.Files.Keys))
+                skipped[f] = "namanya hanya berbeda huruf besar-kecil dari file lain";
+            var want = new Dictionary<string, FileEntry>(StringComparer.Ordinal);
+            int same = 0;
+            await Task.Run(() =>
+            {
+                foreach (var f in list.Files.Where(f => !skipped.ContainsKey(f.Key)))
+                {
+                    var now = WindowsNames.Problem(f.Key) == null ? VmReader.EntryOf(Local(f.Key)) : null;
+                    if (now != null && now.Size == f.Value.Size && Math.Abs(now.Mtime - f.Value.Mtime) < 0.001)
+                        same++;
+                    else
+                        want[f.Key] = now;
+                }
+            });
+            int copied = 0;
+            if (want.Count > 0)
+                await vm.Pull(want.Keys.ToList(), async tar =>
+                {
+                    var r = await new VmReader(Src, () => false).Read(tar, want, (name, path, now) => { }, ct);
+                    copied = r.Done.Count;
+                    foreach (var s in r.Skipped)
+                        skipped[s.Key] = s.Value;
+                    foreach (var f in want.Keys.Where(f => !r.Done.ContainsKey(f) && !skipped.ContainsKey(f)))
+                        skipped[f] = r.Later.Contains(f) ? "sedang dikunci program lain" : "tidak bisa dibaca di VM";
+                });
+            State = "Sinkron " + DateTime.Now.ToString("HH:mm:ss");
+            return (copied, same, skipped);
+        }
+        finally { gate.Release(); }
     }
 
     void ListLocal(IReadOnlyCollection<string> scope, List<string> skip, Dictionary<string, FileEntry> into, HashSet<string> folders)

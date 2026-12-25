@@ -152,6 +152,8 @@ public class CliHost : IDisposable
             var before = DockerPorts.Of(app.Status.Containers);
             int code = await Execute(plan, q.Tty, inbox, send, ct);
             var refresh = plan.Command.ChangesContainers ? app.Refresh(false, true) : Task.CompletedTask;
+            if (plan.Command.MayWriteFiles)
+                await FetchFiles(plan.Match?.Project ?? app.Config.Projects.FirstOrDefault(x => ProjectFinder.ToVm(x, q.Cwd) != null), info, ct);
             if (code == 0 && plan.Command.LeavesRunning)
                 await ShowAddresses(plan.Match?.Project, before, refresh, info);
             await send(new CliMessage { Type = "done", Code = code });
@@ -212,8 +214,36 @@ public class CliHost : IDisposable
             info(r.Conflicts.Count + " file di VM lebih baru dan tidak ditimpa: " + Some(r.Conflicts));
         if (r.Kept.Count > 0)
             info(r.Kept.Count + " file sudah dihapus di Windows, tetapi dibiarkan di VM karena berubah di sana: " + Some(r.Kept));
+        Explain(p, r, info);
         if (r.CrlfScripts.Count > 0)
             info("Skrip berakhiran baris Windows (CRLF) sering gagal di Linux: " + Some(r.CrlfScripts) + ". Tambahkan \"*.sh text eol=lf\" ke .gitattributes.");
+    }
+
+    /// <summary>File buatan container sudah ada di Windows saat perintahnya selesai. Kode keluar perintahnya tidak terpengaruh.</summary>
+    async Task FetchFiles(ProjectConfig p, Action<string> info, CancellationToken ct)
+    {
+        if (p == null || !p.TwoWay || !p.AutoSync)
+            return;
+        try
+        {
+            Explain(p, await app.Sync.Flush(p, ct), info);
+        }
+        catch (Exception e) when (!(e is OperationCanceledException))
+        {
+            info("Perintahnya selesai, tetapi file dari VM belum bisa diambil: " + e.Message + " Akan dicoba lagi.");
+        }
+    }
+
+    static void Explain(ProjectConfig p, SyncResult r, Action<string> info)
+    {
+        if (r.TwoVersions.Count > 0)
+            info(r.TwoVersions.Count + " file berubah di Windows dan di VM. Satu versi dipakai, yang lain ada di folder cadangan proyek " + p.Name + ": " + Some(r.TwoVersions));
+        if (r.Recovered.Count > 0)
+            info(r.Recovered.Count + " file dihapus di VM, jadi versi Windows dipindahkan ke folder cadangan: " + Some(r.Recovered));
+        if (r.Waiting.Count > 0)
+            info(r.Waiting.Count + " file dihapus di VM tetapi masih ada di Windows. Jawab pertanyaannya di jendela VM Control.");
+        if (r.Skipped.Count > 0)
+            info(r.Skipped.Count + " file tidak disamakan: " + Some(r.Skipped.Select(s => s.Key + " (" + s.Value + ")").ToList()));
     }
 
     static string Some(List<string> names) => string.Join(", ", names.Take(5)) + (names.Count > 5 ? ", dan " + (names.Count - 5) + " lainnya" : "");
@@ -222,18 +252,18 @@ public class CliHost : IDisposable
 
     static string PidFile(string id) => "/tmp/vmcontrol-" + id + ".pid";
 
-    public static string Script(string vmPath, IEnumerable<string> args, IReadOnlyDictionary<string, string> env, string id)
+    public static string Script(string vmPath, IEnumerable<string> args, IReadOnlyDictionary<string, string> env, string id, IEnumerable<string> folders = null)
     {
         var dir = Shell.Quote(vmPath);
         return "echo $$ > " + PidFile(id) + "\n" +
-            "mkdir -p " + dir + " && cd " + dir + " && exec env " + string.Concat(env.Select(e => Shell.Quote(e.Key + "=" + e.Value) + " ")) +
+            "mkdir -p " + string.Join(" ", (folders ?? new string[0]).Select(Shell.Quote).Prepend(dir)) + " && cd " + dir + " && exec env " + string.Concat(env.Select(e => Shell.Quote(e.Key + "=" + e.Value) + " ")) +
             "docker " + string.Join(" ", args.Select(Shell.Quote));
     }
 
     async Task<int> Execute(CliPlan plan, bool tty, Channel<CliMessage> inbox, Func<CliMessage, Task> send, CancellationToken ct)
     {
         var id = Guid.NewGuid().ToString("N").Substring(0, 12);
-        var script = Script(plan.VmPath, plan.Args, plan.Env, id);
+        var script = Script(plan.VmPath, plan.Args, plan.Env, id, plan.Folders);
         // Pilihan pertama yang dipakai ssh, jadi pesan "Connection closed" tidak muncul setelah tiap perintah.
         var arguments = "-o LogLevel=ERROR " + app.Ssh.Options(true) + (tty ? " -t " : " -T ") + app.Ssh.Target + " " +
             (tty ? SshClient.TerminalCommand(script) : SshClient.RemoteCommand(script, false));

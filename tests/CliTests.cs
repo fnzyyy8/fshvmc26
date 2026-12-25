@@ -127,8 +127,14 @@ static partial class Tests
             Ok(got == (t.Out ?? t.In) && project == t.Project, "docker " + t.In + " => " + got + (project ? " (proyek)" : ""));
         }
         Ok(Throws(() => T("run", "-v", @"D:\lain:/app", "x")), "volume di luar proyek ditolak");
-        Ok(Throws(() => T("cp", "app:/tmp/a", ".")) && Throws(() => T("save", "-o", "a.tar", "x")) && Throws(() => T("load", "-i", "a.tar")), "keluaran ke Windows ditolak, bukan hilang di VM");
-        Ok(Throws(() => T("compose", "cp", "app:/a", "b")) && Throws(() => T("image", "save", "--output=a.tar", "x")) && Throws(() => T("export", "-oa.tar", "x")) && Throws(() => T("cp", "app:/a", "/tmp/a")), "bentuk lain dari keluaran ke Windows ditolak");
+        Func<string[], string> outputs = a => string.Join(",", DockerCommandLine.Parse(a).Outputs);
+        Ok(outputs(new[] { "cp", "app:/tmp/a", "." }) == "." && outputs(new[] { "save", "-o", "a.tar", "x" }) == "a.tar" && outputs(new[] { "compose", "cp", "app:/a", @"sub\b" }) == @"sub\b"
+            && outputs(new[] { "image", "save", "--output=a.tar", "x" }) == "a.tar" && outputs(new[] { "export", "-oa.tar", "x" }) == "a.tar", "keluaran ke Windows dikenali");
+        Ok(T("image", "save", @"--output=k\a.tar", "x") == "image save --output=k/a.tar x" && T("load", "-i", @"k\a.tar") == "load -i k/a.tar" && outputs(new[] { "load", "-i", "a.tar" }) == ""
+            && outputs(new[] { "cp", "a.txt", "app:/x" }) == "" && outputs(new[] { "cp", "app:/a", "-" }) == "", "path keluaran dan load -i diterjemahkan");
+        Ok(Throws(() => T("cp", "app:/a", "/tmp/a")), "keluaran ke path di luar proyek ditolak");
+        Ok(DockerCommandLine.Parse(new[] { "compose", "exec", "-T", "app", "touch", "x" }).MayWriteFiles && DockerCommandLine.Parse(new[] { "run", "x" }).MayWriteFiles
+            && !DockerCommandLine.Parse(new[] { "compose", "ps" }).MayWriteFiles && !DockerCommandLine.Parse(new[] { "logs", "a" }).MayWriteFiles, "perintah yang bisa menghasilkan file");
         Ok(DockerCommandLine.Parse(new[] { "compose", "down" }).ChangesContainers && !DockerCommandLine.Parse(new[] { "compose", "logs", "-f" }).ChangesContainers, "perintah yang mengubah container");
         Ok(DockerCommandLine.Parse(new[] { "rm", "-f", "a" }).ChangesContainers && DockerCommandLine.Parse(new[] { "container", "stop", "a" }).ChangesContainers && !DockerCommandLine.Parse(new[] { "ps" }).ChangesContainers, "perintah container biasa");
         Ok(DockerCommandLine.Parse(new[] { "run", "-e", "TOKEN", "-e", "A=1", "x" }).EnvNames.Single() == "TOKEN", "variabel tanpa nilai");
