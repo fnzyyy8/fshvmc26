@@ -23,20 +23,20 @@
       </ItemsControl.ItemTemplate>
     </ItemsControl>
     <WrapPanel DockPanel.Dock="Top" Margin="0,6,0,14">
-      <ui:Button Command="{Binding TerminalCommand}">Terminal VM</ui:Button>
-      <ui:Button Command="{Binding RootTerminalCommand}">Terminal root</ui:Button>
-      <ui:Button Command="{Binding PortainerCommand}" Visibility="{Binding HasExtras, Converter={StaticResource Show}}">Portainer</ui:Button>
-      <ui:Button Command="{Binding RemoteDesktopCommand}" Visibility="{Binding HasExtras, Converter={StaticResource Show}}">Desktop Ubuntu</ui:Button>
+      <ui:Button Command="{Binding TerminalCommand}" Content="{v:Text VmTerminal}"/>
+      <ui:Button Command="{Binding RootTerminalCommand}" Content="{v:Text RootTerminal}"/>
+      <ui:Button Command="{Binding PortainerCommand}" Visibility="{Binding HasExtras, Converter={StaticResource Show}}" Content="{v:Text Portainer}"/>
+      <ui:Button Command="{Binding RemoteDesktopCommand}" Visibility="{Binding HasExtras, Converter={StaticResource Show}}" Content="{v:Text UbuntuDesktop}"/>
     </WrapPanel>
     <TabControl SelectedIndex="{Binding SelectedTab}" Padding="0,12,0,0">
-      <TabItem Header="Aktivitas">
+      <TabItem Header="{v:Text Activity}">
         <TextBox v:LogText.Source="{Binding Activity}" Style="{DynamicResource Log}"/>
       </TabItem>
-      <TabItem Header="Log sistem">
+      <TabItem Header="{v:Text SystemLog}">
         <DockPanel>
           <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
-            <CheckBox DockPanel.Dock="Right" IsChecked="{Binding Follow}" Margin="12,0,0,0">Perbarui otomatis</CheckBox>
-            <ui:Button Command="{Binding LoadLogCommand}" DockPanel.Dock="Right" Margin="8,0,0,0">Muat ulang</ui:Button>
+            <CheckBox DockPanel.Dock="Right" IsChecked="{Binding Follow}" Margin="12,0,0,0" Content="{v:Text AutoRefresh}"/>
+            <ui:Button Command="{Binding LoadLogCommand}" DockPanel.Dock="Right" Margin="8,0,0,0" Content="{v:Text Reload}"/>
             <ComboBox ItemsSource="{Binding LogSources}" SelectedItem="{Binding LogSource}"/>
           </DockPanel>
           <TextBox v:LogText.Source="{Binding SystemLog}" Style="{DynamicResource Log}"/>

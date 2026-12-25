@@ -12,6 +12,7 @@ using System.Windows.Automation.Provider;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 using VmControl;
 
 static partial class Tests
@@ -156,6 +157,12 @@ static partial class Tests
                 body.DataContext = main;
                 body.Height = 700;
                 var tabs = window.Tabs;
+                var header = (string)((TabItem)tabs.Items[0]).Header;
+                Lang.Use(Language.English);
+                window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                Ok(header == "Proyek" && (string)((TabItem)tabs.Items[0]).Header == "Projects", "menu berganti bahasa di jendela yang sama: " + ((TabItem)tabs.Items[0]).Header);
+                Lang.Use(Language.Indonesian);
+                window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
                 for (int i = 0; i < tabs.Items.Count; i++)
                 {
                     tabs.SelectedIndex = i;

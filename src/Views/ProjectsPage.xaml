@@ -9,8 +9,8 @@
     <Border Style="{DynamicResource Card}" Padding="8">
       <DockPanel>
         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
-          <ui:Button Command="{Binding AddCommand}" DockPanel.Dock="Right" Margin="8,0,0,0" Icon="{ui:SymbolIcon Add24}">Tambah</ui:Button>
-          <ui:TextBox Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="Cari..." Icon="{ui:SymbolIcon Search24}" ToolTip="Cari proyek atau container"/>
+          <ui:Button Command="{Binding AddCommand}" DockPanel.Dock="Right" Margin="8,0,0,0" Icon="{ui:SymbolIcon Add24}" Content="{v:Text Add}"/>
+          <ui:TextBox Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="{v:Text SearchHint}" Icon="{ui:SymbolIcon Search24}" ToolTip="{v:Text SearchTip}"/>
         </DockPanel>
         <TextBlock Text="{Binding EmptyText}" DockPanel.Dock="Top" Style="{DynamicResource Hint}" Margin="4,0"/>
         <ListBox x:Name="Nav" ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}" PreviewKeyDown="OnNavKey"
@@ -89,30 +89,30 @@
       <TextBlock Text="{Binding Subtitle}" DockPanel.Dock="Top" Style="{DynamicResource Hint}" Margin="22,2,0,10"/>
       <WrapPanel Visibility="{Binding HasProject, Converter={StaticResource Show}}" DockPanel.Dock="Top" Margin="0,0,0,0">
         <ui:Button CommandParameter="{x:Static v:ComposeCommand.Up}" Command="{Binding RunComposeCommand}"
-                Style="{DynamicResource Primary}" Margin="0,0,8,8" Icon="{ui:SymbolIcon Play24}">Jalankan</ui:Button>
-        <ui:Button CommandParameter="{x:Static v:ComposeCommand.Stop}" Command="{Binding RunComposeCommand}" Margin="0,0,8,8" Icon="{ui:SymbolIcon Stop24}">Stop</ui:Button>
-        <ui:Button CommandParameter="{x:Static v:ComposeCommand.Restart}" Command="{Binding RunComposeCommand}" Margin="0,0,8,8" Icon="{ui:SymbolIcon ArrowClockwise24}">Restart</ui:Button>
-        <ui:Button CommandParameter="{x:Static v:ComposeCommand.Build}" Command="{Binding RunComposeCommand}" Margin="0,0,8,8">Build ulang</ui:Button>
-        <ui:Button CommandParameter="{StaticResource False}" Command="{Binding SyncCommand}" Margin="0,0,8,8">Sinkronkan</ui:Button>
-        <ui:Button CommandParameter="{StaticResource True}" Command="{Binding SyncCommand}" Margin="0,0,8,8">Timpa VM</ui:Button>
-        <ui:Button Command="{Binding TerminalCommand}" Margin="0,0,8,8" Icon="{ui:SymbolIcon WindowConsole20}">Terminal</ui:Button>
+                Style="{DynamicResource Primary}" Margin="0,0,8,8" Icon="{ui:SymbolIcon Play24}" Content="{v:Text Run}"/>
+        <ui:Button CommandParameter="{x:Static v:ComposeCommand.Stop}" Command="{Binding RunComposeCommand}" Margin="0,0,8,8" Icon="{ui:SymbolIcon Stop24}" Content="{v:Text Stop}"/>
+        <ui:Button CommandParameter="{x:Static v:ComposeCommand.Restart}" Command="{Binding RunComposeCommand}" Margin="0,0,8,8" Icon="{ui:SymbolIcon ArrowClockwise24}" Content="{v:Text Restart}"/>
+        <ui:Button CommandParameter="{x:Static v:ComposeCommand.Build}" Command="{Binding RunComposeCommand}" Margin="0,0,8,8" Content="{v:Text Rebuild}"/>
+        <ui:Button CommandParameter="{StaticResource False}" Command="{Binding SyncCommand}" Margin="0,0,8,8" Content="{v:Text SyncNow}"/>
+        <ui:Button CommandParameter="{StaticResource True}" Command="{Binding SyncCommand}" Margin="0,0,8,8" Content="{v:Text OverwriteVm}"/>
+        <ui:Button Command="{Binding TerminalCommand}" Margin="0,0,8,8" Icon="{ui:SymbolIcon WindowConsole20}" Content="{v:Text Terminal}"/>
         <ui:Button Command="{Binding CopyDependenciesCommand}" Margin="0,0,8,8"
-                ToolTip="Menyalin folder seperti vendor atau node_modules sekali dari VM, supaya IDE bisa membacanya.">Ambil folder dependensi</ui:Button>
+                ToolTip="{v:Text CopyDependenciesTip}" Content="{v:Text CopyDependencies}"/>
         <ui:Button Command="{Binding OpenRecoveryCommand}" Margin="0,0,8,8"
-                ToolTip="Versi file yang diganti atau dihapus oleh sinkronisasi. Disimpan 14 hari.">Buka folder cadangan</ui:Button>
-        <ui:Button Command="{Binding EditSelectedCommand}" Margin="0,0,8,8">Ubah</ui:Button>
+                ToolTip="{v:Text OpenRecoveryTip}" Content="{v:Text OpenRecovery}"/>
+        <ui:Button Command="{Binding EditSelectedCommand}" Margin="0,0,8,8" Content="{v:Text Edit}"/>
         <ui:Button CommandParameter="{x:Static v:ComposeCommand.Down}" Command="{Binding RunComposeCommand}"
-                Style="{DynamicResource Danger}" Margin="0,0,8,8">Hapus container</ui:Button>
-        <ui:Button Command="{Binding RemoveCommand}" Style="{DynamicResource Danger}" Margin="0,0,8,8">Lepas dari daftar</ui:Button>
+                Style="{DynamicResource Danger}" Margin="0,0,8,8" Content="{v:Text DeleteContainers}"/>
+        <ui:Button Command="{Binding RemoveCommand}" Style="{DynamicResource Danger}" Margin="0,0,8,8" Content="{v:Text RemoveFromList}"/>
       </WrapPanel>
       <WrapPanel Visibility="{Binding HasContainer, Converter={StaticResource Show}}" DockPanel.Dock="Top" Margin="0,0,0,8">
         <ui:Button CommandParameter="{x:Static v:ContainerCommand.Start}" Command="{Binding RunContainerCommand}"
-                Style="{DynamicResource Primary}" Icon="{ui:SymbolIcon Play24}">Start</ui:Button>
-        <ui:Button CommandParameter="{x:Static v:ContainerCommand.Stop}" Command="{Binding RunContainerCommand}" Icon="{ui:SymbolIcon Stop24}">Stop</ui:Button>
-        <ui:Button CommandParameter="{x:Static v:ContainerCommand.Restart}" Command="{Binding RunContainerCommand}" Icon="{ui:SymbolIcon ArrowClockwise24}">Restart</ui:Button>
-        <ui:Button Command="{Binding OpenShellCommand}">Shell</ui:Button>
+                Style="{DynamicResource Primary}" Icon="{ui:SymbolIcon Play24}" Content="{v:Text Start}"/>
+        <ui:Button CommandParameter="{x:Static v:ContainerCommand.Stop}" Command="{Binding RunContainerCommand}" Icon="{ui:SymbolIcon Stop24}" Content="{v:Text Stop}"/>
+        <ui:Button CommandParameter="{x:Static v:ContainerCommand.Restart}" Command="{Binding RunContainerCommand}" Icon="{ui:SymbolIcon ArrowClockwise24}" Content="{v:Text Restart}"/>
+        <ui:Button Command="{Binding OpenShellCommand}" Content="{v:Text Shell}"/>
         <ui:Button CommandParameter="{x:Static v:ContainerCommand.Remove}" Command="{Binding RunContainerCommand}"
-                Style="{DynamicResource Danger}">Hapus</ui:Button>
+                Style="{DynamicResource Danger}" Content="{v:Text Delete}"/>
       </WrapPanel>
       <ItemsControl ItemsSource="{Binding Ports}" DockPanel.Dock="Top" Focusable="False">
         <ItemsControl.ItemsPanel>
@@ -127,7 +127,7 @@
                       Command="{Binding DataContext.OpenLinkCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                       Style="{DynamicResource Primary}" Padding="8,2" Margin="0"/>
               <TextBox x:Name="Plain" Text="{Binding Text, Mode=OneWay}" Style="{DynamicResource Plain}" VerticalAlignment="Center" Visibility="Collapsed"
-                       ToolTip="Bukan alamat web. Salin untuk dipakai di program lain, misalnya aplikasi database."/>
+                       ToolTip="{v:Text NotWebTip}"/>
               <TextBlock x:Name="Trouble" Text="{Binding Problem}" Foreground="{DynamicResource SystemFillColorCriticalBrush}" TextWrapping="Wrap" MaxWidth="700"
                          Visibility="Collapsed"/>
             </Grid>
@@ -145,15 +145,15 @@
         </ItemsControl.ItemTemplate>
       </ItemsControl>
       <TabControl SelectedIndex="{Binding SelectedTab}" Padding="0,12,0,0">
-        <TabItem Header="Log">
+        <TabItem Header="{v:Text Log}">
           <DockPanel>
             <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
               <ui:Button CommandParameter="{Binding SelectedItems, ElementName=LogList}" Command="{Binding Log.CopyCommand}"
-                      DockPanel.Dock="Right" Margin="0" ToolTip="Menyalin baris yang dipilih, atau semua yang tampil">Salin</ui:Button>
-              <CheckBox DockPanel.Dock="Right" IsChecked="{Binding Log.Follow}" Margin="12,0">Ikuti</CheckBox>
+                      DockPanel.Dock="Right" Margin="0" ToolTip="{v:Text CopyLogTip}" Content="{v:Text Copy}"/>
+              <CheckBox DockPanel.Dock="Right" IsChecked="{Binding Log.Follow}" Margin="12,0" Content="{v:Text Follow}"/>
               <TextBlock Text="{Binding Log.Note}" DockPanel.Dock="Right" Style="{DynamicResource Hint}"
                          VerticalAlignment="Center" Margin="12,0,0,0"/>
-              <ui:TextBox Text="{Binding Log.Search, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="Cari di log..." Icon="{ui:SymbolIcon Search24}"/>
+              <ui:TextBox Text="{Binding Log.Search, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="{v:Text SearchLogHint}" Icon="{ui:SymbolIcon Search24}"/>
             </DockPanel>
             <ListBox x:Name="LogList" ItemsSource="{Binding Log.Lines}" v:FollowTail.Follow="{Binding Log.Follow}"
                      Style="{DynamicResource PlainList}" ItemContainerStyle="{DynamicResource LogItem}" Background="#17202B"
@@ -173,7 +173,7 @@
             </ListBox>
           </DockPanel>
         </TabItem>
-        <TabItem Header="Info">
+        <TabItem Header="{v:Text Info}">
           <ScrollViewer VerticalScrollBarVisibility="Auto">
             <ItemsControl ItemsSource="{Binding Info}" Focusable="False">
               <ItemsControl.ItemTemplate>
@@ -189,18 +189,18 @@
             </ItemsControl>
           </ScrollViewer>
         </TabItem>
-        <TabItem Header="Pemakaian">
+        <TabItem Header="{v:Text Usage}">
           <DockPanel>
             <TextBlock Text="{Binding UsageNote}" DockPanel.Dock="Top" Style="{DynamicResource Hint}" Margin="0,0,0,8"/>
             <DataGrid ItemsSource="{Binding Usage}" SelectionMode="Single">
               <DataGrid.Columns>
-                <DataGridTextColumn Header="Container" Binding="{Binding Name}" Width="1.2*"/>
+                <DataGridTextColumn Header="{v:Text Container}" Binding="{Binding Name}" Width="1.2*"/>
                 <DataGridTextColumn Header="CPU" Binding="{Binding Cpu}" Width="0.6*"/>
                 <DataGridTextColumn Header="RAM" Binding="{Binding Mem}" Width="1.6*"/>
                 <DataGridTextColumn Header="RAM %" Binding="{Binding MemPercent}" Width="0.75*"/>
-                <DataGridTextColumn Header="Jaringan" Binding="{Binding Net}" Width="1.2*"/>
-                <DataGridTextColumn Header="Disk" Binding="{Binding Disk}" Width="1.2*"/>
-                <DataGridTextColumn Header="Proses" Binding="{Binding Pids}" Width="0.6*"/>
+                <DataGridTextColumn Header="{v:Text Network}" Binding="{Binding Net}" Width="1.2*"/>
+                <DataGridTextColumn Header="{v:Text Disk}" Binding="{Binding Disk}" Width="1.2*"/>
+                <DataGridTextColumn Header="{v:Text Processes}" Binding="{Binding Pids}" Width="0.6*"/>
               </DataGrid.Columns>
             </DataGrid>
           </DockPanel>

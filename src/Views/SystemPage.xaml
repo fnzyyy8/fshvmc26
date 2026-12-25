@@ -2,22 +2,22 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:v="clr-namespace:VmControl" xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
   <DockPanel>
     <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,10">
-      <ui:Button CommandParameter="{x:Static v:UnitCommand.Start}" Command="{Binding RunUnitCommand}" Icon="{ui:SymbolIcon Play24}">Start</ui:Button>
-      <ui:Button CommandParameter="{x:Static v:UnitCommand.Stop}" Command="{Binding RunUnitCommand}" Icon="{ui:SymbolIcon Stop24}">Stop</ui:Button>
-      <ui:Button CommandParameter="{x:Static v:UnitCommand.Restart}" Command="{Binding RunUnitCommand}" Icon="{ui:SymbolIcon ArrowClockwise24}">Restart</ui:Button>
-      <ui:Button Command="{Binding ShowLogCommand}">Lihat log</ui:Button>
-      <ui:Button Command="{Binding ReloadCommand}">Muat ulang daftar</ui:Button>
+      <ui:Button CommandParameter="{x:Static v:UnitCommand.Start}" Command="{Binding RunUnitCommand}" Icon="{ui:SymbolIcon Play24}" Content="{v:Text Start}"/>
+      <ui:Button CommandParameter="{x:Static v:UnitCommand.Stop}" Command="{Binding RunUnitCommand}" Icon="{ui:SymbolIcon Stop24}" Content="{v:Text Stop}"/>
+      <ui:Button CommandParameter="{x:Static v:UnitCommand.Restart}" Command="{Binding RunUnitCommand}" Icon="{ui:SymbolIcon ArrowClockwise24}" Content="{v:Text Restart}"/>
+      <ui:Button Command="{Binding ShowLogCommand}" Content="{v:Text ViewLog}"/>
+      <ui:Button Command="{Binding ReloadCommand}" Content="{v:Text ReloadList}"/>
     </WrapPanel>
     <WrapPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
-      <ui:Button Command="{Binding UpgradeCommand}">Perbarui paket Ubuntu</ui:Button>
-      <ui:Button Command="{Binding PruneCommand}">Bersihkan cache Docker</ui:Button>
-      <ui:Button Command="{Binding DiskUsageCommand}">Rincian disk</ui:Button>
+      <ui:Button Command="{Binding UpgradeCommand}" Content="{v:Text UpgradeUbuntu}"/>
+      <ui:Button Command="{Binding PruneCommand}" Content="{v:Text PruneDocker}"/>
+      <ui:Button Command="{Binding DiskUsageCommand}" Content="{v:Text DiskDetails}"/>
     </WrapPanel>
     <DataGrid ItemsSource="{Binding Services}" SelectedItem="{Binding Selected}" SelectionMode="Single">
       <DataGrid.Columns>
-        <DataGridTextColumn Header="Layanan" Binding="{Binding Name}" Width="1.3*"/>
-        <DataGridTextColumn Header="Status" Binding="{Binding State}" Width="0.7*"/>
-        <DataGridTextColumn Header="Keterangan" Binding="{Binding Desc}" Width="2*"/>
+        <DataGridTextColumn Header="{v:Text Service}" Binding="{Binding Name}" Width="1.3*"/>
+        <DataGridTextColumn Header="{v:Text Status}" Binding="{Binding State}" Width="0.7*"/>
+        <DataGridTextColumn Header="{v:Text Description}" Binding="{Binding Desc}" Width="2*"/>
       </DataGrid.Columns>
     </DataGrid>
   </DockPanel>

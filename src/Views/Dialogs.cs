@@ -17,7 +17,7 @@ public class Dialogs : IDialogs
 
     public string PickFolder(string start)
     {
-        using (var f = new WF.FolderBrowserDialog { SelectedPath = start ?? "", Description = "Pilih folder proyek" })
+        using (var f = new WF.FolderBrowserDialog { SelectedPath = start ?? "", Description = T.PickProjectFolder })
             return f.ShowDialog() == WF.DialogResult.OK ? f.SelectedPath : null;
     }
 

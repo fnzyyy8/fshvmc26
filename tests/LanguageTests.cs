@@ -9,6 +9,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Xml.Linq;
 using VmControl;
 using Words = VmControl.T;
 
@@ -22,6 +23,8 @@ static partial class Tests
         {
             LanguageBasics();
             TextsComplete();
+            XamlKeys();
+            NoLooseText("Views");
         }
         finally { Lang.Use(Language.Indonesian); }
     }
@@ -88,6 +91,49 @@ static partial class Tests
 
     /// <summary>Nomor isian yang dipakai sebuah kalimat, misalnya "0,1".</summary>
     static string Slots(string text) => string.Join(",", Regex.Matches(text, @"(?<!\{)\{(\d+)").Select(m => m.Groups[1].Value).Distinct().Order());
+
+    static readonly string[] SameEverywhere = { "VM Control", "CPU", "RAM", "RAM %" };
+    static readonly Regex Sentence = new Regex(@"\b(yang|tidak|belum|sudah|untuk|dari|dengan|gagal|sedang|selesai|proyek|tekan|buka|pilih|hapus|jalankan|memeriksa|menunggu|periksa|lalu|akan|bisa)\b", RegexOptions.IgnoreCase);
+
+    /// <summary>Teks yang memang bukan kalimat untuk pengguna aplikasi, beserta alasannya.</summary>
+    static readonly (string File, string Part, string Why)[] NotForUsers =
+    {
+    };
+
+    static IEnumerable<string> Xaml() => Directory.GetFiles(Path.Combine(Repo(), "src", "Views"), "*.xaml");
+
+    static void XamlKeys()
+    {
+        var keys = typeof(Words).GetProperties().Select(p => p.Name).ToHashSet();
+        var bad = Xaml().SelectMany(f => Regex.Matches(File.ReadAllText(f), @"\{v:Text (\w+)\}").Select(m => m.Groups[1].Value)).Where(k => !keys.Contains(k)).Distinct().ToList();
+        Ok(bad.Count == 0, "semua teks di XAML punya kunci " + string.Join(", ", bad));
+    }
+
+    /// <summary>Teks yang masih ditulis langsung di kode. Komentar dan skrip di dalam komentar shell tidak dihitung.</summary>
+    static void NoLooseText(params string[] folders)
+    {
+        var found = new List<string>();
+        foreach (var folder in folders)
+        {
+            foreach (var f in Directory.GetFiles(Path.Combine(Repo(), folder == "cli" ? "" : "src", folder), "*.cs"))
+                foreach (Match m in Regex.Matches(File.ReadAllText(f), "//[^\n]*|/\\*.*?\\*/|(\"\"\".*?\"\"\"|@\"(?:[^\"]|\"\")*\"|\"(?:[^\"\\\\\n]|\\\\.)*\"|'(?:[^'\\\\]|\\\\.)')", RegexOptions.Singleline))
+                {
+                    var text = Regex.Replace(m.Groups[1].Value, @"#[^\n]*", "");
+                    if (Sentence.IsMatch(text) && !NotForUsers.Any(x => x.File == Path.GetFileName(f) && text.Contains(x.Part)))
+                        found.Add(Path.GetFileName(f) + ": " + text);
+                }
+            if (folder != "Views")
+                continue;
+            foreach (var f in Xaml())
+                foreach (var e in XDocument.Load(f).Descendants().Where(x => x.Name.LocalName != "Boolean"))
+                {
+                    var texts = e.Attributes().Where(a => a.Name.LocalName is "Text" or "Header" or "ToolTip" or "Content" or "PlaceholderText" or "Title" or "Description").Select(a => a.Value)
+                        .Concat(e.Nodes().OfType<XText>().Select(t => t.Value.Trim()));
+                    found.AddRange(texts.Where(t => !t.StartsWith('{') && t.Any(char.IsLetter) && !SameEverywhere.Contains(t)).Select(t => Path.GetFileName(f) + ": " + t));
+                }
+        }
+        Ok(found.Count == 0, "tidak ada teks yang tertinggal di " + string.Join(", ", folders) + " (" + found.Count + ")" + string.Concat(found.Select(x => "\n        " + x.Replace("\n", " "))));
+    }
 
     static void TextsComplete()
     {

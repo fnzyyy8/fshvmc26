@@ -32,6 +32,8 @@ static partial class Tests
             await WebPorts();
             await Setup();
         }
+        else if (a[0] == "bahasa")
+            Languages();
         else if (a[0] == "dua-arah")
             TwoWaySuite(a.Length > 1 ? int.Parse(a[1]) : 0, a.Length > 2 ? int.Parse(a[2]) : 500);
         else if (a[0] == "tunnel")

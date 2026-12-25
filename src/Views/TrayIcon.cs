@@ -17,12 +17,20 @@ public class TrayIcon : IDisposable
         icon.Text = "VM Control";
         icon.Visible = true;
         var m = new WF.ContextMenuStrip();
-        m.Items.Add("Buka VM Control", null, (s, e) => window.Open());
-        var locked = new[] {
-            m.Items.Add("Start", null, (s, e) => main.StartCommand.Execute(null)),
-            m.Items.Add("Stop", null, (s, e) => { window.Open(); main.StopCommand.Execute(null); }),
-            m.Items.Add("Keluar (VM tetap berjalan)", null, (s, e) => quit()) };
-        m.Opening += (s, e) => { foreach (var i in locked) i.Enabled = !main.App.IsBusy && window.OwnedWindows.Count == 0; };
+        var open = m.Items.Add("", null, (s, e) => window.Open());
+        var start = m.Items.Add("", null, (s, e) => main.StartCommand.Execute(null));
+        var stop = m.Items.Add("", null, (s, e) => { window.Open(); main.StopCommand.Execute(null); });
+        var exit = m.Items.Add("", null, (s, e) => quit());
+        // Ditulis tiap kali dibuka, jadi selalu memakai bahasa yang dipilih.
+        m.Opening += (s, e) =>
+        {
+            open.Text = T.OpenVmControl;
+            start.Text = T.Start;
+            stop.Text = T.Stop;
+            exit.Text = T.QuitKeepVm;
+            foreach (var i in new[] { start, stop, exit })
+                i.Enabled = !main.App.IsBusy && window.OwnedWindows.Count == 0;
+        };
         icon.ContextMenuStrip = m;
         icon.DoubleClick += (s, e) => window.Open();
         icon.BalloonTipClicked += (s, e) => window.Open();
@@ -31,7 +39,7 @@ public class TrayIcon : IDisposable
             if (hinted)
                 return;
             hinted = true;
-            icon.ShowBalloonTip(4000, "VM Control", "Masih berjalan di sini dan terus memantau VM.", WF.ToolTipIcon.Info);
+            icon.ShowBalloonTip(4000, "VM Control", T.StillRunning, WF.ToolTipIcon.Info);
         };
     }
 

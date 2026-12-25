@@ -3,7 +3,7 @@
   <DockPanel>
     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
       <ui:Button Command="{Binding RunInputCommand}" Click="OnRun" DockPanel.Dock="Right" Style="{DynamicResource Primary}"
-              Margin="8,0,0,0" Icon="{ui:SymbolIcon Play24}">Jalankan</ui:Button>
+              Margin="8,0,0,0" Icon="{ui:SymbolIcon Play24}" Content="{v:Text Run}"/>
       <ComboBox ItemsSource="{Binding Directories}" SelectedItem="{Binding Directory}" DockPanel.Dock="Left" Width="190"
                 Margin="0,0,8,0"/>
       <TextBox x:Name="Input" FontFamily="Consolas" Text="{Binding Input, UpdateSourceTrigger=PropertyChanged}"
@@ -14,8 +14,8 @@
       </TextBox>
     </DockPanel>
     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
-      <CheckBox IsChecked="{Binding AsRoot}">Jalankan sebagai root (superadmin VM)</CheckBox>
-      <TextBlock Style="{DynamicResource Hint}" Margin="16,6,0,0">Untuk program interaktif seperti nano atau top, gunakan Terminal VM.</TextBlock>
+      <CheckBox IsChecked="{Binding AsRoot}" Content="{v:Text AsRoot}"/>
+      <TextBlock Style="{DynamicResource Hint}" Margin="16,6,0,0" Text="{v:Text InteractiveHint}"/>
     </DockPanel>
     <TextBox v:LogText.Source="{Binding Output}" Style="{DynamicResource Log}"/>
   </DockPanel>

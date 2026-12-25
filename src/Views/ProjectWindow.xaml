@@ -7,35 +7,35 @@
   <StackPanel DockPanel.Dock="Bottom" Margin="24,8,24,20">
     <TextBlock Text="{Binding Error}" Foreground="{DynamicResource SystemFillColorCriticalBrush}" TextWrapping="Wrap" Margin="0,6,0,6"/>
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-      <ui:Button IsCancel="True">Batal</ui:Button>
-      <ui:Button Command="{Binding SaveCommand}" Style="{DynamicResource Primary}" Margin="0" IsDefault="True">Simpan</ui:Button>
+      <ui:Button IsCancel="True" Content="{v:Text Cancel}"/>
+      <ui:Button Command="{Binding SaveCommand}" Style="{DynamicResource Primary}" Margin="0" IsDefault="True" Content="{v:Text Save}"/>
     </StackPanel>
   </StackPanel>
   <ScrollViewer VerticalScrollBarVisibility="Auto">
   <StackPanel Margin="24,8,24,0">
-    <TextBlock>Folder proyek di Windows</TextBlock>
+    <TextBlock Text="{v:Text ProjectFolder}"/>
     <DockPanel Margin="0,3,0,8">
-      <ui:Button Command="{Binding BrowseCommand}" DockPanel.Dock="Right" Margin="8,0,0,0">Pilih...</ui:Button>
+      <ui:Button Command="{Binding BrowseCommand}" DockPanel.Dock="Right" Margin="8,0,0,0" Content="{v:Text Browse}"/>
       <TextBox Text="{Binding WindowsDir, UpdateSourceTrigger=PropertyChanged}"/>
     </DockPanel>
-    <TextBlock>Nama</TextBlock>
+    <TextBlock Text="{v:Text Name}"/>
     <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" Margin="0,3,0,8"/>
-    <TextBlock>Folder di VM</TextBlock>
+    <TextBlock Text="{v:Text VmFolder}"/>
     <TextBox Text="{Binding VmDir, UpdateSourceTrigger=PropertyChanged}" Margin="0,3,0,8"/>
-    <TextBlock>File compose, dipisah koma (kosongkan untuk bawaan)</TextBlock>
+    <TextBlock Text="{v:Text ComposeFilesLabel}"/>
     <TextBox Text="{Binding ComposeFiles, UpdateSourceTrigger=PropertyChanged}" Margin="0,3,0,8"/>
-    <TextBlock TextWrapping="Wrap">Alamat aplikasi (opsional, untuk memantau apakah aplikasinya bisa dibuka)</TextBlock>
+    <TextBlock TextWrapping="Wrap" Text="{v:Text UrlLabel}"/>
     <TextBox Text="{Binding Url, UpdateSourceTrigger=PropertyChanged}" Margin="0,3,0,8"/>
-    <TextBlock TextWrapping="Wrap">Port tambahan, dipisah koma (opsional: port di file compose dikenali dan dibuka otomatis)</TextBlock>
+    <TextBlock TextWrapping="Wrap" Text="{v:Text PortsLabel}"/>
     <TextBox Text="{Binding Ports, UpdateSourceTrigger=PropertyChanged}" Margin="0,3,0,8"/>
-    <TextBlock>Jangan disalin (awali / untuk folder di akar proyek saja)</TextBlock>
+    <TextBlock Text="{v:Text ExcludeLabel}"/>
     <TextBox Text="{Binding Exclude, UpdateSourceTrigger=PropertyChanged}" Margin="0,3,0,8"/>
-    <TextBlock>Salin hanya saat pertama kali</TextBlock>
+    <TextBlock Text="{v:Text FirstCopyLabel}"/>
     <TextBox Text="{Binding FirstCopyOnly, UpdateSourceTrigger=PropertyChanged}" Margin="0,4,0,6"/>
-    <CheckBox IsChecked="{Binding UseGitIgnore}">Lewati folder yang ada di .gitignore</CheckBox>
-    <CheckBox IsChecked="{Binding AutoSync}">Sinkronkan perubahan ke VM secara otomatis</CheckBox>
-    <CheckBox IsChecked="{Binding TwoWay}">Ambil juga perubahan dari VM ke folder Windows (uji coba)</CheckBox>
-    <CheckBox IsChecked="{Binding AutoStart}">Jalankan proyek ini saat tombol Start ditekan</CheckBox>
+    <CheckBox IsChecked="{Binding UseGitIgnore}" Content="{v:Text UseGitIgnore}"/>
+    <CheckBox IsChecked="{Binding AutoSync}" Content="{v:Text AutoSync}"/>
+    <CheckBox IsChecked="{Binding TwoWay}" Content="{v:Text TwoWay}"/>
+    <CheckBox IsChecked="{Binding AutoStart}" Content="{v:Text AutoStart}"/>
   </StackPanel>
   </ScrollViewer>
   </DockPanel>

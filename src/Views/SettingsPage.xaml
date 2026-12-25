@@ -4,42 +4,42 @@
     <StackPanel MaxWidth="720" HorizontalAlignment="Left">
       <Border Style="{DynamicResource Card}" Margin="0,0,0,12">
         <StackPanel>
-        <TextBlock Style="{DynamicResource H}">Kapasitas VM</TextBlock>
+        <TextBlock Style="{DynamicResource H}" Text="{v:Text VmCapacity}"/>
       <StackPanel Orientation="Horizontal">
-        <TextBlock VerticalAlignment="Center" Width="90">Jumlah CPU</TextBlock>
+        <TextBlock VerticalAlignment="Center" Width="90" Text="{v:Text CpuCount}"/>
         <TextBox Text="{Binding Cpus, UpdateSourceTrigger=PropertyChanged}" Width="80"/>
         <TextBlock Text="{Binding CpuHint}" Style="{DynamicResource Hint}" Margin="10,0" VerticalAlignment="Center"/>
       </StackPanel>
       <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-        <TextBlock VerticalAlignment="Center" Width="90">RAM (MB)</TextBlock>
+        <TextBlock VerticalAlignment="Center" Width="90" Text="{v:Text RamMb}"/>
         <TextBox Text="{Binding Memory, UpdateSourceTrigger=PropertyChanged}" Width="80"/>
         <TextBlock Text="{Binding MemoryHint}" Style="{DynamicResource Hint}" Margin="10,0" VerticalAlignment="Center"/>
       </StackPanel>
-      <TextBlock Style="{DynamicResource Hint}" Margin="0,8,0,0">Berlaku saat VM dinyalakan berikutnya lewat aplikasi ini.</TextBlock>
+      <TextBlock Style="{DynamicResource Hint}" Margin="0,8,0,0" Text="{v:Text CapacityHint}"/>
         </StackPanel>
       </Border>
       <Border Style="{DynamicResource Card}" Margin="0,0,0,12">
         <StackPanel>
-        <TextBlock Style="{DynamicResource H}">Aplikasi</TextBlock>
-      <CheckBox IsChecked="{Binding Notify}">Beri tahu kalau ada masalah</CheckBox>
-      <CheckBox IsChecked="{Binding DockerTunnel}">Buka akses Docker di 127.0.0.1:2375 (untuk IntelliJ dan docker-compose di Windows)</CheckBox>
-      <CheckBox IsChecked="{Binding OpenAtLogin}">Buka VM Control saat masuk Windows</CheckBox>
-      <CheckBox IsChecked="{Binding DockerCommand}">Aktifkan perintah docker di terminal Windows</CheckBox>
+        <TextBlock Style="{DynamicResource H}" Text="{v:Text Application}"/>
+      <CheckBox IsChecked="{Binding Notify}" Content="{v:Text NotifyLabel}"/>
+      <CheckBox IsChecked="{Binding DockerTunnel}" Content="{v:Text DockerTunnelLabel}"/>
+      <CheckBox IsChecked="{Binding OpenAtLogin}" Content="{v:Text OpenAtLoginLabel}"/>
+      <CheckBox IsChecked="{Binding DockerCommand}" Content="{v:Text DockerCommandLabel}"/>
       <TextBlock Text="{Binding DockerWarning}" Foreground="{DynamicResource SystemFillColorCriticalBrush}" TextWrapping="Wrap" Margin="0,2,0,0"/>
-      <ui:Button Command="{Binding SaveCommand}" Style="{DynamicResource Primary}" HorizontalAlignment="Left" Margin="0,8,0,0">Simpan pengaturan</ui:Button>
+      <ui:Button Command="{Binding SaveCommand}" Style="{DynamicResource Primary}" HorizontalAlignment="Left" Margin="0,8,0,0" Content="{v:Text SaveSettings}"/>
         </StackPanel>
       </Border>
       <Border Style="{DynamicResource Card}" Margin="0,0,0,12">
         <StackPanel>
-        <TextBlock Style="{DynamicResource H}">Snapshot disk</TextBlock>
-      <TextBlock Style="{DynamicResource Hint}" Margin="0,0,0,8">Simpan kondisi VM sebelum mencoba sesuatu yang berisiko. VM harus dalam keadaan mati. Snapshot berada di file disk yang sama, jadi bukan pengganti cadangan.</TextBlock>
+        <TextBlock Style="{DynamicResource H}" Text="{v:Text DiskSnapshots}"/>
+      <TextBlock Style="{DynamicResource Hint}" Margin="0,0,0,8" Text="{v:Text SnapshotHint}"/>
       <ListBox ItemsSource="{Binding Snapshots}" SelectedItem="{Binding SelectedSnapshot}" Height="90" Margin="0,0,0,8"/>
       <WrapPanel>
         <TextBox Text="{Binding SnapshotName, UpdateSourceTrigger=PropertyChanged}" Width="180" Margin="0,0,8,0"
-                 ToolTip="Nama snapshot"/>
-        <ui:Button Command="{Binding CreateSnapshotCommand}">Buat snapshot</ui:Button>
-        <ui:Button Command="{Binding RestoreSnapshotCommand}" Style="{DynamicResource Danger}">Kembalikan</ui:Button>
-        <ui:Button Command="{Binding DeleteSnapshotCommand}" Style="{DynamicResource Danger}">Hapus</ui:Button>
+                 ToolTip="{v:Text SnapshotName}"/>
+        <ui:Button Command="{Binding CreateSnapshotCommand}" Content="{v:Text CreateSnapshot}"/>
+        <ui:Button Command="{Binding RestoreSnapshotCommand}" Style="{DynamicResource Danger}" Content="{v:Text Restore}"/>
+        <ui:Button Command="{Binding DeleteSnapshotCommand}" Style="{DynamicResource Danger}" Content="{v:Text Delete}"/>
       </WrapPanel>
         </StackPanel>
       </Border>

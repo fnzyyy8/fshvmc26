@@ -19,7 +19,7 @@ public class PickWindow : DialogWindow
         foreach (var b in boxes)
             list.Children.Add(b);
         Body(new ScrollViewer { Content = list, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
-        AddButton("Batal", false, Ui.ControlAppearance.Secondary, false);
-        AddButton("Salin", true, Ui.ControlAppearance.Primary, true);
+        AddButton(T.Cancel, false, Ui.ControlAppearance.Secondary, false);
+        AddButton(T.Copy, true, Ui.ControlAppearance.Primary, true);
     }
 }

@@ -64,7 +64,7 @@ public class AskWindow : DialogWindow
         Question = question;
         var text = new TextBlock { Text = question, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(24, 12, 24, 0) };
         Body(new ScrollViewer { Content = text, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
-        AddButton("Ya", true, Ui.ControlAppearance.Secondary, false);
-        AddButton("Tidak", false, Ui.ControlAppearance.Primary, true);
+        AddButton(T.Yes, true, Ui.ControlAppearance.Secondary, false);
+        AddButton(T.No, false, Ui.ControlAppearance.Primary, true);
     }
 }

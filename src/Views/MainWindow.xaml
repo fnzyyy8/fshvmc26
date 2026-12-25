@@ -6,9 +6,9 @@
     <Border DockPanel.Dock="Top" Padding="20,6,20,14">
       <DockPanel>
         <StackPanel IsEnabled="{Binding App.IsIdle}" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-          <ui:Button x:Name="BtnStart" Command="{Binding StartCommand}" Style="{DynamicResource Primary}" Icon="{ui:SymbolIcon Play24}">Start</ui:Button>
-          <ui:Button x:Name="BtnStop" Command="{Binding StopCommand}" Icon="{ui:SymbolIcon Stop24}">Stop</ui:Button>
-          <ui:Button x:Name="BtnRestart" Command="{Binding RestartCommand}" Margin="0" Icon="{ui:SymbolIcon ArrowClockwise24}">Restart</ui:Button>
+          <ui:Button x:Name="BtnStart" Command="{Binding StartCommand}" Style="{DynamicResource Primary}" Icon="{ui:SymbolIcon Play24}" Content="{v:Text Start}"/>
+          <ui:Button x:Name="BtnStop" Command="{Binding StopCommand}" Icon="{ui:SymbolIcon Stop24}" Content="{v:Text Stop}"/>
+          <ui:Button x:Name="BtnRestart" Command="{Binding RestartCommand}" Margin="0" Icon="{ui:SymbolIcon ArrowClockwise24}" Content="{v:Text Restart}"/>
         </StackPanel>
         <Ellipse Width="14" Height="14" Fill="{Binding Health, Converter={StaticResource HealthBrush}}" Margin="0,0,12,0"/>
         <StackPanel>
@@ -21,11 +21,11 @@
             Padding="20,8">
       <DockPanel>
         <ui:Button x:Name="BtnCancel" DockPanel.Dock="Right" Padding="10,2" Margin="8,0,0,0" Command="{Binding App.CancelCommand}"
-                Visibility="{Binding App.CanCancel, Converter={StaticResource Show}}">Batalkan</ui:Button>
+                Visibility="{Binding App.CanCancel, Converter={StaticResource Show}}" Content="{v:Text CancelJob}"/>
         <ProgressBar DockPanel.Dock="Right" Width="120" Height="6" IsIndeterminate="True"
                      Visibility="{Binding App.IsBusy, Converter={StaticResource Show}}"/>
         <TextBlock DockPanel.Dock="Right" Style="{DynamicResource Hint}" VerticalAlignment="Center" Margin="12,0"
-                   Visibility="{Binding App.IsBusy, Converter={StaticResource Show}}">Tombol lain terkunci sampai proses selesai</TextBlock>
+                   Visibility="{Binding App.IsBusy, Converter={StaticResource Show}}" Text="{v:Text LockedHint}"/>
         <TextBlock Text="{Binding App.StatusText}" ToolTip="{Binding App.StatusDetail}" TextTrimming="CharacterEllipsis"
                    VerticalAlignment="Center"/>
       </DockPanel>
@@ -37,19 +37,19 @@
     </Border>
     <TabControl x:Name="Tabs" IsEnabled="{Binding App.IsIdle}" SelectedIndex="{Binding SelectedPage}" TabStripPlacement="Left"
                 Padding="8,0,20,16">
-      <TabItem Header="Proyek" Tag="{x:Static ui:SymbolRegular.Box24}" Style="{DynamicResource NavTab}">
+      <TabItem Header="{v:Text Projects}" Tag="{x:Static ui:SymbolRegular.Box24}" Style="{DynamicResource NavTab}">
         <v:ProjectsPage DataContext="{Binding Projects}"/>
       </TabItem>
-      <TabItem Header="VM" Tag="{x:Static ui:SymbolRegular.Desktop24}" Style="{DynamicResource NavTab}">
+      <TabItem Header="{v:Text Vm}" Tag="{x:Static ui:SymbolRegular.Desktop24}" Style="{DynamicResource NavTab}">
         <v:VmPage DataContext="{Binding Vm}"/>
       </TabItem>
-      <TabItem Header="Konsol" Tag="{x:Static ui:SymbolRegular.WindowConsole20}" Style="{DynamicResource NavTab}">
+      <TabItem Header="{v:Text Console}" Tag="{x:Static ui:SymbolRegular.WindowConsole20}" Style="{DynamicResource NavTab}">
         <v:ConsolePage DataContext="{Binding Console}"/>
       </TabItem>
-      <TabItem Header="Sistem" Tag="{x:Static ui:SymbolRegular.Server24}" Style="{DynamicResource NavTab}">
+      <TabItem Header="{v:Text System}" Tag="{x:Static ui:SymbolRegular.Server24}" Style="{DynamicResource NavTab}">
         <v:SystemPage DataContext="{Binding System}"/>
       </TabItem>
-      <TabItem Header="Setelan" Tag="{x:Static ui:SymbolRegular.Settings24}" Style="{DynamicResource NavTab}">
+      <TabItem Header="{v:Text Settings}" Tag="{x:Static ui:SymbolRegular.Settings24}" Style="{DynamicResource NavTab}">
         <v:SettingsPage DataContext="{Binding Settings}"/>
       </TabItem>
     </TabControl>
