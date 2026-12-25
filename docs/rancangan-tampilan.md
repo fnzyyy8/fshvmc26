@@ -24,7 +24,7 @@ Developer yang baru menerima laptop bisa menjalankan proyeknya tanpa memahami VM
 3. Tindakan yang bisa menghilangkan data tidak pernah tampak seperti tombol biasa.
 4. Semua fungsi yang ada sekarang tetap ada.
 
-**Tidak dikerjakan:** fitur Docker baru, tampilan ponsel, bahasa selain Indonesia, dan warna yang bisa diatur sendiri.
+**Tidak dikerjakan:** fitur Docker baru, tampilan ponsel, bahasa selain Indonesia dan Inggris, dan warna yang bisa diatur sendiri.
 
 **Dianggap gagal walaupun rapi:** pengguna harus mencari lama untuk Stop atau Terminal, atau masalah tersembunyi karena layarnya dibuat terlalu bersih.
 
@@ -150,6 +150,8 @@ Perintahnya punya tombol **Salin**. Jika perintah `docker` belum aktif di Window
 
 ## 6. Halaman Siapkan (Task 4.6)
 
+Pilihan bahasa ada di kanan atas halaman ini, supaya bisa diganti sebelum mulai (lihat bagian 15).
+
 Hanya tampil jika `SetupService.Needed`. Selama itu, menu hanya berisi **Siapkan** dan **Panduan**.
 
 **Sebelum mulai:**
@@ -217,7 +219,7 @@ Isi rinci ditulis di Task 5.2. Pesan error boleh menautkan ke bagian yang sesuai
 
 | Bagian | Isi |
 | --- | --- |
-| **Umum** | Buka saat masuk Windows, beri tahu kalau ada masalah, perintah `docker` di terminal |
+| **Umum** | Bahasa (Indonesia atau English), buka saat masuk Windows, beri tahu kalau ada masalah, perintah `docker` di terminal |
 | **Kapasitas** | CPU dan RAM, dengan catatan bahwa perubahan berlaku setelah Docker dinyalakan ulang |
 | **Snapshot disk** | Tetap seperti sekarang |
 | **Lanjutan** (tertutup) | Akses Docker di `127.0.0.1:2375`, dengan peringatan bahwa program apa pun di laptop bisa memakainya |
@@ -269,6 +271,7 @@ Isi dan tombolnya tetap. Yang berubah:
 | Konsol | Lanjutan, Konsol |
 | Tombol layanan, Perbarui paket, Bersihkan cache, Rincian disk | Lanjutan, Sistem |
 | Setelan dan snapshot | Setelan |
+| Belum ada: pilihan bahasa | Setelan, Umum, dan halaman Siapkan |
 | Batalkan | Bilah bawah |
 
 ## 14. Cara mengerjakan
@@ -277,6 +280,7 @@ Tiap langkah menghasilkan aplikasi yang tetap bisa dipakai, dan punya tes sendir
 
 | Langkah | Isi | Hubungan dengan peta jalan |
 | --- | --- | --- |
+| T0 | Dua bahasa: pindahkan semua teks ke satu tempat, lalu terjemahkan | Baru, dikerjakan pertama supaya halaman baru langsung ditulis dalam dua bahasa |
 | T1 | Kerangka: menu, status di atas, bilah bawah, tray | Baru, sebelum 4.6 |
 | T2 | Halaman Proyek | Baru, sebelum 4.6 |
 | T3 | Dialog, Ubah proyek, dan Setelan | Baru, bisa setelah 4.6 |
@@ -287,8 +291,36 @@ Tiap langkah menghasilkan aplikasi yang tetap bisa dipakai, dan punya tes sendir
 
 - Tes ViewModel untuk tiap baris tabel keadaan di bagian 4, 5, dan 6.
 - Tes yang memastikan setiap perintah di bagian 13 masih bisa dicapai.
-- Gambar semua halaman di tema terang dan gelap, pada ukuran 1180 × 760 dan 980 × 560.
+- Gambar semua halaman dalam kedua bahasa, di tema terang dan gelap, pada ukuran 1180 × 760 dan 980 × 560.
 - Uji tombol di aplikasi sungguhan (`-TestUi`), yang disesuaikan dengan letak barunya.
 - Satu orang yang belum mengenal aplikasi mencoba menjalankan satu proyek. Tempat ia berhenti atau bertanya dicatat, lalu diperbaiki.
 
 **Diserahkan ke pembuatnya:** jarak, ikon, dan animasi bawaan WPF UI, selama prinsip di bagian 3 dipenuhi.
+
+## 15. Bahasa
+
+Diminta pengguna 26 Desember 2026: bahasa bisa dipilih, **Indonesia** atau **English**.
+
+**Yang terlihat pengguna:**
+
+- Pilihannya ada di **Setelan > Umum** dan di halaman **Siapkan**. Nama bahasa selalu ditulis dalam bahasanya sendiri.
+- **[usulan]** Bawaannya Indonesia, juga untuk pemasangan yang sudah ada. Bahasa Windows tidak diikuti, karena laptop kantor sering memakai Windows berbahasa Inggris.
+- **[usulan]** Tampilan berganti langsung, tanpa menutup aplikasi. Halaman yang terbuka tetap sama, dan VM serta container tidak terganggu.
+- Selama ada proses berjalan, bahasa baru bisa diganti setelah prosesnya selesai.
+
+| Ikut diterjemahkan | Tidak diterjemahkan |
+| --- | --- |
+| Menu, tombol, status, tooltip, dan dialog | Keluaran Docker, Ubuntu, dan `ssh` |
+| Notifikasi dan menu system tray | Isi log container |
+| Pesan error dan Panduan | Baris Aktivitas yang sudah tertulis |
+| Pesan `[VM Control]` dari perintah `docker` di terminal | Nama proyek, perintah, dan komentar di kode |
+
+**Aturan pembuatannya:**
+
+- Setiap teks punya satu kunci dengan dua terjemahan. Teks yang memuat nama atau angka memakai tempat isian, bukan potongan kalimat yang disambung.
+- Logika tidak boleh membaca kalimat. Sekarang `SetupService` mengenali koneksi putus dari kalimat "Kode keluar 255"; itu diganti dengan kode keluarnya.
+- `docker.exe` memakai bahasa yang sama dengan setelan aplikasi, termasuk saat aplikasinya belum terbuka.
+- Pilihan disimpan di `config.json`. Jika isiannya tidak ada atau tidak dikenal, dipakai Indonesia.
+- Angka dan tanggal mengikuti bahasa yang dipilih. Data yang dikirim ke VM tidak berubah.
+
+**Diuji dengan:** semua kunci ada di kedua bahasa dengan tempat isian yang sama; tidak ada teks yang tertinggal di luar tempatnya; halaman dan dialog tidak terpotong dalam kedua bahasa; berganti bahasa tidak mengubah pilihan proyek, log, atau perintah yang dikirim ke VM.
