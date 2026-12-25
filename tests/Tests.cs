@@ -28,6 +28,8 @@ static partial class Tests
             await ViewModels();
             await Cli();
         }
+        else if (a[0] == "tunnel")
+            await TunnelChild(a[1], int.Parse(a[2]));
         else if (a[0] == "ui")
             RunUi(a[1]);
         else if (a[0] == "snapshot")
@@ -51,6 +53,7 @@ static partial class Tests
             Ok(!ProjectConfig.IsSafeVmDir(bad, "dev"), "folder ditolak: " + (bad ?? "null").Replace("\n", "\\n"));
         KnownHostsRules();
         PortParsing();
+        PortConflicts();
         Ok(ProjectConfig.IsSafeVmDir("/home/dev/toko-1/api", "dev"), "folder diterima");
 
         var ex = ProjectConfig.Split(ProjectConfig.DefaultExclude);
@@ -316,23 +319,11 @@ static partial class Tests
                 Ok((await ssh.Run("cd " + p.VmDir + "; cat live.txt sub/dalam/z.txt; ls hapus.txt node_modules 2>/dev/null")).Out.Trim() == "livez", "perubahan langsung: kirim, hapus, subfolder");
             }
             await SyncGit(ssh, root, "/home/dev/" + name + "/git");
-            using (var t = new TunnelService(cfg, ssh) { UseWebPorts = false })
-            {
-                var ct = new CancellationTokenSource();
-                var srv = ssh.Run("cd " + p.VmDir + " && timeout 40 python3 -m http.server 18765 --bind 127.0.0.1", 60, false, null, ct.Token);
-                bool ok = false;
-                for (int i = 0; i < 12 && !ok; i++)
-                {
-                    t.Ensure();
-                    await Task.Delay(1500);
-                    ok = StatusService.CheckUrl("http://127.0.0.1:18765/live.txt");
-                }
-                Ok(ok, "port baru terbuka lewat tunnel");
-                var many = await Task.WhenAll(Enumerable.Range(0, 24).Select(i => Task.Factory.StartNew(() => StatusService.CheckUrl("http://127.0.0.1:18765/live.txt"), TaskCreationOptions.LongRunning)));
-                Ok(many.All(x => x), "24 permintaan bersamaan lewat tunnel: " + many.Count(x => x) + " berhasil");
-                ct.Cancel();
-                await srv;
-            }
+            var ct = new CancellationTokenSource();
+            var srv = ssh.Run("cd " + p.VmDir + " && timeout 90 python3 -m http.server 18765 --bind 127.0.0.1", 100, false, null, ct.Token);
+            await TunnelLive(cfg, p);
+            ct.Cancel();
+            await srv;
         }
         finally
         {

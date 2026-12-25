@@ -121,7 +121,7 @@ Task 1.1 sampai 1.9 sama dengan Task 1 sampai 9 di rencana tahap 1.
 
 - [x] **2.1** (B) Satu koneksi SSH untuk semua
 - [x] **2.2** (K) Membaca port container
-- [ ] **2.3** (S) Membuka port dan menjelaskan bentrok
+- [x] **2.3** (S) Membuka port dan menjelaskan bentrok
 - [ ] **2.4** (S) Bereaksi langsung saat container berubah
 - [ ] **2.5** (K) Tampilan port
 
@@ -238,8 +238,8 @@ public List<PortState> TunnelService.Ensure(IEnumerable<PublishedPort> wanted);
 - Port di bawah 1024, misalnya 80, boleh dicoba. Port milik VM Control sendiri dikecualikan.
 - Jangan pernah membuka port di `0.0.0.0`.
 
-- [ ] Tes: port yang dipakai program lain menyebut nama programnya; port yang ditolak Windows tanpa pemilik mendapat pesan tersendiri; port ditutup saat container berhenti; `http://localhost:<port>` dan `http://127.0.0.1:<port>` sama-sama terbuka.
-- [ ] Commit: `Buka port container secara otomatis`
+- [x] Tes: port yang dipakai program lain menyebut nama programnya; port yang ditolak Windows tanpa pemilik mendapat pesan tersendiri; port ditutup saat container berhenti; `http://localhost:<port>` dan `http://127.0.0.1:<port>` sama-sama terbuka.
+- [x] Commit: `Buka port container secara otomatis`
 
 ### Task 2.4: Bereaksi langsung saat container berubah
 

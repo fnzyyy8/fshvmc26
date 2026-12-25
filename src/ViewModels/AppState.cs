@@ -25,7 +25,7 @@ public partial class AppState : ObservableObject
     readonly int uiThread = Environment.CurrentManagedThreadId;
     CancellationTokenSource cancel;
     int misses;
-    string blockedPorts = "";
+    List<PublishedPort> published = new List<PublishedPort>();
 
     public AppConfig Config { get; }
     public IDialogs Dialogs { get; }
@@ -59,6 +59,9 @@ public partial class AppState : ObservableObject
     public bool WasOk { get; private set; }
     public bool Quitting { get; private set; }
 
+    /// <summary>Port yang dibuka, atau seharusnya dibuka, di laptop ini.</summary>
+    public List<PortState> Ports { get; private set; } = new List<PortState>();
+
     /// <summary>Status atau daftar proyek berubah.</summary>
     public event Action Refreshed;
     public void RaiseRefreshed() => Refreshed?.Invoke();
@@ -88,17 +91,20 @@ public partial class AppState : ObservableObject
                 Status = s;
             Loaded = true;
             Observe(s, watch);
+            if (s.DockerOk) // Docker yang sesaat tidak menjawab bukan alasan menutup port
+                published = DockerPorts.Of(s.Containers);
             if (s.SshOk)
-            {
-                var blocked = string.Join(", ", await Task.Run(() => Tunnels.Ensure()));
-                if (blocked != blockedPorts && blocked != "")
-                    Log("Port " + blocked + " sudah dipakai proses lain. " +
-                        "Kalau VM dinyalakan oleh versi lama atau Ubuntu VM.bat, tekan Restart supaya halaman web tidak gagal dimuat.");
-                blockedPorts = blocked;
-            }
+                ShowPorts(await Task.Run(() => Tunnels.Ensure(published)));
             RaiseRefreshed();
         }
         finally { polling.Release(); }
+    }
+
+    void ShowPorts(List<PortState> ports)
+    {
+        foreach (var p in ports.Where(p => p.Problem != null && Ports.All(o => o.Problem != p.Problem)))
+            Log(p.Problem);
+        Ports = ports;
     }
 
     /// <summary>Melaporkan perubahan yang tidak disengaja. Selama terminal menjalankan down atau stop, container yang hilang memang disengaja.</summary>

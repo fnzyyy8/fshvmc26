@@ -35,7 +35,6 @@ static partial class Tests
             {
                 var app = new AppState(AppConfig.Load(config), Dialogs);
                 app.Config.DockerTunnel = false;
-                app.Tunnels.UseWebPorts = false;
                 var h = new CliHost(app, CliProtocol.InstanceId(config));
                 h.Start();
                 return (app, h);

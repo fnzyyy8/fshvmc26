@@ -27,4 +27,91 @@ static partial class Tests
         b.Ports = "0.0.0.0:8002->80/tcp";
         Ok(DockerPorts.Of(new[] { a, b }).Single().Port == 8001, "hanya container yang berjalan");
     }
+
+    static void PortConflicts()
+    {
+        var root = TempDir();
+        var cfg = AppConfig.Load(Path.Combine(root, "config.json"));
+        cfg.SshPort = 1; // tidak pernah menyentuh VM sungguhan
+        cfg.QemuDir = root;
+        cfg.DockerTunnel = false;
+        var me = Process.GetCurrentProcess().ProcessName;
+        var used = new TcpListener(IPAddress.Any, 0);
+        used.Start();
+        int usedPort = ((IPEndPoint)used.LocalEndpoint).Port;
+        var six = new TcpListener(IPAddress.IPv6Loopback, 0);
+        six.Start();
+        int sixPort = ((IPEndPoint)six.LocalEndpoint).Port;
+        // Terikat tetapi tidak menerima koneksi: ditolak Windows, dan tidak ada pemilik yang bisa disebut.
+        using var bound = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp) { ExclusiveAddressUse = true };
+        bound.Bind(new IPEndPoint(IPAddress.Loopback, 0));
+        int boundPort = ((IPEndPoint)bound.LocalEndPoint).Port;
+
+        Ok(PortOwner.Find(usedPort) == me && PortOwner.Find(sixPort) == me && PortOwner.Find(boundPort) == null, "pemilik port ditemukan, IPv4 dan IPv6: " + PortOwner.Find(usedPort));
+        using (var t = new TunnelService(cfg, new SshClient(cfg)))
+        {
+            Func<int, PortState> state = port => t.Ensure(new[] { new PublishedPort("127.0.0.1", port, 80) }).Single();
+            var s = state(usedPort);
+            Ok(!s.Open && s.Problem.Contains(me) && s.Problem.Contains(usedPort.ToString()), "bentrok menyebut nama programnya: " + s.Problem);
+            Ok(state(sixPort).Problem.Contains(me), "program yang hanya memakai IPv6 juga bentrok, karena localhost bisa membukanya");
+            s = state(boundPort);
+            Ok(!s.Open && s.Problem.Contains("Windows menolak"), "port yang ditolak Windows punya pesan tersendiri: " + s.Problem);
+            s = state(3390);
+            Ok(!s.Open && s.Problem.Contains("VM Control"), "port milik VM Control tidak dipakai container: " + s.Problem);
+            cfg.Projects.Add(new ProjectConfig { Name = "Lama", Ports = usedPort + ", 9443", Url = "http://127.0.0.1:" + sixPort });
+            Ok(string.Join(",", t.Ensure(new PublishedPort[0]).Select(x => x.Port).Order()) == string.Join(",", new[] { usedPort, sixPort }.Order()), "port dan alamat yang diisi manual tetap diurus; port VM Control sendiri tidak");
+            cfg.Projects.Clear();
+            Ok(t.Ensure(new PublishedPort[0]).Count == 0, "tidak ada port tetap yang selalu dibuka");
+        }
+        used.Stop();
+        six.Stop();
+        Directory.Delete(root, true);
+    }
+
+    /// <summary>Dijalankan sebagai proses tersendiri, lalu dimatikan paksa oleh TunnelLive.</summary>
+    static async Task TunnelChild(string config, int port)
+    {
+        var cfg = AppConfig.Load(config);
+        var t = new TunnelService(cfg, new SshClient(cfg));
+        t.Ensure(new[] { new PublishedPort("127.0.0.1", port, 80) });
+        await Task.Delay(60000);
+        t.Dispose();
+    }
+
+    static async Task TunnelLive(AppConfig cfg, ProjectConfig p)
+    {
+        const int port = 18765;
+        var none = new PublishedPort[0];
+        var one = new[] { new PublishedPort("127.0.0.1", port, 80) };
+        Func<string, bool> opens = host => StatusService.CheckUrl("http://" + host + ":" + port + "/live.txt");
+        Func<bool> closed = () => !TunnelService.Listening().Contains(port);
+        using (var t = new TunnelService(cfg, new SshClient(cfg)))
+        {
+            Ok(t.Ensure(none).Single().Port == port && await Until(20, () => opens("127.0.0.1")), "port yang diisi manual terbuka");
+            Ok(t.Ensure(none).Single() == new PortState(port, true, null), "port yang terbuka dilaporkan terbuka");
+            p.Ports = "";
+            t.Ensure(none);
+            Ok(await Until(5, closed), "port ditutup saat tidak dipakai lagi");
+            t.Ensure(one);
+            Ok(await Until(20, () => opens("127.0.0.1")) && opens("localhost") && opens("[::1]"), "port container terbuka di 127.0.0.1, localhost, dan ::1");
+            var many = await Task.WhenAll(Enumerable.Range(0, 24).Select(i => Task.Factory.StartNew(() => opens("127.0.0.1"), TaskCreationOptions.LongRunning)));
+            Ok(many.All(x => x), "24 permintaan bersamaan lewat tunnel: " + many.Count(x => x) + " berhasil");
+        }
+        Ok(await Until(5, closed), "port ditutup saat aplikasi ditutup");
+        // Aplikasi mati mendadak: ssh.exe yang tertinggal akan terus memegang port.
+        cfg.Save();
+        using (var child = Process.Start(ProcessRunner.Hidden(Environment.ProcessPath, "tunnel \"" + cfg.FilePath + "\" " + port)))
+        {
+            bool opened = await Until(20, () => !closed());
+            child.Kill();
+            Ok(opened && await Until(5, closed), "port dilepas walaupun aplikasi mati mendadak (sempat terbuka: " + opened + ")");
+        }
+    }
+
+    static async Task<bool> Until(int seconds, Func<bool> done)
+    {
+        for (int i = 0; i < seconds * 4 && !await Task.Run(done); i++)
+            await Task.Delay(250);
+        return await Task.Run(done);
+    }
 }

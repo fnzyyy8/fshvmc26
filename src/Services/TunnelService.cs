@@ -2,80 +2,157 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using System.Net;
 using System.Net.NetworkInformation;
+using System.Net.Sockets;
+using System.Runtime.InteropServices;
+using Microsoft.Win32.SafeHandles;
+using Windows.Win32;
+using Windows.Win32.Foundation;
+using Windows.Win32.System.JobObjects;
 
 namespace VmControl;
 
-/// <summary>Membuka port VM di 127.0.0.1 lewat SSH, untuk port yang belum diteruskan QEMU.</summary>
+/// <param name="Open">Sudah menerima koneksi di Windows.</param>
+/// <param name="Problem">Penjelasan untuk pengguna, atau null. Belum terbuka tanpa masalah berarti masih disambungkan.</param>
+public record PortState(int Port, bool Open, string Problem);
+
+/// <summary>
+/// Membuka port VM di laptop ini lewat SSH, satu ssh.exe untuk tiap port. Penerus port QEMU menolak koneksi yang datang bersamaan,
+/// sedangkan browser membuka banyak koneksi sekaligus. Port tidak pernah dibuka ke jaringan.
+/// </summary>
 public class TunnelService : IDisposable
 {
+    /// <summary>Tiap port memakai satu ssh.exe, jadi rentang port yang besar dibatasi.</summary>
+    const int MaxPorts = 40;
+    const int DockerPort = 2375;
+    /// <summary>Portainer dan Remote Desktop, diteruskan langsung oleh QEMU.</summary>
+    const int Portainer = 9443, Desktop = 3390;
+
     readonly AppConfig Cfg;
     readonly SshClient ssh;
-    readonly Dictionary<int, Process> procs = new Dictionary<int, Process>();
-    public bool UseWebPorts = true;
+    readonly Dictionary<int, Tunnel> open = new Dictionary<int, Tunnel>();
+    readonly SafeFileHandle job = NewJob();
+    bool disposed;
+    sealed record Tunnel(Process Process, string To);
+
     public TunnelService(AppConfig cfg, SshClient ssh)
     {
         Cfg = cfg;
         this.ssh = ssh;
     }
 
-    /// <summary>
-    /// Port web selalu lewat tunnel SSH. Penerus port QEMU menolak koneksi yang datang bersamaan,
-    /// sedangkan browser membuka banyak koneksi sekaligus (ERR_CONNECTION_REFUSED di Vite).
-    /// </summary>
-    static readonly int[] WebPorts = { 8000, 5173, 8080 };
+    /// <summary>Jika aplikasi mati mendadak, Windows ikut mematikan ssh.exe-nya, sehingga portnya tidak terus terpakai.</summary>
+    static unsafe SafeFileHandle NewJob()
+    {
+        SafeFileHandle job = PInvoke.CreateJobObject(null, null);
+        var limit = new JOBOBJECT_EXTENDED_LIMIT_INFORMATION();
+        limit.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+        PInvoke.SetInformationJobObject((HANDLE)job.DangerousGetHandle(), JOBOBJECTINFOCLASS.JobObjectExtendedLimitInformation, &limit, (uint)Marshal.SizeOf<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>());
+        return job;
+    }
 
     public static HashSet<int> Listening() => new HashSet<int>(IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Select(e => e.Port));
 
-    /// <summary>Mengembalikan port yang tidak bisa dibuka karena sudah dipakai proses lain.</summary>
-    public List<int> Ensure()
+    /// <summary>Membuka port container dan port yang diisi manual, dan menutup yang tidak dipakai lagi.</summary>
+    /// <returns>Keadaan tiap port, berurutan.</returns>
+    public List<PortState> Ensure(IEnumerable<PublishedPort> wanted)
     {
-        lock (procs)
+        lock (open)
         {
-            var want = new HashSet<int>(Cfg.Projects.SelectMany(p => p.PortList()));
-            if (UseWebPorts)
-                want.UnionWith(WebPorts);
-            foreach (var p in Cfg.Projects)
-            {
-                if (Uri.TryCreate(p.Url, UriKind.Absolute, out Uri u) && u.Host == "127.0.0.1" && u.Port >= 1024)
-                    want.Add(u.Port);
-            }
-            want.Remove(Cfg.SshPort);
-            want.Remove(9443);
-            want.Remove(3390); // diteruskan QEMU
+            if (disposed)
+                return new List<PortState>();
+            var own = new HashSet<int> { Cfg.SshPort, Portainer, Desktop };
             if (Cfg.DockerTunnel)
-                want.Add(2375);
-            foreach (var port in procs.Keys.ToList())
-            {
-                bool dead = procs[port].HasExited;
-                if (!dead && want.Contains(port))
-                    continue;
-                ProcessRunner.TryKill(procs[port]);
-                procs[port].Dispose();
-                procs.Remove(port);
-            }
+                own.Add(DockerPort);
+            var want = new SortedDictionary<int, string>();
+            foreach (var p in Manual().Where(p => !own.Contains(p)))
+                want[p] = "127.0.0.1:" + p;
+            foreach (var p in wanted)
+                want[p.Port] = (p.Host.Contains(':') ? "[" + p.Host + "]" : p.Host) + ":" + p.Port;
+            var problems = new Dictionary<int, string>();
+            foreach (var p in want.Keys.Where(own.Contains).ToList())
+                problems[p] = p == Portainer ? null : "Port " + p + " dipakai VM Control sendiri. Pakai port lain di file compose.";
+            foreach (var p in want.Keys.Where(p => !own.Contains(p)).Skip(MaxPorts))
+                problems[p] = "Port " + p + " tidak dibuka, karena paling banyak " + MaxPorts + " port bisa dibuka sekaligus.";
+
+            var targets = want.Where(w => !problems.ContainsKey(w.Key)).ToDictionary(w => w.Key, w => w.Value);
+            if (Cfg.DockerTunnel)
+                targets[DockerPort] = "/var/run/docker.sock";
+            foreach (var port in open.Keys.ToList())
+                if (open[port].Process.HasExited || !targets.TryGetValue(port, out var to) || to != open[port].To)
+                    Close(port);
             var used = Listening();
-            foreach (var port in want.Where(p => !procs.ContainsKey(p) && !used.Contains(p)))
+            foreach (var t in targets.Where(t => !open.ContainsKey(t.Key)))
             {
-                var dest = port == 2375 && Cfg.DockerTunnel ? "/var/run/docker.sock" : "127.0.0.1:" + port;
-                procs[port] = Process.Start(new ProcessStartInfo(SshClient.SshExe,
-                    ssh.Options(true) + " -N -n -o ExitOnForwardFailure=yes -L 127.0.0.1:" + port + ":" + dest + " " + ssh.Target)
-                { UseShellExecute = false, CreateNoWindow = true });
+                var problem = used.Contains(t.Key) ? Taken(t.Key) : CanBind(IPAddress.Loopback, t.Key) ? null
+                    : "Windows menolak membuka port " + t.Key + ", biasanya karena dicadangkan. Pakai port lain di file compose.";
+                if (problem == null)
+                    Open(t.Key, t.Value);
+                else
+                    problems[t.Key] = problem;
             }
-            return want.Where(p => p != 2375 && !procs.ContainsKey(p)).ToList();
+            return want.Keys.Select(p => new PortState(p, used.Contains(p) && problems.GetValueOrDefault(p) == null, problems.GetValueOrDefault(p))).ToList();
         }
+    }
+
+    IEnumerable<int> Manual()
+    {
+        foreach (var p in Cfg.Projects)
+        {
+            foreach (var port in p.PortList())
+                yield return port;
+            if (Uri.TryCreate(p.Url, UriKind.Absolute, out Uri u) && u.IsLoopback)
+                yield return u.Port;
+        }
+    }
+
+    static string Taken(int port)
+    {
+        var name = PortOwner.Find(port);
+        if (name == "qemu-system-x86_64")
+            return "Port " + port + " masih dipegang VM yang dinyalakan versi lama atau Ubuntu VM.bat. Tekan Restart supaya halaman web tidak gagal dimuat.";
+        return "Port " + port + " sudah dipakai " + (name ?? "program lain") + ". Tutup program itu, atau pakai port lain di file compose.";
+    }
+
+    static bool CanBind(IPAddress address, int port)
+    {
+        try
+        {
+            using (var s = new Socket(address.AddressFamily, SocketType.Stream, ProtocolType.Tcp) { ExclusiveAddressUse = true })
+                s.Bind(new IPEndPoint(address, port));
+            return true;
+        }
+        catch (SocketException) { return false; }
+    }
+
+    void Open(int port, string to)
+    {
+        var forward = " -L 127.0.0.1:" + port + ":" + to;
+        // localhost bisa berarti ::1. Laptop tanpa IPv6 cukup memakai 127.0.0.1. Soket Docker tidak perlu.
+        if (port != DockerPort && CanBind(IPAddress.IPv6Loopback, port))
+            forward += " -L [::1]:" + port + ":" + to;
+        var p = Process.Start(new ProcessStartInfo(SshClient.SshExe, ssh.Options(true) + " -N -n -o ExitOnForwardFailure=yes" + forward + " " + ssh.Target)
+        { UseShellExecute = false, CreateNoWindow = true });
+        PInvoke.AssignProcessToJobObject(job, p.SafeHandle);
+        open[port] = new Tunnel(p, to);
+    }
+
+    void Close(int port)
+    {
+        ProcessRunner.TryKill(open[port].Process);
+        open[port].Process.Dispose();
+        open.Remove(port);
     }
 
     public void Dispose()
     {
-        lock (procs)
+        lock (open)
         {
-            foreach (var p in procs.Values)
-            {
-                ProcessRunner.TryKill(p);
-                p.Dispose();
-            }
-            procs.Clear();
+            disposed = true;
+            foreach (var port in open.Keys.ToList())
+                Close(port);
+            job.Dispose();
         }
     }
 }
