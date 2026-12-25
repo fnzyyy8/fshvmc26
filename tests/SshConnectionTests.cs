@@ -37,6 +37,8 @@ static partial class Tests
         readonly TcpListener listener = new(IPAddress.Loopback, 0);
         readonly List<TcpClient> open = new();
         public volatile bool Frozen;
+        /// <summary>Data ditahan dulu, tidak dibuang: VM yang sangat sibuk.</summary>
+        public volatile bool Held;
         public int Connections;
         public int Port => ((IPEndPoint)listener.LocalEndpoint).Port;
         public Proxy(int target) { listener.Start(); _ = Accept(target); }
@@ -64,8 +66,12 @@ static partial class Tests
             try
             {
                 for (int n; (n = await from.GetStream().ReadAsync(buf)) > 0;)
+                {
+                    while (Held)
+                        await Task.Delay(50);
                     if (!Frozen)
                         await to.GetStream().WriteAsync(buf.AsMemory(0, n));
+                }
             }
             catch (Exception e) when (e is IOException || e is ObjectDisposedException || e is InvalidOperationException) { }
             from.Dispose();
@@ -124,6 +130,13 @@ static partial class Tests
         await Task.Delay(SshConnection.ProbeSeconds * 1000 + 1000); // koneksi diperiksa, lalu dibuang
         proxy.Frozen = false;
         Ok((await ssh.Run("echo pulih")).Out == "pulih\n" && proxy.Connections == 3, "koneksi yang diam diganti: " + proxy.Connections);
+
+        proxy.Held = true;
+        _ = Task.Delay(18000).ContinueWith(_ => proxy.Held = false);
+        t0.Restart();
+        r = await ssh.Run("echo sabar", 45);
+        proxy.Held = false;
+        Ok(r.Out == "sabar\n" && proxy.Connections == 3, "VM yang baru menjawab setelah " + (int)t0.Elapsed.TotalSeconds + " detik tetap ditunggu: " + r.Message);
 
         using (var stop = new CancellationTokenSource())
         {

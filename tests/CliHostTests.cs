@@ -92,6 +92,55 @@ static partial class Tests
         finally { Directory.Delete(root, true); }
     }
 
+    /// <summary>VM menyala, tetapi belum menjawab. Program QEMU-nya tiruan, dan port SSH-nya tidak dipakai siapa pun.</summary>
+    static async Task SlowVm()
+    {
+        var root = TempDir();
+        Directory.CreateDirectory(Path.Combine(root, "qemu"));
+        Directory.CreateDirectory(Path.Combine(root, "vm"));
+        var exe = Path.Combine(root, "qemu", "qemu-system-x86_64.exe");
+        File.Copy(Path.Combine(Environment.SystemDirectory, "PING.EXE"), exe);
+        using var fake = System.Diagnostics.Process.Start(ProcessRunner.Hidden(exe, "-n 60 127.0.0.1"));
+        var c = AppConfig.Load(Path.Combine(root, "data", "config.json"));
+        c.SshPort = 1;
+        c.QemuDir = root;
+        c.Projects.Clear();
+        var ui = new FakeDialogs();
+        var app = new AppState(c, ui);
+        try
+        {
+            Func<int> notes = () => app.Activity.Text.Split("Status VM belum terbaca").Length - 1;
+            await app.Refresh(true);
+            Ok(app.Status.VmRunning && !app.Status.SshOk && notes() == 1, "alasan status gagal dicatat: " + app.Activity.Text.Trim());
+            Ok(app.PollDelay <= 1000, "status pertama yang gagal segera dicoba lagi: " + app.PollDelay + " ms");
+            await app.Refresh(true);
+            Ok(app.PollDelay >= 10000 && notes() == 1, "setelah itu jadwal biasa, dan alasan yang sama tidak dicatat lagi");
+            await app.Refresh(true);
+            Ok(ui.Notified.Count == 0, "percobaan tambahan tidak mempercepat peringatan");
+            await app.Refresh(true);
+            Ok(ui.Notified.Count == 1, "VM yang tetap diam tetap dilaporkan");
+
+            var said = new List<string>();
+            var wait = app.EnsureVm(said.Add, default);
+            Ok(await Eventually(() => app.IsBusy) && said.Single() == "VM sudah menyala. Menunggu VM menjawab..." && app.StatusText.StartsWith("Menunggu VM"), "VM yang sudah menyala tidak dikatakan sedang dinyalakan: " + string.Join(" ", said));
+            app.CancelCommand.Execute(null);
+            bool failed = false;
+            try
+            {
+                await wait;
+            }
+            catch (InvalidOperationException) { failed = true; }
+            Ok(failed && fake.HasExited == false, "dibatalkan tanpa mematikan VM");
+        }
+        finally
+        {
+            app.Shutdown();
+            fake.Kill();
+            fake.WaitForExit();
+            Directory.Delete(root, true);
+        }
+    }
+
     static async Task<bool> Eventually(Func<bool> done)
     {
         for (int i = 0; i < 100 && !done(); i++)

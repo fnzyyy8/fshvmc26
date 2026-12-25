@@ -173,6 +173,9 @@ static partial class Tests
                     foreach (var o in s.Get())
                     {
                         var cl = Regex.Replace((string)o["CommandLine"], " +", " ").Trim();
+                        // CPU dan RAM adalah pilihan pengguna, jadi diambil dari VM yang berjalan.
+                        cfg.Cpus = int.Parse(Regex.Match(cl, @"-smp (\d+)").Groups[1].Value);
+                        cfg.MemoryMb = int.Parse(Regex.Match(cl, @"-m (\d+)").Groups[1].Value);
                         var old = ",hostfwd=tcp:127.0.0.1:8000-:8000,hostfwd=tcp:127.0.0.1:5173-:5173,hostfwd=tcp:127.0.0.1:8080-:8080";
                         Ok(cl.Replace(old, "").EndsWith(qemu.QemuArgs()), "argumen QEMU sama dengan VM yang berjalan, tanpa penerus port web");
                     }

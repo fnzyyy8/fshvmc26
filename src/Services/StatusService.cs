@@ -79,9 +79,11 @@ public class StatusService
         var s = new VmStatus { VmRunning = qemu.IsRunning };
         if (!s.VmRunning)
             return s;
-        Parse((await ssh.Run(StatusScript, 45)).Out, s);
+        var r = await ssh.Run(StatusScript, 45);
+        Parse(r.Out, s);
         if (!s.SshOk)
         {
+            s.Problem = r.TimedOut || r.Err.Trim().Length > 0 ? r.Message : "Jawaban VM tidak lengkap (kode " + r.Code + ").";
             s.Panic = QemuService.HasPanic(qemu.ReadConsole(200000));
             return s;
         }

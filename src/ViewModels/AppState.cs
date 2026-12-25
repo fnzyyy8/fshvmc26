@@ -25,6 +25,7 @@ public partial class AppState : ObservableObject
     readonly int uiThread = Environment.CurrentManagedThreadId;
     CancellationTokenSource cancel;
     int misses, hurried;
+    string lastProblem;
     TaskCompletionSource hurry = new TaskCompletionSource();
     readonly DockerEvents events;
     List<PublishedPort> published = new List<PublishedPort>();
@@ -73,6 +74,11 @@ public partial class AppState : ObservableObject
     public event Action Refreshed;
     public void RaiseRefreshed() => Refreshed?.Invoke();
 
+    /// <summary>Kegagalan pertama sebelum VM pernah menjawab. Biasanya VM hanya sedang sibuk.</summary>
+    bool RetrySoon => misses == 1 && !WasOk;
+    /// <summary>Jeda sampai pengecekan berkala berikutnya, dalam milidetik.</summary>
+    public int PollDelay => RetrySoon ? 1000 : WindowVisible ? 10000 : 30000;
+
     public void ShowStatus(VmStatus s)
     {
         Status = s;
@@ -108,7 +114,10 @@ public partial class AppState : ObservableObject
             if (!(watch && misses == 1 && Status.SshOk && !s.Panic))
                 Status = s;
             Loaded = true;
-            Observe(s, watch, !quick);
+            if (s.Problem != null && s.Problem != lastProblem)
+                Log("Status VM belum terbaca: " + s.Problem);
+            lastProblem = s.Problem;
+            Observe(s, watch, !quick && !RetrySoon);
             if (s.DockerOk) // Docker yang sesaat tidak menjawab bukan alasan menutup port
                 published = DockerPorts.Of(s.Containers);
             if (s.SshOk)
@@ -237,11 +246,14 @@ public partial class AppState : ObservableObject
                 break;
             if (Power == PowerPhase.None && !IsBusy)
             {
-                info("Menyalakan VM, biasanya sekitar satu menit...");
+                bool on = await Task.Run(() => Qemu.IsRunning);
+                if (Power != PowerPhase.None || IsBusy)
+                    continue; // pekerjaan lain dimulai selama pengecekan
+                info(on ? "VM sudah menyala. Menunggu VM menjawab..." : "Menyalakan VM, biasanya sekitar satu menit...");
                 Power = PowerPhase.Starting;
                 try
                 {
-                    await Run("Menyalakan VM", c => Qemu.Start(Log, c));
+                    await Run(on ? "Menunggu VM" : "Menyalakan VM", c => Qemu.Start(Log, c));
                 }
                 finally { Power = PowerPhase.None; }
                 if (!Status.SshOk)

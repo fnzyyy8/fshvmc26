@@ -18,6 +18,7 @@ static partial class Tests
         Environments();
         SyncRules();
         await Host();
+        await SlowVm();
         await Installer();
         await DockerProgram();
     }

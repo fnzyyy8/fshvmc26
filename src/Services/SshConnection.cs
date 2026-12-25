@@ -22,6 +22,11 @@ public class SshConnection : IDisposable
     /// <summary>Batas waktu pemeriksaan koneksi setelah sebuah perintah habis waktu.</summary>
     public const int ProbeSeconds = 15;
 
+    /// <summary>
+    /// Setelah login, VM yang sibuk bisa belasan detik baru menanggapi. Bawaan SSH.NET menyerah lebih dulu daripada batas waktu perintahnya.
+    /// </summary>
+    static readonly TimeSpan PatientTime = TimeSpan.FromMinutes(1);
+
     readonly Func<Endpoint> endpoint;
     readonly SemaphoreSlim gate = new SemaphoreSlim(1, 1);
     // sshd menerima paling banyak 10 perintah bersamaan per koneksi. Sisanya untuk pemeriksaan koneksi.
@@ -119,6 +124,7 @@ public class SshConnection : IDisposable
                 try
                 {
                     await client.ConnectAsync(ct).ConfigureAwait(false);
+                    client.ConnectionInfo.Timeout = PatientTime;
                     connectedTo = to;
                     current = client;
                     if (disposed)

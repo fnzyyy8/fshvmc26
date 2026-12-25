@@ -5,6 +5,8 @@ namespace VmControl;
 public class VmStatus
 {
     public bool VmRunning, SshOk, DockerOk, Panic;
+    /// <summary>Alasan status di dalam VM tidak terbaca, atau null.</summary>
+    public string Problem;
     public string Load = "";
     public int MemTotal, MemUsed, DiskTotal, DiskUsed;
     public List<ContainerInfo> Containers = new List<ContainerInfo>();

@@ -227,7 +227,7 @@ public partial class MainViewModel : ObservableObject
                     await App.Refresh(true);
                 }
                 catch (Exception e) { App.Log("Gagal membaca status: " + e.Message); }
-            await Task.Delay(App.WindowVisible ? 10000 : 30000);
+            await Task.Delay(App.PollDelay);
         }
     }
 
