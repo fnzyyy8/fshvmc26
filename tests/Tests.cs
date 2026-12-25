@@ -50,6 +50,7 @@ static partial class Tests
         foreach (var bad in new[] { null, "", "/", "/home/dev", "/home/dev/", "/home/dev/..", "/home/dev/a/../..", "/etc", "/home/dev/.ssh", "/home/dev/a b", "/home/dev/a\n", "/home/dev/$(x)" })
             Ok(!ProjectConfig.IsSafeVmDir(bad, "dev"), "folder ditolak: " + (bad ?? "null").Replace("\n", "\\n"));
         KnownHostsRules();
+        PortParsing();
         Ok(ProjectConfig.IsSafeVmDir("/home/dev/toko-1/api", "dev"), "folder diterima");
 
         var ex = ProjectConfig.Split(ProjectConfig.DefaultExclude);

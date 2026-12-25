@@ -120,7 +120,7 @@ Task 1.1 sampai 1.9 sama dengan Task 1 sampai 9 di rencana tahap 1.
 ### Tahap 2: port otomatis
 
 - [x] **2.1** (B) Satu koneksi SSH untuk semua
-- [ ] **2.2** (K) Membaca port container
+- [x] **2.2** (K) Membaca port container
 - [ ] **2.3** (S) Membuka port dan menjelaskan bentrok
 - [ ] **2.4** (S) Bereaksi langsung saat container berubah
 - [ ] **2.5** (K) Tampilan port
@@ -198,7 +198,7 @@ public class SshConnection : IDisposable
 - Sidik kunci server disimpan saat pertama tersambung. Jika kemudian berbeda, koneksi ditolak dengan pesan jelas.
 - Perintah yang terputus di tengah jalan **tidak** diulang otomatis, karena mungkin sudah berjalan.
 
-- [x] Tes: kode keluar, stdout dan stderr terpisah, pembatalan menghentikan proses di VM, sambungan pulih setelah VM di-restart, kunci server yang berubah ditolak.
+- [x] Tes: kode keluar, stdout dan stderr terpisah, pembatalan menghentikan proses di VM, sambungan pulih setelah putus (ditiru di perantara lokal), kunci server yang berubah ditolak.
 - [x] Semua bagian `-TestVm` yang sudah ada tetap lulus tanpa diubah.
 - [x] Commit: `Pakai satu koneksi SSH untuk perintah latar`
 
@@ -207,11 +207,11 @@ public class SshConnection : IDisposable
 **File:** buat `src/Services/DockerPorts.cs`
 
 ```csharp
-public record PublishedPort(string Host, int Port);
+public record PublishedPort(string Host, int Port, int Inner); // Inner: port di dalam container
 public static List<PublishedPort> DockerPorts.Parse(string ports); // kolom Ports dari docker ps
 ```
 
-- [ ] Tes dengan kasus berikut:
+- [x] Tes dengan kasus berikut:
 
 | Masukan | Hasil |
 | --- | --- |
@@ -221,7 +221,7 @@ public static List<PublishedPort> DockerPorts.Parse(string ports); // kolom Port
 | `80/tcp` | kosong, karena tidak dipublikasikan |
 | `0.0.0.0:53->53/udp` | kosong |
 
-- [ ] Commit: `Baca port yang dipublikasikan container`
+- [x] Commit: `Baca port yang dipublikasikan container`
 
 ### Task 2.3: Membuka port dan menjelaskan bentrok
 
