@@ -19,7 +19,8 @@ public class Watchdog
         urlFails.Clear();
     }
 
-    public List<string> Check(VmStatus s)
+    /// <param name="timed">false untuk pembaruan di luar jadwal, yang tidak boleh mempercepat hitungan "gagal tiga kali".</param>
+    public List<string> Check(VmStatus s, bool timed = true)
     {
         var m = new List<string>();
         var old = prev;
@@ -33,8 +34,7 @@ public class Watchdog
         }
         if (!s.SshOk)
         {
-            sshFails++;
-            if (sshFails == 3)
+            if (timed && ++sshFails == 3)
                 m.Add(s.Panic ? "VM crash (kernel panic). Tekan Restart." : "VM menyala, tetapi tidak merespons.");
             return m; // prev dipertahankan agar container dibandingkan dengan status baik terakhir
         }
@@ -53,6 +53,9 @@ public class Watchdog
                         m.Add("Container " + o.Name + " tidak sehat.");
                 }
         }
+        prev = s;
+        if (!timed)
+            return m;
         foreach (var u in s.Urls)
         {
             if (u.Value)
@@ -71,7 +74,6 @@ public class Watchdog
             if (k == 3 && urlWasOk.Contains(u.Key))
                 m.Add("Aplikasi " + u.Key + " tidak bisa dibuka.");
         }
-        prev = s;
         return m;
     }
 }

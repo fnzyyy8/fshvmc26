@@ -68,6 +68,40 @@ static partial class Tests
         Directory.Delete(root, true);
     }
 
+    static async Task EventGathering()
+    {
+        int refreshed = 0, atOnce = 0, most = 0;
+        using (var e = new DockerEvents(null, async () =>
+        {
+            most = Math.Max(most, ++atOnce);
+            refreshed++;
+            await Task.Delay(300);
+            atOnce--;
+        }))
+        {
+            for (int i = 0; i < 50; i++)
+                e.Receive(i % 2 == 0 ? "die web" : "start web");
+            e.Receive("Connection closed by 127.0.0.1 port 2222");
+            await Task.Delay(DockerEvents.GatherMs + 100);
+            Ok(refreshed == 1, "banyak kejadian sekaligus hanya memicu satu pembaruan: " + refreshed);
+            e.Receive("die db"); // selagi pembaruan pertama berjalan
+            await Task.Delay(DockerEvents.GatherMs + 900);
+            Ok(refreshed == 2 && most == 1, "kejadian selama pembaruan tidak terlewat dan tidak bertumpuk: " + refreshed);
+            e.Receive("Connection closed by 127.0.0.1 port 2222");
+            await Task.Delay(DockerEvents.GatherMs + 200);
+            Ok(refreshed == 2, "pesan ssh bukan kejadian container");
+        }
+
+        var w = new Watchdog();
+        Func<bool, VmStatus> url = ok => { var s = S(C("web", "running", "Up")); s.Urls["web"] = ok; return s; };
+        w.Check(url(true));
+        Ok(Enumerable.Range(0, 5).Sum(_ => w.Check(url(false), false).Count) == 0, "pembaruan tambahan tidak mempercepat hitungan alamat yang gagal");
+        Ok(w.Check(S(), false).Single().Contains("web"), "container yang mati tetap dilaporkan pada pembaruan tambahan");
+
+        foreach (var (args, starts) in new[] { ("compose up -d", true), ("compose up", false), ("compose up --wait", true), ("compose start", true), ("run -dit x", true), ("run --rm x", false), ("restart web", true), ("compose down", false), ("ps", false) })
+            Ok(DockerCommandLine.Parse(args.Split(' ')).LeavesRunning == starts, "docker " + args + (starts ? ": alamat ditampilkan" : ": tanpa alamat"));
+    }
+
     /// <summary>Dijalankan sebagai proses tersendiri, lalu dimatikan paksa oleh TunnelLive.</summary>
     static async Task TunnelChild(string config, int port)
     {

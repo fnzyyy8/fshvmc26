@@ -143,10 +143,31 @@ public class CliHost : IDisposable
             if (plan.Command.ChangesContainers)
                 app.Log("Terminal: docker " + DockerInfo.MaskText(string.Join(" ", args)));
 
+            var before = DockerPorts.Of(app.Status.Containers);
             int code = await Execute(plan, q.Tty, inbox, send, ct);
+            var refresh = plan.Command.ChangesContainers ? app.Refresh(false, true) : Task.CompletedTask;
+            if (code == 0 && plan.Command.LeavesRunning)
+                await ShowAddresses(plan.Match?.Project, before, refresh, info);
             await send(new CliMessage { Type = "done", Code = code });
-            if (plan.Command.ChangesContainers)
-                await app.Refresh(false); // terminal tidak perlu menunggu ini
+            await refresh; // terminal tidak perlu menunggu ini
+        }
+    }
+
+    /// <summary>Menunggu port terbuka paling lama 5 detik, lalu menampilkan alamatnya. Kode keluar perintahnya tidak terpengaruh.</summary>
+    async Task ShowAddresses(ProjectConfig p, List<PublishedPort> before, Task refresh, Action<string> info)
+    {
+        if (await Task.WhenAny(refresh, Task.Delay(10000)) != refresh || !refresh.IsCompletedSuccessfully)
+            return; // VM terlalu sibuk; alamatnya tetap muncul di aplikasi
+        using (var limit = new CancellationTokenSource(5000))
+        {
+            // Tanpa proyek: hanya port yang baru muncul karena perintah ini.
+            var ports = p != null ? DockerPorts.Of(app.ContainersOf(p)) : DockerPorts.Of(app.Status.Containers).Except(before);
+            var states = await app.WaitPorts(ports.Select(x => x.Port).ToHashSet(), limit.Token);
+            var open = states.Where(x => x.Problem == null).Select(x => "localhost:" + x.Port + (x.Open ? "" : " (masih disambungkan)")).ToList();
+            if (open.Count > 0)
+                info("Alamat: " + string.Join(", ", open));
+            foreach (var x in states.Where(x => x.Problem != null))
+                info(x.Problem);
         }
     }
 

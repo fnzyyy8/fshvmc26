@@ -27,6 +27,7 @@ static partial class Tests
             Unit();
             await ViewModels();
             await Cli();
+            await EventGathering();
         }
         else if (a[0] == "tunnel")
             await TunnelChild(a[1], int.Parse(a[2]));

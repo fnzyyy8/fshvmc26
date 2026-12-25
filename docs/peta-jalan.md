@@ -122,7 +122,7 @@ Task 1.1 sampai 1.9 sama dengan Task 1 sampai 9 di rencana tahap 1.
 - [x] **2.1** (B) Satu koneksi SSH untuk semua
 - [x] **2.2** (K) Membaca port container
 - [x] **2.3** (S) Membuka port dan menjelaskan bentrok
-- [ ] **2.4** (S) Bereaksi langsung saat container berubah
+- [x] **2.4** (S) Bereaksi langsung saat container berubah
 - [ ] **2.5** (K) Tampilan port
 
 ### Tahap 3: sinkronisasi dua arah
@@ -249,8 +249,8 @@ public List<PortState> TunnelService.Ensure(IEnumerable<PublishedPort> wanted);
 - Pengecekan berkala yang ada tetap menjadi cadangan.
 - Setelah `up`, `start`, `restart`, dan `run`, `docker.exe` menunggu port terbuka paling lama 5 detik, lalu menampilkan alamatnya. Kode keluar tidak terpengaruh.
 
-- [ ] Tes: `up -d` menampilkan alamat di stderr; container yang mati sendiri terlihat di aplikasi tanpa menunggu 10 detik; banyak kejadian sekaligus hanya memicu satu pembaruan.
-- [ ] Commit: `Tampilkan alamat aplikasi setelah docker compose up`
+- [x] Tes: `up -d` menampilkan alamat di stderr; container yang mati sendiri terlihat di aplikasi tanpa menunggu 10 detik; banyak kejadian sekaligus hanya memicu satu pembaruan.
+- [x] Commit: `Tampilkan alamat aplikasi setelah docker compose up`
 
 ### Task 2.5: Tampilan port
 

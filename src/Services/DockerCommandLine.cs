@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 
 namespace VmControl;
 
@@ -10,6 +11,8 @@ public class DockerCommandLine
     /// <summary>Perlu proyek dan sinkronisasi.</summary>
     public bool NeedsProject;
     public bool ChangesContainers;
+    /// <summary>Container yang dinyalakan tetap berjalan setelah perintahnya selesai.</summary>
+    public bool LeavesRunning;
     /// <summary>Nilai -f milik compose, seperti yang diketik.</summary>
     public List<string> ComposeFiles = new List<string>();
     /// <summary>Nama dari -e NAMA tanpa nilai.</summary>
@@ -46,6 +49,9 @@ public class DockerCommandLine
     public List<string> Translate(Func<string, string> toVm) =>
         args.Select((a, i) => edits.TryGetValue(i, out var edit) ? edit(toVm) : a).ToList();
 
+    bool Leaves(string command, int from) => command == "start" || command == "restart" ||
+        (command == "up" || command == "run") && args.Skip(from).Any(a => a == "--detach" || a == "--wait" || Regex.IsMatch(a, "^-[a-zA-Z]*d[a-zA-Z]*\\z"));
+
     string At(int i) => i < args.Count ? args[i] : "";
 
     void Read()
@@ -65,6 +71,7 @@ public class DockerCommandLine
             || command == "builder" && At(i) == "build" || command == "container")
             command = At(i++);
         ChangesContainers = Changing.Contains(command) && command != "up" && command != "down";
+        LeavesRunning = ChangesContainers && Leaves(command, i);
         switch (command)
         {
             case "run":
@@ -111,6 +118,7 @@ public class DockerCommandLine
         var command = At(i++);
         NeedsProject = command != "" && command != "version" && command != "ls" && command != "help";
         ChangesContainers = Changing.Contains(command);
+        LeavesRunning = Leaves(command, i);
         if (command == "run")
             Options(i, n => !ComposeRunFlags.Contains(n), (o, v, at) =>
             {

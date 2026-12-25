@@ -90,6 +90,9 @@ static partial class Tests
             File.WriteAllText(Path.Combine(d, "compose.yml"), "services:\n  uji:\n    image: " + image + "\n    pull_policy: never\n    init: true\n    network_mode: none\n" +
                 "    stop_grace_period: 1s\n    entrypoint: [\"sleep\", \"900\"]\n    working_dir: /app\n    volumes: [\".:/app:ro\"]\n");
         }
+        const int port = 18767;
+        File.AppendAllText(Path.Combine(a, "compose.yml"), "  web:\n    image: " + image + "\n    pull_policy: never\n    init: true\n    stop_grace_period: 1s\n    ports: [\"" + port + ":8080\"]\n" +
+            "    entrypoint: [\"sh\", \"-c\", \"while :; do printf 'HTTP/1.1 200 OK\\\\r\\\\nContent-Length: 2\\\\r\\\\nConnection: close\\\\r\\\\n\\\\r\\\\nok' | nc -l -p 8080; done\"]\n");
         File.WriteAllText(Path.Combine(a, "isi.txt"), "satu");
         File.WriteAllText(Path.Combine(a, "hapus.txt"), "x");
         File.WriteAllText(Path.Combine(b, "lama.yml"), "services:\n  lama:\n    build: .\n");
@@ -101,10 +104,27 @@ static partial class Tests
             using (var app = new HeadlessApp(config))
             {
                 var r = await RunDocker(config, api, "compose", "up", "-d");
+                var t2 = Stopwatch.StartNew();
                 Ok(r.Code == 0, "docker compose up -d dari subfolder: " + r.Code + " " + r.Err);
                 var p = app.Get(x => x.Config.Projects.SingleOrDefault());
                 Ok(p?.WindowsDir == a && AppConfig.Load(config).Projects.Count == 1, "proyek terdaftar otomatis: " + p?.WindowsDir);
                 Ok(p != null && await Eventually(() => app.Get(x => x.ContainersOf(p)).Any(c => c.Running)), "container dikenali sebagai milik proyek");
+
+                Ok(r.Err.Contains("[VM Control]") && r.Err.Contains("localhost:" + port) && r.Out == "", "up -d menampilkan alamat di stderr: " + r.Err.Split('\n').Last());
+                await RunDocker(config, api, "compose", "up", "-d");
+                Console.WriteLine("      up -d tanpa perubahan: " + t2.Elapsed.TotalSeconds.ToString("0.0") + " detik");
+                Ok(await Until(15, () => StatusService.CheckUrl("http://localhost:" + port)), "alamat itu langsung bisa dibuka tanpa mengatur port");
+
+                // Aplikasi uji ini tidak punya pengecekan berkala, jadi hanya docker events yang bisa memberitahunya.
+                var t1 = Stopwatch.StartNew();
+                await ssh.Run("docker kill " + name + "-a-web-1");
+                Ok(await Until(8, () => app.Get(x => x.ContainersOf(p)).Any(c => c.Name.Contains("-web-") && !c.Running)), "container yang mati sendiri terlihat dalam " + t1.Elapsed.TotalSeconds.ToString("0.0") + " detik");
+                Ok(await Until(5, () => !TunnelService.Listening().Contains(port)) && app.Dialogs.Notified.Count == 1, "portnya ditutup dan dilaporkan satu kali: " + string.Join(" | ", app.Dialogs.Notified));
+                var busy = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, port);
+                busy.Start();
+                r = await RunDocker(config, a, "compose", "up", "-d");
+                Ok(r.Code == 0 && r.Err.Contains("sudah dipakai Tests"), "port yang bentrok dijelaskan, kode keluar tetap 0: " + r.Err.Split('\n').Last());
+                busy.Stop();
 
                 File.WriteAllText(Path.Combine(a, "isi.txt"), "dua");
                 r = await RunDocker(config, a, "compose", "exec", "-T", "uji", "cat", "isi.txt");

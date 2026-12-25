@@ -72,7 +72,9 @@ public class StatusService
         }
     }
 
-    public async Task<VmStatus> Get()
+    /// <param name="last">Hasil cek alamat yang belum selesai diambil dari sini.</param>
+    /// <param name="hurry">Selesai jika ada yang menunggu: sisa cek alamat, yang bisa 10 detik, tidak ditunggu.</param>
+    public async Task<VmStatus> Get(VmStatus last = null, Task hurry = null)
     {
         var s = new VmStatus { VmRunning = qemu.IsRunning };
         if (!s.VmRunning)
@@ -91,11 +93,19 @@ public class StatusService
         }
         var checks = Cfg.Projects.Where(p => !string.IsNullOrWhiteSpace(p.Url) &&
             s.Containers.Any(c => p.Owns(c.WorkingDir) && c.Running)).ToList();
-        var results = await Task.WhenAll(checks.Select(p => Task.Run(() => CheckUrl(p.Url))));
+        bool skip = hurry != null && hurry.IsCompleted;
+        var results = checks.Select(p => skip ? null : Task.Run(() => CheckUrl(p.Url))).ToList();
+        if (!skip)
+            await Task.WhenAny(Task.WhenAll(results), hurry ?? Task.Delay(-1));
         for (int i = 0; i < checks.Count; i++)
         {
-            s.Urls[checks[i].Name] = results[i];
-            if (!results[i] && s.Containers.Any(c => checks[i].Owns(c.WorkingDir) && c.Running && c.Young))
+            bool ok = false;
+            if (results[i] != null && results[i].IsCompleted)
+                ok = results[i].Result;
+            else if (last == null || !last.Urls.TryGetValue(checks[i].Name, out ok))
+                continue;
+            s.Urls[checks[i].Name] = ok;
+            if (!ok && s.Containers.Any(c => checks[i].Owns(c.WorkingDir) && c.Running && c.Young))
                 s.Starting.Add(checks[i].Name);
         }
         return s;

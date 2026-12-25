@@ -24,7 +24,9 @@ public partial class AppState : ObservableObject
     readonly SynchronizationContext ui = SynchronizationContext.Current;
     readonly int uiThread = Environment.CurrentManagedThreadId;
     CancellationTokenSource cancel;
-    int misses;
+    int misses, hurried;
+    TaskCompletionSource hurry = new TaskCompletionSource();
+    readonly DockerEvents events;
     List<PublishedPort> published = new List<PublishedPort>();
 
     public AppConfig Config { get; }
@@ -47,6 +49,7 @@ public partial class AppState : ObservableObject
         Tunnels = new TunnelService(config, Ssh);
         Sync = new SyncService(Ssh, Log);
         status = new StatusService(config, Ssh, Qemu);
+        events = new DockerEvents(Ssh, ContainersChanged);
         StatusText = "Siap";
     }
 
@@ -74,13 +77,24 @@ public partial class AppState : ObservableObject
     }
 
     /// <param name="watch">true untuk pengecekan berkala, false setelah aksi pengguna.</param>
-    public async Task Refresh(bool watch)
+    /// <param name="quick">true untuk pembaruan yang ditunggu: alamat aplikasi tidak dicek ulang.</param>
+    public async Task Refresh(bool watch, bool quick = false)
     {
+        if (quick)
+        {
+            hurried++;
+            hurry.TrySetResult(); // pengecekan yang sedang berjalan tidak menunggu alamat yang lambat
+        }
         await polling.WaitAsync();
+        if (quick)
+            hurried--;
         try
         {
-            var s = await status.Get();
-            if (Quitting)
+            hurry = new TaskCompletionSource();
+            if (quick || hurried > 0)
+                hurry.SetResult();
+            var s = await status.Get(Status, hurry.Task);
+            if (Quitting || quick && watch && !s.SshOk)
                 return;
             if (watch && IsBusy)
                 return; // aksi dimulai di tengah pengecekan
@@ -90,14 +104,46 @@ public partial class AppState : ObservableObject
             if (!(watch && misses == 1 && Status.SshOk && !s.Panic))
                 Status = s;
             Loaded = true;
-            Observe(s, watch);
+            Observe(s, watch, !quick);
             if (s.DockerOk) // Docker yang sesaat tidak menjawab bukan alasan menutup port
                 published = DockerPorts.Of(s.Containers);
             if (s.SshOk)
+            {
                 ShowPorts(await Task.Run(() => Tunnels.Ensure(published)));
+                await Task.Run(events.Ensure);
+            }
             RaiseRefreshed();
         }
         finally { polling.Release(); }
+    }
+
+    Task ContainersChanged()
+    {
+        var done = new TaskCompletionSource();
+        OnUi(async () =>
+        {
+            try
+            {
+                if (!Quitting && !IsBusy) // pekerjaan yang berjalan memperbarui statusnya sendiri
+                    await Refresh(true, true);
+            }
+            catch (Exception e) { Log("Gagal membaca status: " + e.Message); }
+            done.SetResult();
+        });
+        return done.Task;
+    }
+
+    /// <summary>Keadaan port ini setelah semuanya terbuka atau bermasalah, atau setelah waktunya habis.</summary>
+    public async Task<List<PortState>> WaitPorts(ICollection<int> ports, CancellationToken limit)
+    {
+        while (true)
+        {
+            var listening = await Task.Run(TunnelService.Listening);
+            var now = Ports.Where(p => ports.Contains(p.Port)).Select(p => p with { Open = p.Problem == null && listening.Contains(p.Port) }).ToList();
+            if (limit.IsCancellationRequested || now.All(p => p.Open || p.Problem != null))
+                return now;
+            await Task.Delay(100);
+        }
     }
 
     void ShowPorts(List<PortState> ports)
@@ -108,10 +154,10 @@ public partial class AppState : ObservableObject
     }
 
     /// <summary>Melaporkan perubahan yang tidak disengaja. Selama terminal menjalankan down atau stop, container yang hilang memang disengaja.</summary>
-    public void Observe(VmStatus s, bool watch)
+    public void Observe(VmStatus s, bool watch, bool timed = true)
     {
         if (watch && changing == 0)
-            foreach (var m in dog.Check(s))
+            foreach (var m in dog.Check(s, timed))
                 Notify(m);
         else
             dog.Reset(s);
@@ -359,6 +405,7 @@ public partial class AppState : ObservableObject
     public void Shutdown()
     {
         Quitting = true;
+        events.Dispose();
         Sync.Dispose();
         Tunnels.Dispose();
         Ssh.Dispose();
