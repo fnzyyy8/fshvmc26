@@ -46,7 +46,7 @@ public class CliHost : IDisposable
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
             {
                 pipe?.Dispose();
-                app.Log("Perintah docker dari terminal belum bisa dilayani: " + e.Message);
+                app.Log(T.TerminalUnavailable(e.Message));
                 await Task.Delay(5000);
             }
         }
@@ -110,7 +110,7 @@ public class CliHost : IDisposable
     async Task Handle(CliMessage q, Channel<CliMessage> inbox, Func<CliMessage, Task> send, CancellationToken ct)
     {
         if (q.Type != "request" || q.Version != CliProtocol.Version)
-            throw new InvalidOperationException("Versi perintah docker dan VM Control tidak sama. Tutup lalu buka ulang VM Control, kemudian ulangi perintahnya.");
+            throw new InvalidOperationException(T.VersionMismatch);
         Action<string> info = async t =>
         {
             try
@@ -134,7 +134,7 @@ public class CliHost : IDisposable
                     taken = await app.Sync.TakenFolders(plan.Match.Project.WindowsDir);
                     plan = create();
                     if (plan.Match.IsNew && plan.Match.Project.VmDir != first)
-                        info("Folder " + first + " di VM sudah berisi data lain dan tidak disentuh. Proyek ini memakai " + plan.Match.Project.VmDir + ".");
+                        info(T.FolderTaken(first, plan.Match.Project.VmDir));
                     await Confirm(plan.Match.Project, q.CanAsk, inbox, send, info, ct);
                     plan = create(); // terminal lain bisa sudah mendaftarkan folder ini selama pertanyaan tadi
                     if (plan.Match.IsNew)
@@ -147,7 +147,7 @@ public class CliHost : IDisposable
                 await Flush(plan.Match.Project, info, ct);
             }
             if (plan.Command.ChangesContainers)
-                app.Log("Terminal: docker " + DockerInfo.MaskText(string.Join(" ", args)));
+                app.Log(T.FromTerminal(DockerInfo.MaskText(string.Join(" ", args))));
 
             var before = DockerPorts.Of(app.Status.Containers);
             int code = await Execute(plan, q.Tty, inbox, send, ct);
@@ -171,9 +171,9 @@ public class CliHost : IDisposable
             // Tanpa proyek: hanya port yang baru muncul karena perintah ini.
             var ports = p != null ? DockerPorts.Of(app.ContainersOf(p)) : DockerPorts.Of(app.Status.Containers).Except(before);
             var states = await app.WaitPorts(ports.Select(x => x.Port).ToHashSet(), limit.Token);
-            var open = states.Where(x => x.Problem == null).Select(x => "localhost:" + x.Port + (x.Open ? "" : " (masih disambungkan)")).ToList();
+            var open = states.Where(x => x.Problem == null).Select(x => x.Open ? "localhost:" + x.Port : T.StillConnecting("localhost:" + x.Port)).ToList();
             if (open.Count > 0)
-                info("Alamat: " + string.Join(", ", open));
+                info(T.Addresses(string.Join(", ", open)));
             foreach (var x in states.Where(x => x.Problem != null))
                 info(x.Problem);
         }
@@ -184,39 +184,39 @@ public class CliHost : IDisposable
     {
         var sync = new ProjectSync(app.Ssh, p, app.Log); // belum terdaftar, jadi tidak disimpan di SyncService
         var size = await Task.Run(() => sync.Measure());
-        var text = size.Files.ToString("N0") + " file (" + (size.Bytes >> 20).ToString("N0") + " MB) dari " + p.WindowsDir;
+        var text = T.CopySize(size.Files, size.Bytes >> 20, p.WindowsDir);
         if (size.Bytes > AskBytes || size.Files > AskFiles)
         {
             if (!canAsk)
-                throw new InvalidOperationException("Proyek baru ini besar: " + text + ". Jalankan perintahnya sekali langsung di terminal untuk menyetujui penyalinannya, atau tambahkan folder yang tidak perlu ke .gitignore.");
-            await send(new CliMessage { Type = "ask", Text = "Salin " + text + " ke VM?" });
+                throw new InvalidOperationException(T.BigProject(text));
+            await send(new CliMessage { Type = "ask", Text = T.AskCopy(text) });
             var answer = await Next(inbox, ct);
             if (answer.Type != "answer" || !answer.Yes)
-                throw new InvalidOperationException("Dibatalkan. Tidak ada file yang disalin.");
+                throw new InvalidOperationException(T.CopyDeclined);
         }
-        info("Proyek baru " + p.Name + ": menyalin " + text + "...");
+        info(T.NewProject(p.Name, text));
         var skipped = await Task.Run(() => sync.SkippedFolders());
         if (skipped.Count > 0)
-            info("Tidak disalin karena .gitignore: " + Some(skipped));
+            info(T.SkippedByGitIgnore(Some(skipped)));
     }
 
     async Task Flush(ProjectConfig p, Action<string> info, CancellationToken ct)
     {
         if (!p.AutoSync)
         {
-            info("Sinkronisasi otomatis " + p.Name + " mati, jadi perintah ini memakai file yang sudah ada di VM.");
+            info(T.AutoSyncOff(p.Name));
             return;
         }
         var r = await app.Sync.Flush(p, ct);
         if (r.Missed.Count > 0)
-            throw new InvalidOperationException("Perintah dibatalkan karena file ini sedang dikunci program lain: " + Some(r.Missed) + ". Tutup program itu, lalu ulangi.");
+            throw new InvalidOperationException(T.FilesLocked(Some(r.Missed)));
         if (r.Conflicts.Count > 0)
-            info(r.Conflicts.Count + " file di VM lebih baru dan tidak ditimpa: " + Some(r.Conflicts));
+            info(T.NewerInVm(r.Conflicts.Count, Some(r.Conflicts)));
         if (r.Kept.Count > 0)
-            info(r.Kept.Count + " file sudah dihapus di Windows, tetapi dibiarkan di VM karena berubah di sana: " + Some(r.Kept));
+            info(T.KeptInVm(r.Kept.Count, Some(r.Kept)));
         Explain(p, r, info);
         if (r.CrlfScripts.Count > 0)
-            info("Skrip berakhiran baris Windows (CRLF) sering gagal di Linux: " + Some(r.CrlfScripts) + ". Tambahkan \"*.sh text eol=lf\" ke .gitattributes.");
+            info(T.CrlfScripts(Some(r.CrlfScripts)));
     }
 
     /// <summary>File buatan container sudah ada di Windows saat perintahnya selesai. Kode keluar perintahnya tidak terpengaruh.</summary>
@@ -230,23 +230,27 @@ public class CliHost : IDisposable
         }
         catch (Exception e) when (!(e is OperationCanceledException))
         {
-            info("Perintahnya selesai, tetapi file dari VM belum bisa diambil: " + e.Message + " Akan dicoba lagi.");
+            info(T.FetchFailed(e.Message));
         }
     }
 
     static void Explain(ProjectConfig p, SyncResult r, Action<string> info)
     {
         if (r.TwoVersions.Count > 0)
-            info(r.TwoVersions.Count + " file berubah di Windows dan di VM. Satu versi dipakai, yang lain ada di folder cadangan proyek " + p.Name + ": " + Some(r.TwoVersions));
+            info(T.ChangedOnBothSides(r.TwoVersions.Count, p.Name, Some(r.TwoVersions)));
         if (r.Recovered.Count > 0)
-            info(r.Recovered.Count + " file dihapus di VM, jadi versi Windows dipindahkan ke folder cadangan: " + Some(r.Recovered));
+            info(T.MovedToRecovery(r.Recovered.Count, Some(r.Recovered)));
         if (r.Waiting.Count > 0)
-            info(r.Waiting.Count + " file dihapus di VM tetapi masih ada di Windows. Jawab pertanyaannya di jendela VM Control.");
+            info(T.WaitingForAnswer(r.Waiting.Count));
         if (r.Skipped.Count > 0)
-            info(r.Skipped.Count + " file tidak disamakan: " + Some(r.Skipped.Select(s => s.Key + " (" + s.Value + ")").ToList()));
+            info(T.NotSynced(r.Skipped.Count, Some(r.Skipped.Select(s => s.Key + " (" + s.Value + ")").ToList())));
     }
 
-    static string Some(List<string> names) => string.Join(", ", names.Take(5)) + (names.Count > 5 ? ", dan " + (names.Count - 5) + " lainnya" : "");
+    static string Some(List<string> names)
+    {
+        var first = string.Join(", ", names.Take(5));
+        return names.Count > 5 ? T.AndMore(first, names.Count - 5) : first;
+    }
 
     // ---------- menjalankan ----------
 
@@ -274,7 +278,7 @@ public class CliHost : IDisposable
                 await send(new CliMessage { Type = "run", Exe = SshClient.SshExe, Arguments = arguments });
                 var end = await Next(inbox, ct);
                 if (end.Type != "exit")
-                    throw new InvalidOperationException("Balasan docker.exe tidak dikenali. Tutup lalu buka ulang VM Control, kemudian ulangi perintahnya.");
+                    throw new InvalidOperationException(T.UnknownReply);
                 if (end.Code != 255)
                 {
                     _ = app.Ssh.Run("rm -f " + PidFile(id), 20);

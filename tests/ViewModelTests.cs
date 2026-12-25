@@ -65,6 +65,7 @@ static partial class Tests
             await PortView(app);
             await TwoWayView(app, ui, dir);
             await Jobs(app);
+            SwitchLive(app);
             app.Shutdown();
         }
         finally { Directory.Delete(dir, true); }
@@ -127,6 +128,38 @@ static partial class Tests
         var b = new ProjectEditViewModel(c, null, ui);
         b.BrowseCommand.Execute(null);
         Ok(b.Name == "Toko Saya" && b.VmDir == "/home/dev/toko-saya", "pilih folder mengisi nama dan folder VM");
+    }
+
+    /// <summary>Semua yang sudah tampil berganti bahasa tanpa menunggu pengecekan status berikutnya.</summary>
+    static void SwitchLive(AppState app)
+    {
+        using var reg = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\VMControlTes-bahasa");
+        try
+        {
+            var projects = new ProjectsViewModel(app);
+            var vm = new VmViewModel(app);
+            var settings = new SettingsViewModel(app, new Autostart(Path.Combine(app.Config.DataDir, "uji.lnk")), new CliInstaller(Path.Combine(app.Config.DataDir, "bin2"), reg, () => null));
+            app.ShowStatus(S(In("toko", "toko-web", "running"), In("toko", "toko-db", "exited"), In("lain", "portainer", "running")));
+            projects.SelectKey("p:Toko");
+            projects.Log.Clear(() => VmControl.T.VmNotReady);
+            var row = projects.SelectedRow;
+            vm.LogSource = vm.LogSources[1];
+            var source = vm.LogSource;
+            var changed = new List<string>();
+            settings.PropertyChanged += (s, e) => changed.Add(e.PropertyName);
+            Func<string> all = () => string.Join(" | ", projects.Subtitle, projects.Rows.Last(r => r.Key == NavRow.Other).Text, projects.Log.Note, vm.Tiles[0].Value, vm.LogSource.Name, settings.CpuHint, app.StatusText);
+            app.StatusText = "sesuatu";
+            Lang.Use(Language.English);
+            Ok(all() == "1 of 2 containers running | Other | The VM isn't ready. | On | Ubuntu system | 1 to " + Environment.ProcessorCount + " | Ready", "semua yang tampil berganti bahasa: " + all());
+            Ok(projects.SelectedRow == row && projects.SelectedKey == "p:Toko" && vm.LogSource == source && changed.Contains("CpuHint") && changed.Contains("MemoryHint"), "pilihan tidak berubah saat bahasa berganti");
+            Lang.Use(Language.Indonesian);
+            Ok(all() == "1 dari 2 container berjalan | Lainnya | VM belum siap. | Menyala | Sistem Ubuntu | 1 sampai " + Environment.ProcessorCount + " | Siap", "kembali ke Indonesia: " + all());
+        }
+        finally
+        {
+            Lang.Use(Language.Indonesian);
+            Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(@"Software\VMControlTes-bahasa", false);
+        }
     }
 
     static ContainerInfo In(string project, string name, string state)

@@ -51,8 +51,17 @@ public partial class AppState : ObservableObject
         Sync = new SyncService(Ssh, Log) { Changed = () => OnUi(Config.Save) };
         status = new StatusService(config, Ssh, Qemu);
         events = new DockerEvents(Ssh, ContainersChanged);
-        StatusText = "Siap";
+        StatusText = T.Ready;
+        Lang.Changed += LanguageChanged;
     }
+
+    /// <summary>Semua halaman menyusun ulang teksnya saat Refreshed.</summary>
+    void LanguageChanged() => OnUi(() =>
+    {
+        if (!IsBusy)
+            StatusText = T.Ready;
+        RaiseRefreshed();
+    });
 
     // ---------- status VM ----------
 
@@ -115,7 +124,7 @@ public partial class AppState : ObservableObject
                 Status = s;
             Loaded = true;
             if (s.Problem != null && s.Problem != lastProblem)
-                Log("Status VM belum terbaca: " + s.Problem);
+                Log(T.StatusProblem(s.Problem));
             lastProblem = s.Problem;
             Observe(s, watch, !quick && !RetrySoon);
             if (s.DockerOk) // Docker yang sesaat tidak menjawab bukan alasan menutup port
@@ -148,7 +157,7 @@ public partial class AppState : ObservableObject
                     RaiseRefreshed();
             }
         }
-        catch (Exception e) { Log("Gagal mengenali port web: " + e.Message); }
+        catch (Exception e) { Log(T.WebPortsFailed(e.Message)); }
         finally { finding = false; }
     }
 
@@ -162,7 +171,7 @@ public partial class AppState : ObservableObject
                 if (!Quitting && !IsBusy) // pekerjaan yang berjalan memperbarui statusnya sendiri
                     await Refresh(true, true);
             }
-            catch (Exception e) { Log("Gagal membaca status: " + e.Message); }
+            catch (Exception e) { Log(T.StatusFailed(e.Message)); }
             done.SetResult();
         });
         return done.Task;
@@ -230,7 +239,7 @@ public partial class AppState : ObservableObject
     }
 
     /// <summary>Kalimat tambahan untuk pertanyaan yang akan memutus terminal. Kosong jika tidak ada yang berjalan.</summary>
-    public string CommandWarning => ActiveCommands == 0 ? "" : "\n\n" + ActiveCommands + " perintah docker dari terminal masih berjalan dan akan terputus.";
+    public string CommandWarning => ActiveCommands == 0 ? "" : "\n\n" + T.CommandsRunning(ActiveCommands);
 
     /// <summary>Menunggu sampai VM dan Docker siap; menyalakan VM jika mati. Proyek AutoStart tidak ikut dijalankan.</summary>
     public async Task EnsureVm(Action<string> info, CancellationToken ct)
@@ -241,7 +250,7 @@ public partial class AppState : ObservableObject
         {
             ct.ThrowIfCancellationRequested();
             if (Power == PowerPhase.Stopping)
-                throw new InvalidOperationException("VM sedang dimatikan. Tunggu sampai selesai, lalu ulangi perintahnya.");
+                throw new InvalidOperationException(T.VmShuttingDown);
             if (Power == PowerPhase.None && Status.SshOk && await Task.Run(() => Qemu.IsRunning))
                 break;
             if (Power == PowerPhase.None && !IsBusy)
@@ -249,11 +258,11 @@ public partial class AppState : ObservableObject
                 bool on = await Task.Run(() => Qemu.IsRunning);
                 if (Power != PowerPhase.None || IsBusy)
                     continue; // pekerjaan lain dimulai selama pengecekan
-                info(on ? "VM sudah menyala. Menunggu VM menjawab..." : "Menyalakan VM, biasanya sekitar satu menit...");
+                info(on ? T.VmOnWaiting : T.TurningOnVmHint);
                 Power = PowerPhase.Starting;
                 try
                 {
-                    await Run(on ? "Menunggu VM" : "Menyalakan VM", c => Qemu.Start(Log, c));
+                    await Run(on ? T.WaitingForVm : T.TurningOnVm, c => Qemu.Start(Log, c));
                 }
                 finally { Power = PowerPhase.None; }
                 if (!Status.SshOk)
@@ -261,16 +270,16 @@ public partial class AppState : ObservableObject
                 break;
             }
             if (!told)
-                info("Menunggu VM siap...");
+                info(T.WaitingVmReady);
             told = true;
         }
         if (Status.DockerOk)
             return;
-        info("Menunggu Docker di VM siap...");
+        info(T.WaitingDockerReady);
         for (var limit = DateTime.UtcNow.AddMinutes(2); !Status.DockerOk; await Task.Delay(1000, ct))
         {
             if (DateTime.UtcNow > limit)
-                throw new InvalidOperationException("Docker di VM belum merespons setelah 2 menit. Buka VM Control, lalu periksa halaman VM.");
+                throw new InvalidOperationException(T.DockerNotAnswering);
             await Refresh(false);
         }
     }
@@ -280,7 +289,7 @@ public partial class AppState : ObservableObject
     {
         if (Status.SshOk)
             return true;
-        StatusText = "VM belum siap. Tekan Start dulu.";
+        StatusText = T.PressStartFirst;
         Log(StatusText);
         return false;
     }
@@ -305,7 +314,7 @@ public partial class AppState : ObservableObject
     {
         if (IsBusy)
         {
-            Log("Tunggu pekerjaan sebelumnya selesai.");
+            Log(T.WaitForJob);
             return;
         }
         IsBusy = true;
@@ -314,17 +323,17 @@ public partial class AppState : ObservableObject
         CancelCommand.NotifyCanExecuteChanged();
         JobLog.Set("");
         ShowJobLog = !console;
-        StatusText = name + "...";
-        string end = name + ": selesai";
+        StatusText = T.JobRunning(name);
+        string end = T.JobDone(name);
         try
         {
             await work(cancel.Token);
             if (cancel.IsCancellationRequested)
-                end = name + ": dibatalkan";
+                end = T.JobCancelled(name);
         }
         catch (Exception e)
         {
-            end = name + ": gagal. " + e.Message;
+            end = T.JobFailed(name, e.Message);
             if (!WindowVisible)
                 Notify(end);
         }
@@ -332,7 +341,7 @@ public partial class AppState : ObservableObject
         {
             await Refresh(false);
         }
-        catch (Exception e) { Log("Gagal membaca status: " + e.Message); }
+        catch (Exception e) { Log(T.StatusFailed(e.Message)); }
         IsBusy = false;
         CanCancel = false;
         ShowJobLog = false;
@@ -344,7 +353,7 @@ public partial class AppState : ObservableObject
     [RelayCommand(CanExecute = nameof(NotCancelled))]
     void Cancel()
     {
-        StatusText = "Membatalkan..."; // sebelum Cancel(), karena pekerjaannya bisa langsung selesai di situ
+        StatusText = T.Cancelling; // sebelum Cancel(), karena pekerjaannya bisa langsung selesai di situ
         cancel.Cancel();
         CancelCommand.NotifyCanExecuteChanged();
     }
@@ -365,7 +374,7 @@ public partial class AppState : ObservableObject
             await SyncProject(p, false);
         if (ct.IsCancellationRequested)
             return;
-        Log(p.Name + ": docker compose " + DockerService.Arguments(command) + ". Pertama kali bisa lama.");
+        Log(T.FirstTimeSlow(p.Name, DockerService.Arguments(command)));
         await Docker.Compose(p, command, LogOutput, ct);
     }
 
@@ -374,9 +383,9 @@ public partial class AppState : ObservableObject
         var r = await Sync.Full(p, force);
         if (p.TwoWay)
             return; // sudah dicatat oleh sinkronisasinya
-        Log(p.Name + ": " + r.Sent + " file dikirim ke VM.");
+        Log(T.FilesSent(p.Name, r.Sent));
         if (r.Conflicts.Count > 0)
-            Log(p.Name + ": " + r.Conflicts.Count + " file tidak ditimpa karena lebih baru di VM: " + string.Join(", ", r.Conflicts.Take(10)));
+            Log(T.NotOverwritten(p.Name, r.Conflicts.Count, string.Join(", ", r.Conflicts.Take(10))));
     }
 
     /// <summary>Banyak file dihapus di VM: hanya pengguna yang tahu apakah itu disengaja.</summary>
@@ -388,12 +397,11 @@ public partial class AppState : ObservableObject
         if (!WindowVisible)
         {
             if (reviewTold != files)
-                Notify(files.Count + " file proyek " + p.Name + " dihapus di VM. Buka VM Control untuk memutuskan apakah versi Windows ikut dihapus.");
+                Notify(T.DeletedInVmNotice(files.Count, p.Name));
             reviewTold = files;
             return;
         }
-        Sync.Answer(p, files, Dialogs.Ask(files.Count + " file proyek " + p.Name + " dihapus di VM, misalnya " + string.Join(", ", files.Take(3)) + ".\n\n" +
-            "Hapus juga di Windows? Filenya dipindahkan ke folder cadangan dan disimpan 14 hari.\nPilih No untuk mengirimnya kembali ke VM."));
+        Sync.Answer(p, files, Dialogs.Ask(T.AskDeleteInWindows(files.Count, p.Name, string.Join(", ", files.Take(3)))));
     }
     IReadOnlyList<string> reviewTold;
 
@@ -438,7 +446,7 @@ public partial class AppState : ObservableObject
 
     public void Notify(string s)
     {
-        Log("PERINGATAN: " + s);
+        Log(T.Warning(s));
         if (Config.Notify)
             Dialogs.Notify(s);
     }
@@ -456,13 +464,14 @@ public partial class AppState : ObservableObject
                 if (!Quitting)
                     tick();
             }
-            catch (Exception e) { Log("Kesalahan: " + e.Message); }
+            catch (Exception e) { Log(T.Error(e.Message)); }
         }
     }
 
     public void Shutdown()
     {
         Quitting = true;
+        Lang.Changed -= LanguageChanged;
         events.Dispose();
         Sync.Dispose();
         Tunnels.Dispose();

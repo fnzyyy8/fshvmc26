@@ -18,7 +18,8 @@ public partial class NavRow : ObservableObject
     public static string KeyOf(ContainerInfo c) => "c:" + c.Name;
 
     public string Key { get; init; }
-    public string Text { get; init; }
+    /// <summary>Hanya nama grup Lainnya yang bisa berganti, mengikuti bahasa.</summary>
+    [ObservableProperty] public partial string Text { get; set; }
     public bool IsContainer => Key.StartsWith("c:");
 
     [ObservableProperty] public partial string Count { get; set; }
@@ -35,6 +36,7 @@ public partial class NavRow : ObservableObject
     /// <summary>Memperbarui baris yang sudah tampil, supaya pilihan dan tombolnya tidak dibuat ulang.</summary>
     public void CopyFrom(NavRow o)
     {
+        Text = o.Text;
         Count = o.Count;
         Health = o.Health;
         Expanded = o.Expanded;

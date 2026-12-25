@@ -48,11 +48,11 @@ public partial class ConsoleViewModel : PageViewModel
             return;
         if (app.IsBusy)
         {
-            app.StatusText = "Tunggu pekerjaan sebelumnya selesai.";
+            app.StatusText = T.WaitForJob;
             return;
         }
         Opened?.Invoke();
         Output.Append((c.Root ? "# " : "$ ") + c.Title);
-        await app.Run("Perintah", ct => app.Ssh.Stream(c.Script, c.Root, 7200, l => app.OnUi(() => Output.Append(l)), ct), true, true);
+        await app.Run(T.CommandJob, ct => app.Ssh.Stream(c.Script, c.Root, 7200, l => app.OnUi(() => Output.Append(l)), ct), true, true);
     }
 }

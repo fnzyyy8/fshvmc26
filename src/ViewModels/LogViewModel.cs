@@ -31,6 +31,7 @@ public partial class LogViewModel : ObservableObject
         Lines = new ObservableCollection<LogLine>();
         Search = "";
         Follow = true;
+        app.Refreshed += () => OnPropertyChanged(nameof(Note));
         app.Every(200, Flush);
     }
 
@@ -39,7 +40,9 @@ public partial class LogViewModel : ObservableObject
     [ObservableProperty] public partial string Search { get; set; }
     /// <summary>Selalu menampilkan baris terbaru.</summary>
     [ObservableProperty] public partial bool Follow { get; set; }
-    [ObservableProperty] public partial string Note { get; private set; }
+    /// <summary>Disusun saat dibaca, supaya mengikuti bahasa.</summary>
+    public string Note => note?.Invoke();
+    Func<string> note;
 
     /// <summary>Key pilihan yang sedang diikuti.</summary>
     public string Key { get; private set; }
@@ -50,19 +53,25 @@ public partial class LogViewModel : ObservableObject
 
     public void Start(string key, Func<Action<string>, LogStream> open)
     {
-        Clear("Memuat log...");
+        Clear(() => T.LoadingLog);
         int gen = Generation;
         Key = key;
         stream = open(l => Receive(gen, l));
     }
 
-    public void Clear(string note)
+    public void Clear(Func<string> text)
     {
         Stop();
         all.Clear();
         Lines.Clear();
         Follow = true;
-        Note = note;
+        Say(text);
+    }
+
+    void Say(Func<string> text)
+    {
+        note = text;
+        OnPropertyChanged(nameof(Note));
     }
 
     public void Stop()
@@ -97,7 +106,7 @@ public partial class LogViewModel : ObservableObject
         if (n == 0)
         {
             if (stream != null && all.Count == 0 && stream.Ended)
-                Note = "Belum ada log.";
+                Say(() => T.NoLogYet);
             return;
         }
         if (all.Count > MaxLines + 1000)
@@ -119,7 +128,7 @@ public partial class LogViewModel : ObservableObject
             UpdateNote();
     }
 
-    void UpdateNote() => Note = Lines.Count == all.Count ? all.Count + " baris" : Lines.Count + " dari " + all.Count + " baris cocok";
+    void UpdateNote() => Say(() => Lines.Count == all.Count ? T.LineCount(all.Count) : T.LinesMatch(Lines.Count, all.Count));
 
     /// <param name="selected">Baris yang dipilih. Kosong berarti semua yang tampil.</param>
     [RelayCommand]
@@ -129,6 +138,6 @@ public partial class LogViewModel : ObservableObject
         var lines = Lines.Where(l => pick.Count == 0 || pick.Contains(l)).Select(l => l.Text).ToList();
         if (lines.Count == 0)
             return;
-        app.StatusText = app.Dialogs.Copy(string.Join("\r\n", lines)) ? lines.Count + " baris log disalin." : "Clipboard sedang dipakai program lain. Coba lagi.";
+        app.StatusText = app.Dialogs.Copy(string.Join("\r\n", lines)) ? T.LinesCopied(lines.Count) : T.ClipboardBusy;
     }
 }

@@ -49,7 +49,7 @@ public partial class ProjectsViewModel : PageViewModel
         Merge(BuildRows());
         var projects = app.Config.Projects;
         var q = Search.Trim();
-        EmptyText = Rows.Count > 0 ? "" : q.Length > 0 ? "Tidak ada yang cocok dengan \"" + q + "\"." : "Belum ada proyek. Tekan Tambah untuk memilih folder proyek.";
+        EmptyText = Rows.Count > 0 ? "" : q.Length > 0 ? T.NoMatch(q) : T.NoProjects;
         // Pilihan awal, atau pilihan yang sudah tidak ada.
         bool isContainer = SelectedKey != null && SelectedKey.StartsWith("c:");
         bool gone = isContainer ? app.Status.SshOk && Container == null : Project == null;
@@ -106,7 +106,7 @@ public partial class ProjectsViewModel : PageViewModel
             add(new NavRow
             {
                 Key = NavRow.Other,
-                Text = "Lainnya",
+                Text = T.Others,
                 Count = others.Count(c => c.Running) + "/" + others.Count,
                 Health = DockerInfo.Of(others, null),
                 Links = new List<WebLink>()
@@ -185,7 +185,7 @@ public partial class ProjectsViewModel : PageViewModel
     void OpenLink(string url)
     {
         Desktop.OpenUrl(url);
-        app.Log("Membuka " + url);
+        app.Log(T.Opening(url));
     }
 
     public void SelectKey(string key)
@@ -243,7 +243,7 @@ public partial class ProjectsViewModel : PageViewModel
             running = exists && c.Running;
             Title = SelectedKey.Substring(2);
             Health = exists ? DockerInfo.Of(c) : Health.Off;
-            Subtitle = exists ? c.Status + "  ·  " + c.Image : "VM belum siap";
+            Subtitle = exists ? c.Status + "  ·  " + c.Image : T.VmNotReadyShort;
         }
         var ports = !running ? new List<PortRow>() : p != null ? PortsOf(p, app.ContainersOf(p)) : PortsOf(null, new[] { c });
         // Tidak diganti jika sama, supaya teks yang sedang dipilih pengguna tidak hilang.
@@ -264,17 +264,17 @@ public partial class ProjectsViewModel : PageViewModel
     string ProjectStatus(ProjectConfig p, int containers, int running, bool? url)
     {
         if (!app.Status.SshOk)
-            return "VM belum siap";
+            return T.VmNotReadyShort;
         if (containers == 0)
-            return "Belum dibuat. Tekan Jalankan untuk menyiapkannya.";
+            return T.NotCreated;
         if (running == 0)
-            return "Berhenti";
-        var text = running + " dari " + containers + " container berjalan";
+            return T.Stopped;
+        var text = T.ContainersRunning(running, containers);
         if (url == null)
             return text;
         if (url == true)
-            return text + ", bisa dibuka";
-        return text + (app.Status.Starting.Contains(p.Name) ? ", sedang disiapkan" : ", belum bisa dibuka");
+            return T.CanBeOpened(text);
+        return app.Status.Starting.Contains(p.Name) ? T.BeingPrepared(text) : T.CannotBeOpened(text);
     }
 
     protected override void OnSelected() => LoadDetail();
@@ -297,7 +297,7 @@ public partial class ProjectsViewModel : PageViewModel
         if (Showing(UsageTab))
         {
             Usage = null;
-            UsageNote = "Mengukur...";
+            UsageNote = T.Measuring;
             _ = LoadUsage();
         }
     }
@@ -307,13 +307,13 @@ public partial class ProjectsViewModel : PageViewModel
         var p = Project;
         var c = Container;
         if (!app.Status.SshOk)
-            Log.Clear("VM belum siap.");
+            Log.Clear(() => T.VmNotReady);
         else if (p != null && app.ContainersOf(p).Count == 0)
-            Log.Clear("Belum ada container, jadi belum ada log.");
+            Log.Clear(() => T.NoContainerNoLog);
         else if (p != null)
             Log.Start(SelectedKey, add => app.Docker.Logs(p, add));
         else if (c == null || !Shell.SafeName(c.Name))
-            Log.Clear("Container tidak ditemukan.");
+            Log.Clear(() => T.ContainerNotFound);
         else
             Log.Start(SelectedKey, add => app.Docker.Logs(c.Name, add));
     }
@@ -335,9 +335,9 @@ public partial class ProjectsViewModel : PageViewModel
             var c = Container;
             try
             {
-                rows = p != null ? ProjectInfo(p) : c == null || !Shell.SafeName(c.Name) ? One("Status", "VM belum siap") : await app.Docker.Inspect(c.Name);
+                rows = p != null ? ProjectInfo(p) : c == null || !Shell.SafeName(c.Name) ? One(T.Status, T.VmNotReadyShort) : await app.Docker.Inspect(c.Name);
             }
-            catch (Exception e) { rows = One("Gagal dibaca", e.Message); }
+            catch (Exception e) { rows = One(T.ReadFailed, e.Message); }
         } while (key != SelectedKey); // pilihannya diganti saat sedang dibaca
         infoLoading = false;
         // Tidak diganti jika sama, supaya teks yang sedang dipilih pengguna tidak hilang.
@@ -351,18 +351,18 @@ public partial class ProjectsViewModel : PageViewModel
     {
         var rows = new List<InfoRow>();
         Action<string, string> add = (n, v) => rows.Add(new InfoRow { Name = n, Value = string.IsNullOrWhiteSpace(v) ? "-" : v });
-        add("Sinkronisasi", app.Sync.StateOf(p));
-        add("Perubahan di VM", p.TwoWay ? "Diambil ke Windows (uji coba)" : "Tetap di VM");
+        add(T.Sync, app.Sync.StateOf(p));
+        add(T.ChangesInVm, p.TwoWay ? T.BroughtToWindows : T.StaysInVm);
         if (p.TwoWay)
-            add("Konflik terakhir", app.Sync.LastConflict(p));
-        add("Container", string.Join("\n", app.ContainersOf(p).Select(c => c.Name + "  ·  " + c.Status)));
-        add("Alamat aplikasi", p.Url);
-        add("Port tambahan", p.Ports);
-        add("Folder Windows", p.WindowsDir);
-        add("Folder di VM", p.VmDir);
-        add("File compose", p.ComposeFiles);
-        add("Tidak disalin", p.Exclude);
-        add("Saat tombol Start", p.AutoStart ? "Ikut dijalankan" : "Tidak dijalankan");
+            add(T.LastConflict, app.Sync.LastConflict(p));
+        add(T.Container, string.Join("\n", app.ContainersOf(p).Select(c => c.Name + "  ·  " + c.Status)));
+        add(T.AppAddress, p.Url);
+        add(T.ExtraPorts, p.Ports);
+        add(T.WindowsFolder, p.WindowsDir);
+        add(T.VmFolder, p.VmDir);
+        add(T.ComposeFiles, p.ComposeFiles);
+        add(T.NotCopied, p.Exclude);
+        add(T.OnStart, p.AutoStart ? T.AlsoRun : T.NotRun);
         return rows;
     }
 
@@ -384,15 +384,15 @@ public partial class ProjectsViewModel : PageViewModel
             if (!app.Status.SshOk || names.Count == 0)
             {
                 rows = null;
-                note = app.Status.SshOk ? "Tidak ada container yang berjalan." : "VM belum siap.";
+                note = app.Status.SshOk ? T.NothingRunning : T.VmNotReady;
                 continue;
             }
             try
             {
                 rows = await app.Docker.Stats(names);
-                note = "Diperbarui " + DateTime.Now.ToString("HH:mm:ss") + ". CPU 100% berarti satu inti penuh.";
+                note = T.UsageUpdated(DateTime.Now.ToString("HH:mm:ss"));
             }
-            catch (Exception e) { note = "Gagal mengukur: " + e.Message; }
+            catch (Exception e) { note = T.MeasureFailed(e.Message); }
         } while (key != SelectedKey);
         usageLoading = false;
         Usage = rows;
@@ -415,7 +415,7 @@ public partial class ProjectsViewModel : PageViewModel
         var p = Project;
         if (p == null || !app.NeedVm())
             return;
-        if (command == ComposeCommand.Down && !app.Dialogs.Ask("Hapus container " + p.Name + "? Volume dan database tetap disimpan."))
+        if (command == ComposeCommand.Down && !app.Dialogs.Ask(T.AskDeleteContainers(p.Name)))
             return;
         bool up = command == ComposeCommand.Up || command == ComposeCommand.Build;
         await app.Run(p.Name, ct => up ? app.Up(p, command, ct) : app.Docker.Compose(p, command, app.LogOutput, ct));
@@ -431,8 +431,7 @@ public partial class ProjectsViewModel : PageViewModel
         var p = Project;
         if (p == null || !app.NeedVm())
             return;
-        if (force && !app.Dialogs.Ask("Timpa file " + p.Name + " di VM dengan versi Windows? " +
-            "Perubahan yang dibuat langsung di VM pada file yang sama, termasuk .env, akan " + (p.TwoWay ? "dipindahkan ke folder cadangan." : "hilang.")))
+        if (force && !app.Dialogs.Ask(p.TwoWay ? T.AskOverwriteKept(p.Name) : T.AskOverwrite(p.Name)))
             return;
         await app.Run(p.Name, ct => app.SyncProject(p, force));
     }
@@ -450,7 +449,7 @@ public partial class ProjectsViewModel : PageViewModel
         if (Directory.Exists(dir))
             Desktop.OpenFolder(dir);
         else
-            app.StatusText = "Belum ada file cadangan untuk " + Project.Name + ".";
+            app.StatusText = T.NoRecovery(Project.Name);
     }
 
     [RelayCommand(CanExecute = nameof(VmReady))]
@@ -464,16 +463,16 @@ public partial class ProjectsViewModel : PageViewModel
             var found = await app.Sync.Dependencies(p);
             if (found.Count == 0)
             {
-                app.Log(p.Name + ": tidak ada folder dependensi di VM.");
+                app.Log(T.NoDependencies(p.Name));
                 return;
             }
-            var pick = app.Dialogs.PickMany("Folder ini hanya ada di VM. Pilih yang disalin sekali ke Windows untuk dibaca IDE. File yang berbeda di folder yang sama akan diganti.",
-                found.Select(f => f.Folder + "  (" + (f.Kb >> 10).ToString("N0") + " MB" + (Directory.Exists(Path.Combine(p.WindowsDir, f.Folder)) ? ", sudah ada di Windows" : "") + ")").ToArray());
+            var pick = app.Dialogs.PickMany(T.PickDependencies,
+                found.Select(f => Directory.Exists(Path.Combine(p.WindowsDir, f.Folder)) ? T.FolderSizeExists(f.Folder, f.Kb >> 10) : T.FolderSize(f.Folder, f.Kb >> 10)).ToArray());
             if (pick == null || pick.Length == 0)
                 return;
             var r = await app.Sync.CopyDependencies(p, pick.Select(i => found[i].Folder).ToList(), ct);
-            app.Log(p.Name + ": " + r.Copied + " file dependensi disalin, " + r.Same + " sudah sama" + (r.Skipped.Count > 0
-                ? ", " + r.Skipped.Count + " dilewati, misalnya " + string.Join("; ", r.Skipped.Take(3).Select(s => s.Key + " (" + s.Value + ")")) : "") + ".");
+            app.Log(r.Skipped.Count == 0 ? T.DependenciesCopied(p.Name, r.Copied, r.Same)
+                : T.DependenciesSkipped(p.Name, r.Copied, r.Same, r.Skipped.Count, string.Join("; ", r.Skipped.Take(3).Select(s => s.Key + " (" + s.Value + ")"))));
         });
     }
 
@@ -484,7 +483,7 @@ public partial class ProjectsViewModel : PageViewModel
     {
         if (app.IsBusy)
         {
-            app.StatusText = "Tunggu pekerjaan sebelumnya selesai.";
+            app.StatusText = T.WaitForJob;
             return;
         }
         var edit = new ProjectEditViewModel(app.Config, original, app.Dialogs);
@@ -510,7 +509,7 @@ public partial class ProjectsViewModel : PageViewModel
     void Remove()
     {
         var p = Project;
-        if (p == null || !app.Dialogs.Ask("Lepas " + p.Name + " dari daftar? File di Windows, file di VM, dan container tidak dihapus."))
+        if (p == null || !app.Dialogs.Ask(T.AskRemove(p.Name)))
             return;
         app.Sync.Drop(p);
         app.Config.Projects.Remove(p);
@@ -533,8 +532,7 @@ public partial class ProjectsViewModel : PageViewModel
         var c = Container;
         if (c == null || !Shell.SafeName(c.Name) || !app.NeedVm())
             return;
-        if (command == ContainerCommand.Remove && !app.Dialogs.Ask("Hapus container " + c.Name + "? " +
-            "Data di dalam container yang tidak disimpan di volume akan hilang permanen."))
+        if (command == ContainerCommand.Remove && !app.Dialogs.Ask(T.AskDeleteContainer(c.Name)))
             return;
         await app.Run(DockerService.Script(command, c.Name), ct => app.Docker.Run(command, c.Name, app.LogOutput, ct));
     }

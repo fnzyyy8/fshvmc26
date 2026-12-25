@@ -16,6 +16,7 @@ public partial class SettingsViewModel : PageViewModel
     {
         this.autostart = autostart;
         this.cli = cli;
+        app.Refreshed += RefreshTexts;
     }
 
     // Teks, bukan angka: isian yang salah ketik harus bisa ditampilkan dan dijelaskan.
@@ -26,14 +27,22 @@ public partial class SettingsViewModel : PageViewModel
     [ObservableProperty] public partial bool OpenAtLogin { get; set; }
     [ObservableProperty] public partial bool DockerCommand { get; set; }
     /// <summary>Kosong jika tidak ada docker lain yang mendahului.</summary>
-    [ObservableProperty] public partial string DockerWarning { get; set; }
+    public string DockerWarning => otherDocker == null ? "" : T.OtherDocker(otherDocker);
+    string otherDocker;
     [ObservableProperty] public partial List<string> Snapshots { get; set; }
     [ObservableProperty] public partial string SelectedSnapshot { get; set; }
     [ObservableProperty] public partial string SnapshotName { get; set; }
 
     static int MaxMemory => Desktop.MemoryMb - ReservedForWindows;
-    public string CpuHint => "1 sampai " + Environment.ProcessorCount;
-    public string MemoryHint => MinMemory + " sampai " + MaxMemory + ", sisanya untuk Windows";
+    public string CpuHint => T.CpuRange(Environment.ProcessorCount);
+    public string MemoryHint => T.MemoryRange(MinMemory, MaxMemory);
+
+    void RefreshTexts()
+    {
+        OnPropertyChanged(nameof(CpuHint));
+        OnPropertyChanged(nameof(MemoryHint));
+        OnPropertyChanged(nameof(DockerWarning));
+    }
 
     protected override void OnSelected() { if (IsSelected) _ = Load(); }
 
@@ -46,13 +55,13 @@ public partial class SettingsViewModel : PageViewModel
         DockerTunnel = c.DockerTunnel;
         OpenAtLogin = autostart.Enabled;
         DockerCommand = cli.Enabled;
-        var other = cli.FindOther();
-        DockerWarning = other == null ? "" : "Sudah ada docker lain di " + other + ". Selama program itu terpasang, terminal akan memakainya, bukan VM ini.";
+        otherDocker = cli.FindOther();
+        OnPropertyChanged(nameof(DockerWarning));
         try
         {
             Snapshots = await app.Qemu.Snapshots();
         }
-        catch (Exception e) { app.Log("Gagal membaca snapshot: " + e.Message); }
+        catch (Exception e) { app.Log(T.SnapshotsFailed(e.Message)); }
     }
 
     [RelayCommand]
@@ -60,12 +69,12 @@ public partial class SettingsViewModel : PageViewModel
     {
         if (!int.TryParse(Cpus, out int cpus) || cpus < 1 || cpus > Environment.ProcessorCount)
         {
-            app.StatusText = "Jumlah CPU harus 1 sampai " + Environment.ProcessorCount + ".";
+            app.StatusText = T.BadCpu(Environment.ProcessorCount);
             return;
         }
         if (!int.TryParse(Memory, out int memory) || memory < MinMemory || memory > MaxMemory)
         {
-            app.StatusText = "RAM harus " + MinMemory + " sampai " + MaxMemory + " MB.";
+            app.StatusText = T.BadMemory(MinMemory, MaxMemory);
             return;
         }
         var c = app.Config;
@@ -75,19 +84,19 @@ public partial class SettingsViewModel : PageViewModel
         c.DockerTunnel = DockerTunnel;
         c.Save();
         autostart.Enabled = OpenAtLogin;
-        app.StatusText = "Pengaturan disimpan.";
+        app.StatusText = T.Saved;
         if (DockerCommand == cli.Enabled)
             return;
         try
         {
             cli.Enabled = DockerCommand;
             if (DockerCommand)
-                app.StatusText = "Pengaturan disimpan. Buka terminal baru supaya perintah docker dikenali.";
+                app.StatusText = T.SavedNewTerminal;
         }
         catch (Exception e)
         {
             DockerCommand = cli.Enabled;
-            app.StatusText = "Perintah docker gagal dipasang. " + e.Message;
+            app.StatusText = T.CommandInstallFailed(e.Message);
         }
     }
 
@@ -97,34 +106,33 @@ public partial class SettingsViewModel : PageViewModel
         var name = (SnapshotName ?? "").Trim();
         if (name.Length == 0)
         {
-            app.StatusText = "Isi nama snapshot dulu.";
+            app.StatusText = T.SnapshotNameFirst;
             return;
         }
         if (Snapshots != null && Snapshots.Contains(name))
         {
-            app.StatusText = "Nama snapshot sudah dipakai.";
+            app.StatusText = T.SnapshotNameTaken;
             return;
         }
-        await RunSnapshot("-c", "Membuat snapshot", name);
+        await RunSnapshot("-c", T.CreatingSnapshot, name);
     }
 
     [RelayCommand]
     Task RestoreSnapshot() =>
-        RunSelected("-a", "Mengembalikan snapshot", "Kembalikan disk VM ke snapshot \"{0}\"? " +
-        "Semua perubahan setelah snapshot itu, termasuk database, akan hilang permanen.");
+        RunSelected("-a", T.RestoringSnapshot, T.AskRestoreSnapshot);
 
     [RelayCommand]
-    Task DeleteSnapshot() => RunSelected("-d", "Menghapus snapshot", "Hapus snapshot \"{0}\" secara permanen?");
+    Task DeleteSnapshot() => RunSelected("-d", T.DeletingSnapshot, T.AskDeleteSnapshot);
 
-    async Task RunSelected(string flag, string title, string question)
+    async Task RunSelected(string flag, string title, Func<string, string> question)
     {
         var name = SelectedSnapshot;
         if (string.IsNullOrEmpty(name))
         {
-            app.StatusText = "Pilih snapshot dulu.";
+            app.StatusText = T.PickSnapshot;
             return;
         }
-        if (app.Dialogs.Ask(string.Format(question, name)))
+        if (app.Dialogs.Ask(question(name)))
             await RunSnapshot(flag, title, name);
     }
 

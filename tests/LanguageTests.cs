@@ -24,7 +24,7 @@ static partial class Tests
             LanguageBasics();
             TextsComplete();
             XamlKeys();
-            NoLooseText("Views");
+            NoLooseText("Views", "ViewModels", "Models");
         }
         finally { Lang.Use(Language.Indonesian); }
     }
@@ -98,6 +98,7 @@ static partial class Tests
     /// <summary>Teks yang memang bukan kalimat untuk pengguna aplikasi, beserta alasannya.</summary>
     static readonly (string File, string Part, string Why)[] NotForUsers =
     {
+        ("CliHost.cs", "BELUM", "jawaban skrip di VM, dibaca kode"),
     };
 
     static IEnumerable<string> Xaml() => Directory.GetFiles(Path.Combine(Repo(), "src", "Views"), "*.xaml");

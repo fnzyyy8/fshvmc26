@@ -29,7 +29,7 @@ public partial class SystemViewModel : PageViewModel
             Services = rows;
             Selected = keep == null ? null : rows.FirstOrDefault(r => r.Name == keep.Name);
         }
-        catch (Exception e) { app.Log("Gagal membaca layanan: " + e.Message); }
+        catch (Exception e) { app.Log(T.ServicesFailed(e.Message)); }
     }
 
     bool NeedSelection()
@@ -38,7 +38,7 @@ public partial class SystemViewModel : PageViewModel
             return false;
         if (Selected != null && Shell.SafeName(Selected.Name))
             return true;
-        app.StatusText = "Pilih layanan dulu.";
+        app.StatusText = T.PickService;
         return false;
     }
 
@@ -50,11 +50,11 @@ public partial class SystemViewModel : PageViewModel
         var name = Selected.Name;
         if (command == UnitCommand.Stop && SystemService.ControlsVm(name))
         {
-            app.Log(name + " tidak bisa dihentikan dari sini, karena aplikasi ini terhubung lewat layanan itu.");
-            app.StatusText = "Layanan ini dipakai untuk mengendalikan VM.";
+            app.Log(T.ServiceProtectedLog(name));
+            app.StatusText = T.ServiceProtected;
             return;
         }
-        if (command != UnitCommand.Start && !app.Dialogs.Ask((command == UnitCommand.Stop ? "Hentikan" : "Restart") + " layanan " + name + " di VM?"))
+        if (command != UnitCommand.Start && !app.Dialogs.Ask(command == UnitCommand.Stop ? T.AskStopService(name) : T.AskRestartService(name)))
             return;
         await app.Run("systemctl " + command.ToString().ToLowerInvariant() + " " + name, ct => app.System.Run(command, name, app.LogOutput, ct));
         await Reload();
@@ -66,14 +66,14 @@ public partial class SystemViewModel : PageViewModel
     [RelayCommand]
     async Task Upgrade()
     {
-        if (app.Dialogs.Ask("Perbarui semua paket Ubuntu di VM? Docker dan container bisa ikut restart."))
+        if (app.Dialogs.Ask(T.AskUpgrade))
             await console.Run(SystemService.Upgrade);
     }
 
     [RelayCommand]
     async Task Prune()
     {
-        if (app.Dialogs.Ask("Hapus cache build dan image tanpa nama? Container, volume, dan database tidak disentuh."))
+        if (app.Dialogs.Ask(T.AskPrune))
             await console.Run(DockerService.Prune);
     }
 

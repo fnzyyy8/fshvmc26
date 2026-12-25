@@ -61,33 +61,33 @@ public partial class MainViewModel : ObservableObject
         Health = !loaded || !s.VmRunning ? Health.Off : s.Panic ? Health.Bad : bad ? Health.Warn : Health.Ok;
         if (!loaded)
         {
-            Headline = "Memeriksa VM...";
+            Headline = T.CheckingVm;
             Subtitle = "";
         }
         else if (!s.VmRunning)
         {
-            Headline = "VM mati";
-            Subtitle = "Tekan Start untuk menyalakan VM dan proyek yang ditandai.";
+            Headline = T.VmOff;
+            Subtitle = T.VmOffHint;
         }
         else if (s.Panic)
         {
-            Headline = "VM crash";
-            Subtitle = "Tekan Restart untuk mencoba lagi.";
+            Headline = T.VmCrashed;
+            Subtitle = T.VmCrashedHint;
         }
         else if (!s.SshOk && App.WasOk)
         {
-            Headline = "Koneksi ke VM terputus";
-            Subtitle = "VM masih menyala. Mencoba menyambung lagi...";
+            Headline = T.VmLost;
+            Subtitle = T.VmLostHint;
         }
         else if (!s.SshOk)
         {
-            Headline = "VM sedang booting";
-            Subtitle = "Tunggu sampai Ubuntu siap. Rinciannya ada di menu VM, Log sistem.";
+            Headline = T.VmBooting;
+            Subtitle = T.VmBootingHint;
         }
         else
         {
-            Headline = !s.DockerOk ? "Docker bermasalah" : bad ? "Ada yang perlu dicek" : "Berjalan normal";
-            Subtitle = s.Containers.Count(c => c.Running) + " dari " + s.Containers.Count + " container berjalan. Beban CPU: " + s.Load;
+            Headline = !s.DockerOk ? T.DockerTrouble : bad ? T.NeedsAttention : T.AllGood;
+            Subtitle = T.Totals(s.Containers.Count(c => c.Running), s.Containers.Count, s.Load);
         }
         StartCommand.NotifyCanExecuteChanged();
         StopCommand.NotifyCanExecuteChanged();
@@ -114,7 +114,7 @@ public partial class MainViewModel : ObservableObject
 
     async Task StartCore()
     {
-        await App.Run("Start", async ct =>
+        await App.Run(T.Start, async ct =>
         {
             await App.Qemu.Start(App.Log, ct);
             if (ct.IsCancellationRequested)
@@ -136,25 +136,25 @@ public partial class MainViewModel : ObservableObject
                 }
             }
             if (failed.Count > 0)
-                throw new Exception("VM menyala, tetapi proyek ini gagal dijalankan: " + string.Join(", ", failed) + ". Lihat Aktivitas.");
+                throw new Exception(T.SomeFailedToStart(string.Join(", ", failed)));
         });
     }
 
     [RelayCommand(CanExecute = nameof(Ready))]
     async Task Stop()
     {
-        if (App.Dialogs.Ask("Hentikan proyek dan matikan VM?" + App.CommandWarning))
-            await During(PowerPhase.Stopping, () => PowerOff("Stop"));
+        if (App.Dialogs.Ask(T.AskStopVm + App.CommandWarning))
+            await During(PowerPhase.Stopping, () => PowerOff(T.Stop));
     }
 
     [RelayCommand(CanExecute = nameof(Ready))]
     async Task Restart()
     {
-        if (!App.Dialogs.Ask("Restart seluruh VM? Semua container dan terminal di VM akan terputus.\n\nUntuk satu aplikasi saja, gunakan Restart pada proyek itu." + App.CommandWarning))
+        if (!App.Dialogs.Ask(T.AskRestartVm + App.CommandWarning))
             return;
         await During(PowerPhase.Stopping, async () =>
         {
-            if (!await PowerOff("Mematikan VM"))
+            if (!await PowerOff(T.TurningOffVm))
                 return;
             App.Power = PowerPhase.Starting;
             await StartCore();
@@ -164,7 +164,7 @@ public partial class MainViewModel : ObservableObject
     async Task<bool> PowerOff(string name)
     {
         bool off = false;
-        await App.Run(name, async ct => { off = await StopCore(ct); if (!off && !ct.IsCancellationRequested) throw new Exception("VM masih menyala."); });
+        await App.Run(name, async ct => { off = await StopCore(ct); if (!off && !ct.IsCancellationRequested) throw new Exception(T.VmStillOn); });
         return off;
     }
 
@@ -173,7 +173,7 @@ public partial class MainViewModel : ObservableObject
         if (App.Status.SshOk)
             foreach (var p in App.Config.Projects.Where(x => App.ContainersOf(x).Any(c => c.Running)).ToList())
             {
-                App.Log("Menghentikan " + p.Name + "...");
+                App.Log(T.StoppingProject(p.Name));
                 try
                 {
                     await App.Docker.Compose(p, ComposeCommand.Stop, App.LogOutput, ct, 180);
@@ -185,11 +185,10 @@ public partial class MainViewModel : ObservableObject
         if (ct.IsCancellationRequested)
             return false;
         // Setelah perintah mati dikirim, prosesnya tidak bisa ditarik kembali.
-        App.DisallowCancel("Mematikan VM, tidak bisa dibatalkan lagi...");
+        App.DisallowCancel(T.PointOfNoReturn);
         if (await App.Qemu.Stop(App.Log))
             return true;
-        if (!App.Dialogs.Ask("VM tidak mau mati setelah 2 menit. Matikan paksa?\n\n" +
-            "Ini seperti mencabut kabel listrik: data yang belum tersimpan, termasuk database, bisa rusak."))
+        if (!App.Dialogs.Ask(T.AskForceStop))
             return false;
         await App.Qemu.ForceStop();
         return true;
@@ -199,7 +198,7 @@ public partial class MainViewModel : ObservableObject
 
     public void Begin()
     {
-        App.Log("VM Control dibuka.");
+        App.Log(T.AppOpened);
         cli = new CliHost(App, CliProtocol.InstanceId(App.Config.FilePath));
         cli.Start();
         _ = Task.Run(() => new RecoveryStore(App.Config.DataDir).Clean(DateTime.Now));
@@ -215,7 +214,7 @@ public partial class MainViewModel : ObservableObject
         {
             await Task.Run(installer.Update);
         }
-        catch (Exception e) { App.Log("Perintah docker belum bisa diperbarui: " + e.Message); }
+        catch (Exception e) { App.Log(T.CommandUpdateFailed(e.Message)); }
     }
 
     async void Poll()
@@ -227,7 +226,7 @@ public partial class MainViewModel : ObservableObject
                 {
                     await App.Refresh(true);
                 }
-                catch (Exception e) { App.Log("Gagal membaca status: " + e.Message); }
+                catch (Exception e) { App.Log(T.StatusFailed(e.Message)); }
             await Task.Delay(App.PollDelay);
         }
     }
@@ -250,7 +249,7 @@ public partial class MainViewModel : ObservableObject
             catch (Exception e)
             {
                 if (e.Message != lastSyncError)
-                    App.Log(p.Name + ": sinkronisasi gagal. " + e.Message);
+                    App.Log(T.SyncFailed(p.Name, e.Message));
                 lastSyncError = e.Message;
                 failed = true;
             }
@@ -264,9 +263,9 @@ public partial class MainViewModel : ObservableObject
     /// <summary>false jika pengguna memilih tetap menunggu pekerjaan yang berjalan.</summary>
     public bool Quit()
     {
-        if (App.IsBusy && !App.Dialogs.Ask("Masih ada pekerjaan berjalan. Tetap keluar?"))
+        if (App.IsBusy && !App.Dialogs.Ask(T.AskQuitBusy))
             return false;
-        if (App.ActiveCommands > 0 && !App.Dialogs.Ask("Tetap keluar?" + App.CommandWarning))
+        if (App.ActiveCommands > 0 && !App.Dialogs.Ask(T.AskQuit + App.CommandWarning))
             return false;
         cli?.Dispose();
         Projects.Log.Stop();

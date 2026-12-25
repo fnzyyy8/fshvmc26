@@ -87,19 +87,19 @@ public class ProjectConfig
     public string Validate(string vmUser)
     {
         if (string.IsNullOrWhiteSpace(Name))
-            return "Nama proyek harus diisi.";
+            return T.NameRequired;
         if (!IsSafeVmDir(VmDir, vmUser))
-            return "Folder di VM harus berada di dalam /home/" + vmUser + "/, misalnya /home/" + vmUser + "/toko. Hanya huruf, angka, titik, minus, dan garis bawah.";
+            return T.BadVmFolder(vmUser);
         if (AutoSync && !Directory.Exists(WindowsDir))
-            return "Folder Windows tidak ditemukan: " + WindowsDir;
+            return T.WindowsFolderMissing(WindowsDir);
         foreach (var p in Split(Ports))
         {
             if (!int.TryParse(p, out int n) || n < 1024 || n > 65535)
-                return "Port tidak valid: " + p + " (gunakan 1024-65535).";
+                return T.BadPort(p);
         }
         if (!string.IsNullOrWhiteSpace(Url) &&
             (!Uri.TryCreate(Url, UriKind.Absolute, out Uri u) || (u.Scheme != "http" && u.Scheme != "https")))
-            return "Alamat aplikasi harus diawali http:// atau https://.";
+            return T.BadUrl;
         return null;
     }
 
@@ -164,7 +164,7 @@ public class AppConfig
         {
             c = JsonSerializer.Deserialize<AppConfig>(File.ReadAllText(path, Encoding.UTF8), Json);
             if (c == null)
-                throw new InvalidDataException("File pengaturan kosong: " + path);
+                throw new InvalidDataException(T.ConfigEmpty(path));
             if (c.Projects == null)
                 c.Projects = new List<ProjectConfig>();
         }

@@ -20,7 +20,7 @@ public partial class ProjectEditViewModel : ObservableObject
         this.original = original;
         this.dialogs = dialogs;
         var p = original ?? new ProjectConfig();
-        Title = original == null ? "Tambah proyek" : "Ubah " + original.Name;
+        Title = original == null ? T.AddProject : T.EditProject(original.Name);
         Name = p.Name;
         WindowsDir = p.WindowsDir;
         VmDir = p.VmDir;
@@ -88,9 +88,9 @@ public partial class ProjectEditViewModel : ObservableObject
         var others = config.Projects.Where(x => x != original).ToList();
         Error = p.Validate(config.User);
         if (Error == null && others.Any(x => x.Name.Equals(p.Name, StringComparison.OrdinalIgnoreCase)))
-            Error = "Nama proyek sudah dipakai.";
+            Error = T.NameTaken;
         if (Error == null && others.Any(x => ProjectFinder.Overlaps(x.VmDir, p.VmDir)))
-            Error = "Folder VM bertumpuk dengan proyek lain.";
+            Error = T.VmFolderOverlaps;
         if (Error != null)
             return;
         Result = p;

@@ -37,7 +37,7 @@
           <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
             <CheckBox DockPanel.Dock="Right" IsChecked="{Binding Follow}" Margin="12,0,0,0" Content="{v:Text AutoRefresh}"/>
             <ui:Button Command="{Binding LoadLogCommand}" DockPanel.Dock="Right" Margin="8,0,0,0" Content="{v:Text Reload}"/>
-            <ComboBox ItemsSource="{Binding LogSources}" SelectedItem="{Binding LogSource}"/>
+            <ComboBox ItemsSource="{Binding LogSources}" SelectedItem="{Binding LogSource}" DisplayMemberPath="Name"/>
           </DockPanel>
           <TextBox v:LogText.Source="{Binding SystemLog}" Style="{DynamicResource Log}"/>
         </DockPanel>
