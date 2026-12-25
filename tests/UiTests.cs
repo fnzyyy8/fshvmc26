@@ -85,6 +85,54 @@ static partial class Tests
         }
     }
 
+    /// <summary>Menggambar jendela dan halaman ke file, tanpa menampilkannya dan tanpa VM.</summary>
+    static void RunPictures(string dir)
+    {
+        Directory.CreateDirectory(dir);
+        OnUiThread(1, () =>
+        {
+            Program.CreateApplication();
+            var bindings = new BindingErrors();
+            PresentationTraceSources.Refresh();
+            PresentationTraceSources.DataBindingSource.Listeners.Add(bindings);
+            PresentationTraceSources.DataBindingSource.Switch.Level = SourceLevels.Error;
+            Action<string, FrameworkElement, double> draw = (name, x, width) =>
+            {
+                x.Measure(new Size(width, double.PositiveInfinity));
+                x.Arrange(new Rect(0, 0, width, Math.Max(60, x.DesiredSize.Height)));
+                x.UpdateLayout();
+                var visual = new DrawingVisual();
+                using (var c = visual.RenderOpen())
+                {
+                    c.DrawRectangle(Brushes.White, null, new Rect(x.RenderSize));
+                    c.DrawRectangle(new VisualBrush(x), null, new Rect(x.RenderSize));
+                }
+                var bitmap = new RenderTargetBitmap((int)x.RenderSize.Width, (int)x.RenderSize.Height, 96, 96, PixelFormats.Pbgra32);
+                bitmap.Render(visual);
+                var png = new PngBitmapEncoder();
+                png.Frames.Add(BitmapFrame.Create(bitmap));
+                using var file = File.Create(Path.Combine(dir, name));
+                png.Save(file);
+            };
+            var config = AppConfig.Load(Path.Combine(dir, "gambar.json"));
+            config.Projects.Clear();
+            var p = new ProjectConfig { Name = "Toko", WindowsDir = dir, VmDir = "/home/dev/toko", TwoWay = true };
+            config.Projects.Add(p);
+            var app = new AppState(config, new FakeDialogs());
+            var page = new ProjectsViewModel(app);
+            page.SelectKey(NavRow.KeyOf(p));
+            draw("halaman-proyek.png", new ProjectsPage { DataContext = page }, 1000);
+            foreach (var (name, w) in new (string, Window)[] { ("ubah-proyek.png", new ProjectWindow(new ProjectEditViewModel(config, p, app.Dialogs))), ("pilih-folder.png", new PickWindow("Pilih yang disalin sekali ke Windows.", new[] { "node_modules  (310 MB)", "vendor  (120 MB, sudah ada di Windows)" })) })
+            {
+                var body = (FrameworkElement)w.Content;
+                w.Content = null;
+                body.DataContext = w.DataContext;
+                draw(name, body, 560);
+            }
+            Ok(bindings.Text.Length == 0, "jendela dan halaman tergambar, semua binding menemukan datanya " + bindings.Text);
+        });
+    }
+
     /// <summary>Tombol yang membuka browser dan Remote Desktop.</summary>
     static void RunLinks(string dir)
     {

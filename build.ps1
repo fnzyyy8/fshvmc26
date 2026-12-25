@@ -47,7 +47,7 @@ if ($Test -or $TestVm -or $TestUi -or $TestLinks -or $TestPower) {
     $bad = 0
     foreach ($r in $run) { $r.P.WaitForExit(); Get-Content -Encoding UTF8 $r.Log, "$($r.Log).err"; if ($r.P.ExitCode) { $bad = 1 } }
     # Setelah tes lain, bukan bersamaan, supaya VM tidak kelebihan beban.
-    $ui = @(); if ($TestUi) { $ui += 'snapshot', 'ui' }; if ($TestLinks) { $ui += 'links' }; if ($TestPower) { $ui += 'power' }
+    $ui = @(); if ($TestUi) { $ui += 'gambar', 'snapshot', 'ui' }; if ($TestLinks) { $ui += 'links' }; if ($TestPower) { $ui += 'power' }
     foreach ($p in $ui) { & $exe $p "$PSScriptRoot\artifacts\ui"; if ($LASTEXITCODE) { $bad = 1 } }
     exit $bad
 }

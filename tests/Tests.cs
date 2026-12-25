@@ -36,6 +36,8 @@ static partial class Tests
             await TunnelChild(a[1], int.Parse(a[2]));
         else if (a[0] == "ui")
             RunUi(a[1]);
+        else if (a[0] == "gambar")
+            RunPictures(a[1]);
         else if (a[0] == "snapshot")
             RunSnapshot(a[1]);
         else if (a[0] == "links")
