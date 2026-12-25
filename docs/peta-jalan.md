@@ -127,13 +127,13 @@ Task 1.1 sampai 1.9 sama dengan Task 1 sampai 9 di rencana tahap 1.
 
 ### Tahap 3: sinkronisasi dua arah
 
-- [ ] **3.1** (S) Hak akses folder proyek
-- [ ] **3.2** (S) Keputusan sinkronisasi
-- [ ] **3.3** (B) Mengambil file dari VM
-- [ ] **3.4** (S) Folder konflik dan pemulihan
-- [ ] **3.5** (S) Mendeteksi perubahan di VM
-- [ ] **3.6** (S) Sambungkan ke perintah `docker`
-- [ ] **3.7** (K) Folder dependensi untuk IDE
+- [x] **3.1** (S) Hak akses folder proyek
+- [x] **3.2** (S) Keputusan sinkronisasi
+- [x] **3.3** (B) Mengambil file dari VM
+- [x] **3.4** (S) Folder konflik dan pemulihan
+- [x] **3.5** (S) Mendeteksi perubahan di VM
+- [x] **3.6** (S) Sambungkan ke perintah `docker`
+- [x] **3.7** (K) Folder dependensi untuk IDE
 - [ ] **3.8** (S) Uji acak anti-kehilangan data
 
 ### Tahap 4: penyiapan dan rilis
