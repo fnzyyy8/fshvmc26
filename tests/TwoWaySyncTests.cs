@@ -253,6 +253,20 @@ static partial class Tests
             Ok(x.Vm.Get("vendor/a.php") == "baru" && x.Vm.Get("vendor/lokal.php") == null, "folder dependensi tidak pernah terkirim balik");
         }
 
+        using (var x = new Pair(null))
+        {
+            var second = new DateTime(2026, 1, 2, 3, 4, 5, DateTimeKind.Utc);
+            x.Write("a", "satu");
+            x.Write("b", "dua.");
+            File.SetLastWriteTimeUtc(x.At("a"), second.AddMilliseconds(100));
+            File.SetLastWriteTimeUtc(x.At("b"), second.AddMilliseconds(100.2));
+            x.Go();
+            x.Vm.Files.Remove("a", out var moved);
+            x.Vm.Files["b"] = moved;
+            x.Go();
+            Ok(x.Read("b") == "satu", "mv di VM terlihat walaupun ukuran dan detiknya sama: " + x.Read("b"));
+        }
+
         Ok(VmWatcher.Decode("+612fc3a9") == "a/é" && new[] { "SIAP", "+", "+6", "+zz", "Connection closed" }.All(l => VmWatcher.Decode(l) == null), "laporan pemantau dibaca, pesan lain diabaikan");
 
         using (var x = new Pair(null))

@@ -43,9 +43,12 @@ public class TarWriter
             Sent[rel] = new FileEntry { Size = size, Mtime = modified };
             var full = Prefix + rel;
             var name = Encoding.UTF8.GetBytes(full);
-            if (name.Length > 99 || name.Length != full.Length || size >= 8L << 30)
+            // Dengan detik bulat, dua file berukuran sama dari detik yang sama tidak bisa dibedakan setelah "mv" di VM.
+            if (Open || name.Length > 99 || name.Length != full.Length || size >= 8L << 30)
             {
                 var pax = Concat(Record("path", full), Record("size", size.ToString()));
+                if (Open)
+                    pax = Concat(pax, Record("mtime", modified.ToString("F6", System.Globalization.CultureInfo.InvariantCulture)));
                 Header(Encoding.ASCII.GetBytes("pax"), pax.Length, mtime, 'x', false);
                 o.Write(pax, 0, pax.Length);
                 Pad(pax.Length);

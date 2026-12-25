@@ -58,7 +58,10 @@ public static class SyncPlan
     public static SyncAction Differs(FileEntry local, FileEntry remote, bool recorded) =>
         recorded || local.Mtime - remote.Mtime >= -2 ? SyncAction.SendKeepVm : SyncAction.PullKeepLocal;
 
-    public static bool SameLocal(FileEntry was, FileEntry now) => was.Size == now.Size && Math.Abs(was.Mtime - now.Mtime) <= 0.001;
+    /// <summary>Hanya selisih pembulatan (mikrodetik). Dua file yang dibuat berurutan bisa berselisih kurang dari satu milidetik.</summary>
+    public const double Rounding = 0.000003;
 
-    public static bool SameInVm(FileEntry was, FileEntry now) => was.Size == now.Size && Math.Abs(was.VmMtime - now.Mtime) <= 0.0005;
+    public static bool SameLocal(FileEntry was, FileEntry now) => was.Size == now.Size && Math.Abs(was.Mtime - now.Mtime) <= Rounding;
+
+    public static bool SameInVm(FileEntry was, FileEntry now) => was.Size == now.Size && Math.Abs(was.VmMtime - now.Mtime) <= Rounding;
 }

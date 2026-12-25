@@ -69,7 +69,7 @@ class FakeVm : IVmFiles
         Before("pull-selesai");
     }
 
-    bool AsExpected(string f, FileEntry e) => Files.TryGetValue(f, out var x) ? e != null && x.Data.Length == e.Size && Math.Abs(x.Mtime - e.Mtime) <= 0.0005 : e == null;
+    bool AsExpected(string f, FileEntry e) => Files.TryGetValue(f, out var x) ? e != null && x.Data.Length == e.Size && Math.Abs(x.Mtime - e.Mtime) <= SyncPlan.Rounding : e == null;
 
     public Task<VmWriteResult> Send(IReadOnlyDictionary<string, FileEntry> expected, Action<VmControl.TarWriter> write)
     {
@@ -97,7 +97,7 @@ class FakeVm : IVmFiles
                 {
                     var data = new MemoryStream();
                     e.DataStream?.CopyTo(data);
-                    Files[f] = (data.ToArray(), r.Done[f] = e.ModificationTime.ToUnixTimeSeconds());
+                    Files[f] = (data.ToArray(), r.Done[f] = Math.Round((e.ModificationTime - DateTimeOffset.UnixEpoch).TotalSeconds, 6));
                     Exists = true;
                 }
             }

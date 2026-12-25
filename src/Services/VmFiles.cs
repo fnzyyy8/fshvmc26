@@ -203,7 +203,7 @@ public class VmFiles : IVmFiles
             if (!@s && $! != 2 && $! != 20) { $say->("GAGAL", $f, "tidak bisa dibaca di VM: $!"); next }
             if (@s && ($s[2] & 0170000) != 0100000) { $say->("GAGAL", $f, "di VM bukan file biasa"); next }
             if ($mode eq "hapus" && !@s) { $say->("OK", $f, 0); next }
-            if (@s ? ($size eq "" || $s[7] != $size || abs($s[9] - $time) > 0.0005) : $size ne "") { $say->("BERUBAH", $f, ""); next }
+            if (@s ? ($size eq "" || $s[7] != $size || abs($s[9] - $time) > 0.000003) : $size ne "") { $say->("BERUBAH", $f, ""); next }
             my $do = $mode eq "hapus" ? sub { unlink $to } : sub { rename "$stage/f/$f", $to };
             my $ok = $do->();
             $ok = $open->($dir) && $do->() if !$ok && ($! == 13 || $! == 1);
