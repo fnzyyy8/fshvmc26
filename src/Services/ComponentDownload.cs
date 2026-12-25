@@ -55,15 +55,14 @@ public class ComponentDownload
                 {
                     failures = file.Length > before ? 1 : failures + 1;
                     if (failures == MaxFailures)
-                        throw new Exception("Unduhan " + Path.GetFileName(target) + " terputus: " + (e.InnerException ?? e).Message.TrimEnd('.') + ". Periksa sambungan internet, lalu coba lagi. " +
-                            (file.Length >> 20) + " MB yang sudah ada tidak diunduh ulang.", e);
+                        throw new Exception(T.DownloadCut(Path.GetFileName(target), (e.InnerException ?? e).Message.TrimEnd('.'), file.Length >> 20), e);
                 }
                 await Task.Delay(RetryDelay * failures, ct);
             }
         if (!await Matches(part, sha256, ct))
         {
             File.Delete(part);
-            throw new Exception("File " + Path.GetFileName(target) + " yang diunduh rusak atau bukan versi yang benar, jadi sudah dihapus. Coba lagi. Jika terulang, coba lewat jaringan lain.");
+            throw new Exception(T.DownloadBroken(Path.GetFileName(target)));
         }
         for (int i = 1; ; i++)
             try
@@ -80,7 +79,7 @@ public class ComponentDownload
     async Task Fetch(HttpClient client, Uri url, FileStream file, IProgress<(long Done, long Total)> progress, CancellationToken ct)
     {
         using var stall = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        Exception Silent(Exception e) => new Interrupted("tidak ada data selama " + (int)Stalled.TotalSeconds + " detik", e);
+        Exception Silent(Exception e) => new Interrupted(T.NoDataFor((int)Stalled.TotalSeconds), e);
 
         using var ask = new HttpRequestMessage(HttpMethod.Get, url);
         if (file.Length > 0)
@@ -100,14 +99,14 @@ public class ComponentDownload
                 if (range?.Length == file.Length)
                     return; // sudah lengkap
                 file.SetLength(0);
-                throw new Interrupted("server menolak melanjutkan unduhan", null);
+                throw new Interrupted(T.ResumeRefused, null);
             }
             if (!answer.IsSuccessStatusCode)
-                throw new Interrupted("server menjawab " + (int)answer.StatusCode + " " + answer.ReasonPhrase, null);
+                throw new Interrupted(T.ServerAnswered((int)answer.StatusCode, answer.ReasonPhrase), null);
             if (answer.StatusCode != HttpStatusCode.PartialContent || range?.From != file.Length)
                 file.SetLength(0); // server tidak mendukung Range: isinya dari awal
             if (answer.StatusCode == HttpStatusCode.PartialContent && range?.From != file.Length)
-                throw new Interrupted("server mengirim bagian yang salah", null);
+                throw new Interrupted(T.WrongPart, null);
             file.Seek(0, SeekOrigin.End);
 
             long total = range?.Length ?? answer.Content.Headers.ContentLength ?? 0, told = 0;
@@ -134,7 +133,7 @@ public class ComponentDownload
                 }
             }
             if (total > 0 && file.Length < total)
-                throw new Interrupted("server berhenti sebelum selesai", null);
+                throw new Interrupted(T.ServerStoppedEarly, null);
             progress?.Report((file.Length, file.Length));
         }
     }

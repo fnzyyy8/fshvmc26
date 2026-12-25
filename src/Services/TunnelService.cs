@@ -82,9 +82,9 @@ public class TunnelService : IDisposable
                 want[p.Port] = (p.Host.Contains(':') ? "[" + p.Host + "]" : p.Host) + ":" + p.Port;
             var problems = new Dictionary<int, string>();
             foreach (var p in want.Keys.Where(own.Contains).ToList())
-                problems[p] = p == Portainer ? null : "Port " + p + " dipakai VM Control sendiri. Pakai port lain di file compose.";
+                problems[p] = p == Portainer ? null : T.PortReserved(p);
             foreach (var p in want.Keys.Where(p => !own.Contains(p)).Skip(MaxPorts))
-                problems[p] = "Port " + p + " tidak dibuka, karena paling banyak " + MaxPorts + " port bisa dibuka sekaligus.";
+                problems[p] = T.TooManyPorts(p, MaxPorts);
 
             var targets = want.Where(w => !problems.ContainsKey(w.Key)).ToDictionary(w => w.Key, w => w.Value);
             if (Cfg.DockerTunnel)
@@ -94,7 +94,7 @@ public class TunnelService : IDisposable
             foreach (var t in targets.Where(t => !open.ContainsKey(t.Key)))
             {
                 var problem = used.Contains(t.Key) ? Taken(t.Key) : CanBind(IPAddress.Loopback, t.Key) ? null
-                    : "Windows menolak membuka port " + t.Key + ", biasanya karena dicadangkan. Pakai port lain di file compose.";
+                    : T.PortRefused(t.Key);
                 if (problem == null)
                     Open(t.Key, t.Value);
                 else
@@ -119,8 +119,8 @@ public class TunnelService : IDisposable
     {
         var name = PortOwner.Find(port);
         if (name == "qemu-system-x86_64")
-            return "Port " + port + " masih dipegang VM yang dinyalakan versi lama atau Ubuntu VM.bat. Tekan Restart supaya halaman web tidak gagal dimuat.";
-        return "Port " + port + " sudah dipakai " + (name ?? "program lain") + ". Tutup program itu, atau pakai port lain di file compose.";
+            return T.PortHeldByOldVm(port);
+        return T.PortTaken(port, name ?? T.AnotherProgram);
     }
 
     /// <summary>Port pertama yang kosong untuk SSH, mulai dari nomor ini.</summary>
@@ -131,7 +131,7 @@ public class TunnelService : IDisposable
         for (int p = from; p <= 65535; p++)
             if (!used.Contains(p) && CanBind(IPAddress.Loopback, p))
                 return p;
-        throw new InvalidOperationException("Tidak ada port kosong mulai " + from + ". Tutup program yang memakai banyak port, lalu coba lagi.");
+        throw new InvalidOperationException(T.NoFreePort(from));
     }
 
     static bool CanBind(IPAddress address, int port)

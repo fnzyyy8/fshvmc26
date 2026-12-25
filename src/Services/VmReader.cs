@@ -65,13 +65,13 @@ public class VmReader
                 if (!expected.TryGetValue(name, out FileEntry was))
                     continue; // tidak diminta, termasuk path yang keluar dari proyek
                 if (e.EntryType != TarEntryType.RegularFile && e.EntryType != TarEntryType.V7RegularFile)
-                    res.Skipped[name] = "bukan file biasa";
+                    res.Skipped[name] = T.NotAFile;
                 else if (WindowsNames.Problem(name) is string problem)
                     res.Skipped[name] = problem;
                 else if (WindowsNames.ThroughLink(root, name))
-                    res.Skipped[name] = "foldernya adalah tautan di Windows";
+                    res.Skipped[name] = T.ParentLinkInWindows;
                 else if (WindowsNames.UnderFile(root, name))
-                    res.Skipped[name] = "foldernya di Windows adalah file";
+                    res.Skipped[name] = T.ParentFileInWindows;
                 else
                     await Write(e, name, was, before, res, ct);
             }
@@ -89,7 +89,7 @@ public class VmReader
         }
         if (Directory.Exists(target))
         {
-            res.Skipped[name] = "di Windows sudah ada folder dengan nama itu";
+            res.Skipped[name] = T.FolderInTheWay;
             return;
         }
         string tmp = null;
@@ -101,7 +101,7 @@ public class VmReader
                 if (e.DataStream != null)
                     await e.DataStream.CopyToAsync(o, ct);
             if (new FileInfo(tmp).Length != e.Length)
-                throw new EndOfStreamException("Isi " + name + " dari VM terpotong.");
+                throw new EndOfStreamException(T.ContentCut(name));
             try
             {
                 File.SetLastWriteTimeUtc(tmp, e.ModificationTime.UtcDateTime);

@@ -83,7 +83,7 @@ public class StatusService
         Parse(r.Out, s);
         if (!s.SshOk)
         {
-            s.Problem = r.TimedOut || r.Err.Trim().Length > 0 ? r.Message : "Jawaban VM tidak lengkap (kode " + r.Code + ").";
+            s.Problem = r.TimedOut || r.Err.Trim().Length > 0 ? r.Message : T.AnswerIncomplete(r.Code);
             s.Panic = QemuService.HasPanic(qemu.ReadConsole(200000));
             return s;
         }

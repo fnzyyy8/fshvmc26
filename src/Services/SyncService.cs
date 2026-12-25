@@ -36,7 +36,7 @@ public class SyncService : IDisposable
         return dir => used.Contains(dir) && !SyncRecord.Load(SyncRecord.PathFor(ssh.DataDir, dir)).IsFrom(windowsDir);
     }
 
-    public string StateOf(ProjectConfig p) => syncs.TryGetValue(p, out ProjectSync s) ? s.State : p.AutoSync ? "Menunggu VM" : "Manual";
+    public string StateOf(ProjectConfig p) => syncs.TryGetValue(p, out ProjectSync s) ? s.State : p.AutoSync ? T.WaitingForVm : T.ManualSync;
 
     public Task<SyncResult> Full(ProjectConfig p, bool force)
     {

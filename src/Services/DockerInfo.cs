@@ -119,22 +119,22 @@ public static class DockerInfo
         Action<string, string> add = (n, v) => r.Add(new InfoRow { Name = n, Value = string.IsNullOrWhiteSpace(v) ? "-" : v });
         add("Image", Str(Get(c, "Config", "Image")));
         add("ID", Str(Get(c, "Id")).PadRight(12).Substring(0, 12).Trim());
-        add("Status", Str(Get(c, "State", "Status")) + (Get(c, "State", "Health", "Status") != null ? ", " + Get(c, "State", "Health", "Status") : ""));
+        add(T.Status, Str(Get(c, "State", "Status")) + (Get(c, "State", "Health", "Status") != null ? ", " + Get(c, "State", "Health", "Status") : ""));
         if (Str(Get(c, "State", "Running")) != "True")
-            add("Kode keluar", Str(Get(c, "State", "ExitCode")) + (Str(Get(c, "State", "OOMKilled")) == "True" ? " (kehabisan RAM)" : ""));
+            add(T.ExitCodeLabel, Str(Get(c, "State", "OOMKilled")) == "True" ? T.OutOfMemory(Str(Get(c, "State", "ExitCode"))) : Str(Get(c, "State", "ExitCode")));
         if (Str(Get(c, "State", "Error")) != "")
             add("Error", Str(Get(c, "State", "Error")));
-        add("Dibuat", Time(Get(c, "Created")));
-        add("Dinyalakan", Time(Get(c, "State", "StartedAt")));
-        add("Restart", Str(Get(c, "RestartCount")) + " kali, aturan: " + Str(Get(c, "HostConfig", "RestartPolicy", "Name")));
-        add("Perintah", MaskText(string.Join(" ", List(Get(c, "Config", "Entrypoint")).Concat(List(Get(c, "Config", "Cmd"))).Select(Str))));
-        add("Folder kerja", Str(Get(c, "Config", "WorkingDir")));
+        add(T.CreatedAt, Time(Get(c, "Created")));
+        add(T.StartedAt, Time(Get(c, "State", "StartedAt")));
+        add(T.Restart, T.RestartInfo(Str(Get(c, "RestartCount")), Str(Get(c, "HostConfig", "RestartPolicy", "Name"))));
+        add(T.CommandLabel, MaskText(string.Join(" ", List(Get(c, "Config", "Entrypoint")).Concat(List(Get(c, "Config", "Cmd"))).Select(Str))));
+        add(T.WorkingFolder, Str(Get(c, "Config", "WorkingDir")));
         var ports = Get(c, "HostConfig", "PortBindings") as Dictionary<string, object>;
-        add("Port", ports == null ? "" : string.Join("\n", ports.Select(p => string.Join(", ", List(p.Value).Select(b => Str(Get(b, "HostPort")))) + " → " + p.Key)));
+        add(T.PortLabel, ports == null ? "" : string.Join("\n", ports.Select(p => string.Join(", ", List(p.Value).Select(b => Str(Get(b, "HostPort")))) + " → " + p.Key)));
         var nets = Get(c, "NetworkSettings", "Networks") as Dictionary<string, object>;
-        add("Jaringan", nets == null ? "" : string.Join("\n", nets.Select(n => n.Key + "  " + Str(Get(n.Value, "IPAddress")))));
-        add("Volume", string.Join("\n", List(Get(c, "Mounts")).Select(m => (Str(Get(m, "Type")) == "volume" ? Str(Get(m, "Name")) : Str(Get(m, "Source"))) + " → " + Str(Get(m, "Destination")))));
-        add("Variabel", string.Join("\n", List(Get(c, "Config", "Env")).Select(Str).OrderBy(x => x, StringComparer.Ordinal).Select(MaskEnv)));
+        add(T.Network, nets == null ? "" : string.Join("\n", nets.Select(n => n.Key + "  " + Str(Get(n.Value, "IPAddress")))));
+        add(T.VolumeLabel, string.Join("\n", List(Get(c, "Mounts")).Select(m => (Str(Get(m, "Type")) == "volume" ? Str(Get(m, "Name")) : Str(Get(m, "Source"))) + " → " + Str(Get(m, "Destination")))));
+        add(T.Variables, string.Join("\n", List(Get(c, "Config", "Env")).Select(Str).OrderBy(x => x, StringComparer.Ordinal).Select(MaskEnv)));
         return r;
     }
 

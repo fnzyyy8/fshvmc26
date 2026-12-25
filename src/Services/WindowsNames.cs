@@ -17,13 +17,13 @@ public static class WindowsNames
         foreach (var name in path.Split('/'))
         {
             if (name.Length == 0 || name == "." || name == "..")
-                return "path tidak wajar";
+                return T.OddPath;
             if (name.Equals(".git", StringComparison.OrdinalIgnoreCase))
-                return "folder .git tidak diubah";
+                return T.GitUntouched;
             if (name.Any(c => c < 32 || c == '\uFFFD' || "<>:\"|?*\\".Contains(c)) || name[^1] == '.' || name[^1] == ' ')
-                return "nama tidak sah di Windows";
+                return T.BadWindowsName;
             if (Reserved.Contains(name.Split('.')[0].TrimEnd()))
-                return "nama khusus Windows";
+                return T.ReservedName;
         }
         return null;
     }

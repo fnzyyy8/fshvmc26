@@ -115,7 +115,7 @@ public class SshClient : IDisposable
             {
                 var r = await Run("echo \"@@PID $$\"\n" + script, timeoutSec, root, line, late.Token);
                 if (!ct.IsCancellationRequested && !r.Ok)
-                    throw r.TimedOut ? new Exception("Waktu habis.") : new ExitCodeException(r.Code, "Kode keluar " + r.Code + ". " + r.Message.Split('\n').Last());
+                    throw r.TimedOut ? new Exception(T.TimedOut) : new ExitCodeException(r.Code, T.ExitedWith(r.Code, r.Message.Split('\n').Last()));
             }
         }
     }

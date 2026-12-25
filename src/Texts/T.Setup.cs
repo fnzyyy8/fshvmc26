@@ -1,0 +1,54 @@
+namespace VmControl;
+
+public static partial class T
+{
+    public static string VmExists(string folder) => Lang.Text([folder]);
+    public static string CheckingLaptop => Lang.Text();
+    public static string DownloadingUbuntu(string version) => Lang.Text([version]);
+    public static string DownloadedPart(long percent, long done, long total) => Lang.Text([percent, done, total]);
+    public static string CreatingDisk => Lang.Text();
+    public static string CreatingKey => Lang.Text();
+    public static string FirstBootHint => Lang.Text();
+    public static string InstallingDocker => Lang.Text();
+    public static string TryingDocker => Lang.Text();
+    public static string EnablingCommand => Lang.Text();
+    public static string DiskNotCreated(string message) => Lang.Text([message]);
+    public static string VmStoppedInstalling => Lang.Text();
+    public static string ConnectionLostRetry => Lang.Text();
+    public static string DockerNotInstalled(string message) => Lang.Text([message]);
+    public static string DockerTestFailed(string message) => Lang.Text([message]);
+    public static string VmInstalling => Lang.Text();
+    public static string VmRetrying(string attempt, string command) => Lang.Text([attempt, command]);
+    public static string VmDockerReady => Lang.Text();
+    public static string DiskSpace => Lang.Text();
+    public static string DiskFree(long gb) => Lang.Text([gb]);
+    public static string DiskTooSmall(string drive, long gb, int needed) => Lang.Text([drive, gb, needed]);
+    public static string DiskUnchecked(string folder, string message) => Lang.Text([folder, message]);
+    public static string Available => Lang.Text();
+    public static string Both(string first, string second) => Lang.Text([first, second]);
+    public static string SshMissing(string files, string folder) => Lang.Text([files, folder]);
+    public static string QemuGone(string path) => Lang.Text([path]);
+    public static string ErrorCode(string code, string message) => Lang.Text([code, message]);
+    public static string QemuWontRun(string message) => Lang.Text([message]);
+    public static string QemuBlocked(string message) => Lang.Text([message]);
+    public static string ProxyLogin => Lang.Text();
+    public static string SiteName(string host) => Lang.Text([host]);
+    public static string Reachable => Lang.Text();
+    public static string SiteAnswered(string host, int code, string reason) => Lang.Text([host, code, reason]);
+    public static string SiteUnreachable(string host, string message) => Lang.Text([host, message]);
+    public static string SiteSilent(string host, int seconds) => Lang.Text([host, seconds]);
+    public static string MemoryLow(double gb, int wanted) => Lang.Text([gb, wanted]);
+    public static string DownloadCut(string file, string message, long mb) => Lang.Text([file, message, mb]);
+    public static string DownloadBroken(string file) => Lang.Text([file]);
+    public static string NoDataFor(int seconds) => Lang.Text([seconds]);
+    public static string ResumeRefused => Lang.Text();
+    public static string ServerAnswered(int code, string reason) => Lang.Text([code, reason]);
+    public static string WrongPart => Lang.Text();
+    public static string ServerStoppedEarly => Lang.Text();
+    public static string BadVmId => Lang.Text();
+    public static string BadVmAccount(string name) => Lang.Text([name]);
+    public static string BadPublicKey => Lang.Text();
+    public static string BadCertificate(string message) => Lang.Text([message]);
+    public static string BadProxy(string address) => Lang.Text([address]);
+    public static string ProxyLoginUnsupported => Lang.Text();
+}

@@ -19,7 +19,7 @@ public class VmIdentity
         {
             var old = await Run("-y -P \"\" -f \"" + keyPath + "\"");
             if (!old.Ok)
-                throw new Exception("Kunci VM " + keyPath + " tidak bisa dibaca: " + old.Message.TrimEnd('.') + ". Kembalikan file itu dari cadangan. Tanpa kunci itu, VM yang sudah ada tidak bisa dibuka.");
+                throw new Exception(T.KeyUnreadable(keyPath, old.Message.TrimEnd('.')));
             return old.Out.Trim();
         }
         var dir = Path.GetDirectoryName(Path.GetFullPath(keyPath));
@@ -32,7 +32,7 @@ public class VmIdentity
             // Komentar bawaannya memuat nama pengguna dan nama laptop.
             var r = await Run("-q -t ed25519 -N \"\" -C vm-control -f \"" + tmp + "\"");
             if (!r.Ok)
-                throw new Exception("Kunci VM tidak bisa dibuat: " + r.Message.TrimEnd('.') + ". Coba lagi.");
+                throw new Exception(T.KeyNotCreated(r.Message.TrimEnd('.')));
             var security = new FileSecurity();
             security.SetAccessRuleProtection(true, false);
             security.AddAccessRule(new FileSystemAccessRule(WindowsIdentity.GetCurrent().User, FileSystemRights.FullControl, AccessControlType.Allow));

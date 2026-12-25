@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -51,7 +52,7 @@ static partial class Tests
             Directory.CreateDirectory(file("keluar"));
             File.WriteAllText(file("keluar/vmc-uji.txt"), "x");
             r = await s.Full(false);
-            Ok(r.Skipped.ContainsKey("keluar/vmc-uji.txt") && (await ssh.Run("ls /tmp/vmc-uji.txt")).Code != 0, "tidak menulis lewat tautan di VM ke luar proyek");
+            Ok(r.Skipped.GetValueOrDefault("keluar/vmc-uji.txt") == "foldernya adalah tautan di VM" && (await ssh.Run("ls /tmp/vmc-uji.txt")).Code != 0, "tidak menulis lewat tautan di VM ke luar proyek");
             Directory.Delete(file("keluar"), true);
             await vm("rm keluar tautan a:b");
 

@@ -53,7 +53,16 @@ public partial class ProjectSync : IDisposable
     readonly SyncRecord record;
     volatile GitIgnore git;
     volatile bool needFull, disposed;
-    public volatile string State = "Belum disinkronkan";
+    /// <summary>Disusun saat dibaca, supaya mengikuti bahasa.</summary>
+    public string State => state();
+    volatile Func<string> state = () => T.NotSyncedYet;
+
+    void Done(int newer = 0)
+    {
+        var time = DateTime.Now.ToString("HH:mm:ss");
+        state = () => newer > 0 ? T.SyncedNewer(time, newer) : T.Synced(time);
+    }
+
     public bool Watching => watcher != null;
 
     /// <summary>Folder di VM sudah dipastikan boleh dipakai. Dipanggil dari thread lain.</summary>
@@ -128,7 +137,7 @@ public partial class ProjectSync : IDisposable
         await gate.WaitAsync();
         try
         {
-            State = "Membandingkan file...";
+            state = () => T.Comparing;
             needFull = false;
             await Claim(force);
             LoadRules();
@@ -139,7 +148,7 @@ public partial class ProjectSync : IDisposable
             var r = await client.Run(find, 180);
             bool noDir = r.Out.StartsWith("@@NODIR");
             if (!noDir && !r.Out.Contains("@@END"))
-                throw new Exception("Gagal membaca folder di VM: " + r.Message);
+                throw new Exception(T.ReadFolderFailed + ": " + r.Message);
             var remote = new Dictionary<string, FileEntry>(StringComparer.Ordinal);
             foreach (var line in r.Out.Split('\n'))
             {
@@ -168,7 +177,7 @@ public partial class ProjectSync : IDisposable
                 res.Deleted = await Delete(gone, local);
                 res.Kept = kept;
                 if (kept.Count > 0)
-                    log(P.Name + ": " + kept.Count + " file sudah dihapus di Windows, tetapi dibiarkan di VM karena berubah di sana: " + string.Join(", ", kept.Take(5)) + ".");
+                    log(P.Name + ": " + T.KeptInVm(kept.Count, string.Join(", ", kept.Take(5))) + ".");
             }
             if (newer.Count > 0)
                 res.Conflicts = await ReallyDifferent(newer);
@@ -176,13 +185,13 @@ public partial class ProjectSync : IDisposable
             res.Sent = send.Count - res.Missed.Count;
             if (record != null)
                 Remember(local, remote, send, res, newer);
-            State = "Sinkron " + DateTime.Now.ToString("HH:mm:ss") + (res.Conflicts.Count > 0 ? " (" + res.Conflicts.Count + " file lebih baru di VM)" : "");
+            Done(res.Conflicts.Count);
             return res;
         }
         catch
         {
             needFull = true;
-            State = "Gagal sinkron";
+            state = () => T.SyncFail;
             throw;
         }
         finally { gate.Release(); }
@@ -261,7 +270,7 @@ public partial class ProjectSync : IDisposable
     {
         if (files.Count == 0)
             return;
-        State = "Mengirim " + files.Count + " file...";
+        state = () => T.SendingFiles(files.Count);
         List<string> missed = null;
         for (int attempt = 1; missed == null; attempt++)
         {
@@ -278,7 +287,7 @@ public partial class ProjectSync : IDisposable
         lock (pending)
             foreach (var m in missed)
                 pending[m] = DateTime.UtcNow.AddSeconds(5);
-        log(P.Name + ": " + missed.Count + " file belum terbaca, akan dicoba lagi (" + string.Join(", ", missed.Take(3)) + ").");
+        log(P.Name + ": " + T.UnreadYet(missed.Count, string.Join(", ", missed.Take(3))) + ".");
     }
 
     /// <summary>null jika koneksi ditolak sebelum login dan boleh diulang.</summary>
@@ -312,7 +321,7 @@ public partial class ProjectSync : IDisposable
             if (!last && SshClient.Refused(ssh.ExitCode, err.Result))
                 return null;
             if (broken || ssh.ExitCode != 0)
-                throw new Exception("Gagal menyalin ke VM: " + (err.Result + output.Result).Trim());
+                throw new Exception(T.CopyFailed + ": " + (err.Result + output.Result).Trim());
         }
         return missed;
     }
@@ -320,9 +329,9 @@ public partial class ProjectSync : IDisposable
     void Guard()
     {
         if (!ProjectConfig.IsSafeVmDir(P.VmDir, client.User))
-            throw new Exception("Folder VM tidak aman untuk sinkronisasi: " + P.VmDir);
+            throw new Exception(T.UnsafeVmFolder(P.VmDir));
         if (!Directory.Exists(Src))
-            throw new DirectoryNotFoundException("Folder Windows tidak ditemukan: " + Src);
+            throw new DirectoryNotFoundException(T.WindowsFolderMissing(Src));
     }
 
     /// <summary>Folder VM yang belum pernah dipakai proyek ini hanya dipakai jika kosong, atau setelah pengguna menekan Timpa VM.</summary>
@@ -331,8 +340,7 @@ public partial class ProjectSync : IDisposable
         if (!P.NewVmDir)
             return;
         if (!force && !SyncRecord.Load(SyncRecord.PathFor(client.DataDir, P.VmDir)).IsFrom(Src) && await vm.HasFiles())
-            throw new InvalidOperationException("Folder " + P.VmDir + " di VM sudah berisi file lain, jadi belum ada yang disalin. " +
-                "Ganti Folder di VM pada proyek ini, atau tekan Timpa VM jika isinya memang milik proyek ini.");
+            throw new InvalidOperationException(T.VmFolderUsed(P.VmDir));
         P.NewVmDir = false;
         Claimed();
     }
@@ -359,7 +367,7 @@ public partial class ProjectSync : IDisposable
         {
             var r = await client.Run("cd " + Shell.Quote(P.VmDir) + " && rm -f -- " + string.Join(" ", c.Select(x => Shell.Quote("./" + x))), 60);
             if (!r.Ok)
-                throw new Exception("Gagal menghapus di VM: " + r.Message);
+                throw new Exception(T.DeleteFailed + ": " + r.Message);
         }
         var folders = new HashSet<string>();
         foreach (var f in files)
@@ -407,7 +415,7 @@ public partial class ProjectSync : IDisposable
         var limit = DateTime.UtcNow.AddSeconds(60);
         for (string file; (file = GitLock(Src)) != null; await Task.Delay(200, ct))
             if (DateTime.UtcNow > limit)
-                throw new Exception("Git masih bekerja di folder ini (" + file + "). Tunggu sampai selesai, lalu ulangi. Jika tidak ada Git yang berjalan, hapus file itu.");
+                throw new Exception(T.GitBusy(file));
         List<string> due;
         lock (pending)
         {
@@ -514,7 +522,7 @@ public partial class ProjectSync : IDisposable
             return;
         if (GitLock(Src) != null)
         {
-            State = "Menunggu Git selesai";
+            state = () => T.WaitingForGit;
             return;
         }
         if (P.TwoWay)
@@ -537,8 +545,8 @@ public partial class ProjectSync : IDisposable
             if (needFull)
             {
                 var r = await Full(false);
-                log(P.Name + ": " + r.Sent + " file dikirim ke VM" + (r.Deleted > 0 ? ", " + r.Deleted + " dihapus" : "") + (r.Conflicts.Count > 0
-                    ? "; " + r.Conflicts.Count + " file tidak ditimpa karena lebih baru di VM: " + string.Join(", ", r.Conflicts.Take(5)) : "") + ".");
+                log(P.Name + ": " + T.SentToVm(r.Sent) + (r.Deleted > 0 ? ", " + T.AlsoDeleted(r.Deleted) : "") + (r.Conflicts.Count > 0
+                    ? "; " + T.NewerKept(r.Conflicts.Count, string.Join(", ", r.Conflicts.Take(5))) : "") + ".");
             }
         }
         catch
@@ -547,7 +555,7 @@ public partial class ProjectSync : IDisposable
                 foreach (var d in due)
                     if (!pending.ContainsKey(d))
                         pending[d] = DateTime.UtcNow;
-            State = "Gagal sinkron, akan dicoba lagi";
+            state = () => T.SyncRetry;
             throw;
         }
     }
@@ -583,7 +591,7 @@ public partial class ProjectSync : IDisposable
                 {
                     var r = await client.Run("cd " + Shell.Quote(P.VmDir) + " && rm -rf -- " + string.Join(" ", c.Select(x => Shell.Quote("./" + x))), 60);
                     if (!r.Ok)
-                        throw new Exception("Gagal menghapus di VM: " + r.Message);
+                        throw new Exception(T.DeleteFailed + ": " + r.Message);
                 }
             await Send(send.Keys.ToList(), res);
             if (record != null && send.Count > 0)
@@ -593,8 +601,8 @@ public partial class ProjectSync : IDisposable
                         record.Files[s.Key] = s.Value;
                 record.Save(true);
             }
-            State = "Sinkron " + DateTime.Now.ToString("HH:mm:ss");
-            log(P.Name + ": " + send.Count + " file dikirim, " + gone.Count + " dihapus" +
+            Done();
+            log(P.Name + ": " + T.SentAndDeleted(send.Count, gone.Count) +
                 (due.Count <= 3 ? " (" + string.Join(", ", due) + ")" : "") + ".");
             return res;
         }

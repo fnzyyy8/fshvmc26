@@ -19,7 +19,7 @@ public class CmdResult
         get
         {
             if (TimedOut)
-                return "Waktu habis.";
+                return T.TimedOut;
             var s = (Err.Trim().Length > 0 ? Err : Out).Trim();
             return s.Length > 1500 ? s.Substring(s.Length - 1500) : s;
         }

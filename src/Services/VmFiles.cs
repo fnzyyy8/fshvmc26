@@ -85,7 +85,7 @@ public class VmFiles : IVmFiles
     {
         // Folder yang tidak boleh dibaca tidak dianggap kosong.
         var dir = Shell.Quote(p.VmDir);
-        var r = await Run("if [ ! -e " + dir + " ] && [ ! -L " + dir + " ] || [ -n \"$(find " + dir + " -maxdepth 0 -empty)\" ]; then echo KOSONG; else echo ISI; fi", 60, "Gagal memeriksa folder di VM");
+        var r = await Run("if [ ! -e " + dir + " ] && [ ! -L " + dir + " ] || [ -n \"$(find " + dir + " -maxdepth 0 -empty)\" ]; then echo KOSONG; else echo ISI; fi", 60, T.CheckFolderFailed);
         return !r.Contains("KOSONG");
     }
 
@@ -95,7 +95,7 @@ public class VmFiles : IVmFiles
         var home = "/home/" + ssh.User;
         var r = await ssh.Run("find " + Shell.Quote(home) + " -mindepth 1 -maxdepth 1 ! -empty -printf '%f\\n' 2>/dev/null; echo @@END");
         if (!r.Out.Contains("@@END"))
-            throw new Exception("Gagal membaca folder di VM: " + r.Message);
+            throw new Exception(T.ReadFolderFailed + ": " + r.Message);
         return r.Out.Split('\n').Where(x => x.Length > 0 && x != "@@END").Select(x => home + "/" + x).ToHashSet();
     }
 
@@ -109,13 +109,13 @@ public class VmFiles : IVmFiles
         var o = await Run("cd " + Shell.Quote(p.VmDir) + " 2>/dev/null || { echo @@NODIR; exit 0; }\n" +
             "printf '%s\\t%s\\0' \"$(stat -c '%i:%W' .)\" \"$(cat " + Shell.Quote(TokenFile) + " 2>/dev/null)\"\n" +
             "find " + from + " " + PruneExpression(prune) + "\\( -type f -o -type l \\) -printf '%y\\t%s\\t%T@\\t%p\\0' 2>/dev/null\n" +
-            "printf '@@END\\0'", 180, "Gagal membaca folder di VM");
+            "printf '@@END\\0'", 180, T.ReadFolderFailed);
         var list = new VmListing();
         if (o.StartsWith("@@NODIR"))
             return list;
         var rows = o.Split('\0');
         if (rows.Length < 3 || rows[^2] != "@@END")
-            throw new Exception("Daftar file dari VM terpotong.");
+            throw new Exception(T.ListCut);
         list.Exists = true;
         var head = rows[0].Split('\t');
         list.Folder = head[0];
@@ -138,7 +138,7 @@ public class VmFiles : IVmFiles
         if (prune.Count == 0)
             return found;
         var match = PruneExpression(prune);
-        var o = await Run("cd " + Shell.Quote(p.VmDir) + " && { find . " + match.Substring(0, match.Length - 3) + "-type d -print0 2>/dev/null | head -z -n 200 | du -skl0 --files0-from=- 2>/dev/null; true; }", 180, "Gagal membaca folder dependensi di VM");
+        var o = await Run("cd " + Shell.Quote(p.VmDir) + " && { find . " + match.Substring(0, match.Length - 3) + "-type d -print0 2>/dev/null | head -z -n 200 | du -skl0 --files0-from=- 2>/dev/null; true; }", 180, T.ReadDependenciesFailed);
         foreach (var row in o.Split('\0').Select(r => r.Trim('\n').Split('\t', 2)).Where(r => r.Length == 2 && r[1].StartsWith("./")))
             found.Add((row[1].Substring(2), long.Parse(row[0], CultureInfo.InvariantCulture)));
         return found;
@@ -149,7 +149,7 @@ public class VmFiles : IVmFiles
         var all = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var c in ProjectSync.Chunks(files, 8000))
         {
-            var o = await Run("cd " + Shell.Quote(p.VmDir) + " && { sha256sum -z -- " + Quoted(c.Select(x => "./" + x)) + " 2>/dev/null; true; }", 300, "Gagal membandingkan isi file di VM");
+            var o = await Run("cd " + Shell.Quote(p.VmDir) + " && { sha256sum -z -- " + Quoted(c.Select(x => "./" + x)) + " 2>/dev/null; true; }", 300, T.CompareFailed);
             foreach (var row in o.Split('\0').Where(r => r.Length > 68))
                 all[row.Substring(68)] = row.Substring(0, 64); // hash, dua karakter, "./"
         }
@@ -161,7 +161,7 @@ public class VmFiles : IVmFiles
         var all = new HashSet<string>(StringComparer.Ordinal);
         foreach (var c in ProjectSync.Chunks(files, 8000))
             // 2 = tidak ada, 20 = foldernya sudah menjadi file
-            all.UnionWith((await Run("cd " + Shell.Quote(p.VmDir) + " && perl -e 'for (@ARGV) { print \"$_\\0\" if !lstat(\"./$_\") && ($! == 2 || $! == 20) }' -- " + Quoted(c), 60, "Gagal memeriksa file di VM"))
+            all.UnionWith((await Run("cd " + Shell.Quote(p.VmDir) + " && perl -e 'for (@ARGV) { print \"$_\\0\" if !lstat(\"./$_\") && ($! == 2 || $! == 20) }' -- " + Quoted(c), 60, T.CheckFilesFailed))
                 .Split('\0').Where(x => x != "" && x != "\n"));
         return all;
     }
@@ -185,10 +185,10 @@ public class VmFiles : IVmFiles
             for (@part) {
                 my $n = "$d/$_";
                 if (lstat $n) {
-                    return (undef, "foldernya adalah tautan di VM") if -l _;
-                    return (undef, "foldernya adalah file di VM") if !-d _;
+                    return (undef, "TAUTAN") if -l _;
+                    return (undef, "INDUK-FILE") if !-d _;
                 } elsif ($mode eq "hapus") { return ($d, "") }
-                else { mkdir($n) or ($open->($d) && mkdir($n)) or return (undef, "folder tidak bisa dibuat di VM: $!") }
+                else { mkdir($n) or ($open->($d) && mkdir($n)) or return (undef, "FOLDER $!") }
                 $d = $n;
             }
             return ($d, "");
@@ -200,15 +200,15 @@ public class VmFiles : IVmFiles
             if ($bad) { $say->("GAGAL", $f, $bad); next }
             my $to = "$root/$f";
             my @s = Time::HiRes::lstat($to);
-            if (!@s && $! != 2 && $! != 20) { $say->("GAGAL", $f, "tidak bisa dibaca di VM: $!"); next }
-            if (@s && ($s[2] & 0170000) != 0100000) { $say->("GAGAL", $f, "di VM bukan file biasa"); next }
+            if (!@s && $! != 2 && $! != 20) { $say->("GAGAL", $f, "BACA $!"); next }
+            if (@s && ($s[2] & 0170000) != 0100000) { $say->("GAGAL", $f, "BUKAN-FILE"); next }
             if ($mode eq "hapus" && !@s) { $say->("OK", $f, 0); next }
             if (@s ? ($size eq "" || $s[7] != $size || abs($s[9] - $time) > 0.000003) : $size ne "") { $say->("BERUBAH", $f, ""); next }
             my $do = $mode eq "hapus" ? sub { unlink $to } : sub { rename "$stage/f/$f", $to };
             my $ok = $do->();
             $ok = $open->($dir) && $do->() if !$ok && ($! == 13 || $! == 1);
             $ok = system("mv", "-fT", "--", "$stage/f/$f", $to) == 0 if !$ok && $! == 18 && $mode eq "kirim";
-            if (!$ok) { $say->("GAGAL", $f, "ditolak VM: $!"); next }
+            if (!$ok) { $say->("GAGAL", $f, "TOLAK $!"); next }
             if ($mode eq "hapus") { $say->("OK", $f, 0); next }
             @s = Time::HiRes::lstat($to);
             $say->("OK", $f, sprintf("%.6f", $s[9]));
@@ -218,6 +218,23 @@ public class VmFiles : IVmFiles
 
     static byte[] Listed(IEnumerable<KeyValuePair<string, FileEntry>> files) =>
         Encoding.UTF8.GetBytes(string.Concat(files.Select(f => f.Key + "\0" + (f.Value == null ? "\0" : f.Value.Size + "\0" + N(f.Value.Mtime)) + "\0")));
+
+    /// <summary>Kode alasan dari Writer menjadi kalimat.</summary>
+    public static string Reason(string answer)
+    {
+        var part = answer.Split(' ', 2);
+        var error = part.Length > 1 ? part[1] : "";
+        return part[0] switch
+        {
+            "TAUTAN" => T.ParentLinkInVm,
+            "INDUK-FILE" => T.ParentFileInVm,
+            "FOLDER" => T.FolderNotCreated(error),
+            "BACA" => T.UnreadableBecause(error),
+            "BUKAN-FILE" => T.NotAFileInVm,
+            "TOLAK" => T.RefusedByVm(error),
+            _ => answer
+        };
+    }
 
     static VmWriteResult Parse(string output)
     {
@@ -230,9 +247,9 @@ public class VmFiles : IVmFiles
             else if (x[i] == "BERUBAH")
                 r.Changed.Add(x[i + 1]);
             else
-                r.Failed[x[i + 1]] = x[i + 2].Trim();
+                r.Failed[x[i + 1]] = Reason(x[i + 2].Trim());
         if (i >= x.Length || x[i] != "@@END")
-            throw new Exception("Jawaban VM saat menulis file terpotong.");
+            throw new Exception(T.WriteAnswerCut);
         return r;
     }
 
@@ -257,7 +274,7 @@ public class VmFiles : IVmFiles
             if (end.Code == 0)
                 return Parse(Encoding.UTF8.GetString(output.ToArray()));
             if (attempt == 4 || !SshClient.Refused(end.Code, end.Err))
-                throw new Exception("Gagal menyalin ke VM: " + end.Err.Trim());
+                throw new Exception(T.CopyFailed + ": " + end.Err.Trim());
             await Task.Delay(500 * attempt);
         }
     }
@@ -268,7 +285,7 @@ public class VmFiles : IVmFiles
         foreach (var c in ProjectSync.Chunks(expected.Keys, 8000))
         {
             var list = Convert.ToBase64String(Listed(c.Select(f => new KeyValuePair<string, FileEntry>(f, expected[f]))));
-            var r = Parse(await Run(Staged("hapus", "echo " + list + " | base64 -d > \"$s/daftar\""), 120, "Gagal menghapus di VM"));
+            var r = Parse(await Run(Staged("hapus", "echo " + list + " | base64 -d > \"$s/daftar\""), 120, T.DeleteFailed));
             foreach (var f in r.Done)
                 all.Done[f.Key] = f.Value;
             all.Changed.AddRange(r.Changed);
@@ -304,11 +321,11 @@ public class VmFiles : IVmFiles
                 await o.CopyToAsync(Stream.Null); // tar menulis ganjalan setelah penanda akhir
             });
             if (broken != null)
-                throw new IOException("Gagal mengambil file dari VM: " + broken.Message, broken);
+                throw new IOException(T.PullFailed + ": " + broken.Message, broken);
             if (started && end.Code != 255)
                 return;
             if (attempt == 4 || started || !SshClient.Refused(end.Code, end.Err))
-                throw new IOException("Gagal mengambil file dari VM: " + end.Err.Trim());
+                throw new IOException(T.PullFailed + ": " + end.Err.Trim());
             await Task.Delay(500 * attempt);
         }
     }
@@ -378,13 +395,13 @@ public class VmFiles : IVmFiles
         var set = "set -o pipefail; cd " + Shell.Quote(p.VmDir) + " && " + find + "-type d -print0 | xargs -0 -r chmod a+rwX -- && " +
             "{ ! command -v setfacl >/dev/null || " + find + "-type d -print0 | xargs -0 -r setfacl -d -m o::rwX --; } && " +
             find + "-type f -print0 | xargs -0 -r chmod a+rwX --";
-        await Run("mkdir -p " + Shell.Quote(p.VmDir) + " && { bash -c " + Shell.Quote(set) + " 2>/dev/null || sudo -n bash -c " + Shell.Quote(set) + "; }", 300, "Gagal membuka hak akses folder di VM");
+        await Run("mkdir -p " + Shell.Quote(p.VmDir) + " && { bash -c " + Shell.Quote(set) + " 2>/dev/null || sudo -n bash -c " + Shell.Quote(set) + "; }", 300, T.OpenAccessFailed);
     }
 
     public Task SetToken(string token)
     {
         var f = Shell.Quote(TokenFile);
         // File yang baru ditulis harus sampai ke disk lebih dulu. Jika VM mati sebelum itu, tandanya masih yang lama.
-        return Run("mkdir -p " + Shell.Quote(Home + "/sinkron") + " && sync -f " + Shell.Quote(p.VmDir) + " && printf %s " + token + " > " + f + ".tmp && mv " + f + ".tmp " + f + " && sync -f " + f, 120, "Gagal menandai keadaan sinkronisasi di VM");
+        return Run("mkdir -p " + Shell.Quote(Home + "/sinkron") + " && sync -f " + Shell.Quote(p.VmDir) + " && printf %s " + token + " > " + f + ".tmp && mv " + f + ".tmp " + f + " && sync -f " + f, 120, T.MarkFailed);
     }
 }

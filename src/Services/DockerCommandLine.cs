@@ -64,7 +64,7 @@ public class DockerCommandLine
         int i = Options(0, n => !GlobalFlags.Contains(n), (o, v, at) =>
         {
             if (o == "-H" || o == "--host" || o == "-c" || o == "--context")
-                throw new InvalidOperationException("Opsi " + o + " tidak didukung, karena docker di laptop ini selalu memakai VM. Hapus opsi itu, lalu ulangi.");
+                throw new InvalidOperationException(T.OptionUnsupported(o));
         });
         var command = At(i++);
         if (command == "compose")
@@ -150,7 +150,7 @@ public class DockerCommandLine
         else if (o == "--env-file" || o == "--label-file")
             Local(at, v);
         else if (o == "--cidfile")
-            throw new InvalidOperationException("Opsi --cidfile belum didukung, karena filenya akan berada di VM, bukan di Windows. Pakai --name untuk mengenali container.");
+            throw new InvalidOperationException(T.CidfileUnsupported);
     }
 
     void Build(int i)

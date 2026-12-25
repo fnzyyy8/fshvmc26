@@ -27,7 +27,8 @@ public partial class ProjectSync
     /// <summary>File yang dihapus di VM dan menunggu jawaban pengguna.</summary>
     public IReadOnlyList<string> Waiting => waiting;
     /// <summary>File terakhir yang berubah di dua sisi.</summary>
-    public volatile string LastConflict = "";
+    public string LastConflict => lastConflict();
+    volatile Func<string> lastConflict = () => "";
 
     /// <param name="remove">true: ikut dihapus di Windows (dipindahkan ke cadangan). false: dikirim kembali ke VM.</param>
     public void Answer(IEnumerable<string> files, bool remove)
@@ -108,7 +109,7 @@ public partial class ProjectSync
         }
         catch
         {
-            State = "Gagal sinkron, akan dicoba lagi";
+            state = () => T.SyncRetry;
             throw;
         }
     }
@@ -131,7 +132,7 @@ public partial class ProjectSync
             if (scope == null)
             {
                 needFull = false;
-                State = "Membandingkan file...";
+                state = () => T.Comparing;
             }
             await Claim(force);
             if (scope == null || git == null)
@@ -145,7 +146,7 @@ public partial class ProjectSync
             // Yang sudah terlanjur dikerjakan akan terlihat sebagai perubahan di dua sisi dengan isi sama.
             record.Reload();
             needFull = true;
-            State = "Gagal sinkron";
+            state = () => T.SyncFail;
             throw;
         }
         finally { gate.Release(); }
@@ -172,7 +173,7 @@ public partial class ProjectSync
         if (!valid)
         {
             if (record.Token.Length > 0)
-                log(P.Name + ": folder atau disk VM sudah diganti. File digabungkan, tidak ada yang dihapus.");
+                log(T.VmReplaced(P.Name));
             record.Reset(Src);
             dirty = true;
         }
@@ -196,7 +197,7 @@ public partial class ProjectSync
         foreach (var f in local.Keys.Where(InGit).ToList())
             local.Remove(f);
         foreach (var f in list.Links.Where(f => !ignored(f)))
-            res.Skipped[f] = "tautan (symlink) di VM";
+            res.Skipped[f] = T.LinkInVm;
         dirty |= Forget(record.Files.Keys.Where(ignored).ToList());
         var known = new SyncRecord();
         foreach (var f in record.Files.Where(f => inScope(f.Key)))
@@ -208,7 +209,7 @@ public partial class ProjectSync
         var blocked = WindowsNames.Collisions(local.Keys.Concat(folders), remote.Keys.Where(f => !local.ContainsKey(f) && plan[f] == SyncAction.Pull));
         foreach (var f in plan.Where(x => x.Value == SyncAction.Pull).Select(x => x.Key).ToList())
         {
-            var problem = WindowsNames.Problem(f) ?? (blocked.Contains(f) || scope != null && !OnDiskAs(f) ? "namanya hanya berbeda huruf besar-kecil dari yang ada di Windows" : null);
+            var problem = WindowsNames.Problem(f) ?? (blocked.Contains(f) || scope != null && !OnDiskAs(f) ? T.CaseClashInWindows : null);
             if (problem == null)
                 continue;
             res.Skipped[f] = problem;
@@ -260,11 +261,11 @@ public partial class ProjectSync
                 if (saved.TryGetValue(f, out FileEntry was))
                     expected[f] = was;
                 else
-                    res.Skipped[f] = "berubah di dua sisi, tetapi versi VM tidak bisa dibaca untuk dicadangkan";
+                    res.Skipped[f] = T.BothChangedUnreadable;
         }
         if (expected.Count > 0)
         {
-            State = "Mengirim " + expected.Count + " file...";
+            state = () => T.SendingFiles(expected.Count);
             var sent = new Dictionary<string, FileEntry>();
             var r = await vm.Send(expected, tar =>
             {
@@ -292,14 +293,14 @@ public partial class ProjectSync
         var pull = of(SyncAction.Pull).Concat(keep).ToDictionary(f => f, f => local.GetValueOrDefault(f), StringComparer.Ordinal);
         if (pull.Count > 0)
         {
-            State = "Mengambil " + pull.Count + " file...";
+            state = () => T.FetchingFiles(pull.Count);
             ReadResult r = null;
             await vm.Pull(pull.Keys.ToList(), async tar => r = await new VmReader(Src, () => GitLock(Src) != null).Read(tar, pull, (name, path, now) =>
             {
                 if (keep.Contains(name))
-                    store.Save(P, name, path, "versi Windows, diganti versi VM yang lebih baru");
+                    store.Save(P, name, path, T.KeptWindowsOld);
                 else if (now.Size == 0 && new FileInfo(path).Length > 0) // bisa akibat VM mati mendadak
-                    store.Save(P, name, path, "versi Windows, karena file di VM menjadi kosong");
+                    store.Save(P, name, path, T.KeptWindowsEmpty);
             }));
             foreach (var f in r.Done)
                 record.Files[f.Key] = f.Value;
@@ -309,7 +310,7 @@ public partial class ProjectSync
             foreach (var s in r.Skipped)
                 res.Skipped[s.Key] = s.Value;
             foreach (var f in pull.Keys.Where(f => !r.Done.ContainsKey(f) && !r.Skipped.ContainsKey(f) && !r.Later.Contains(f)))
-                res.Skipped[f] = "tidak bisa dibaca di VM";
+                res.Skipped[f] = T.UnreadableInVm;
             Later(r.Later);
         }
         if (res.Missed.Count > 0)
@@ -357,11 +358,11 @@ public partial class ProjectSync
             var allowed = folders.Where(f => Skipped(f, exclude) || git != null && git.SkipsFolder(f)).ToList();
             if (allowed.Count == 0)
                 return (0, 0, new Dictionary<string, string>());
-            State = "Mengambil folder dependensi...";
+            state = () => T.FetchingDependencies;
             var list = await vm.List(allowed, new[] { ".git" });
-            var skipped = list.Links.ToDictionary(f => f, f => "tautan (symlink) di VM", StringComparer.Ordinal);
+            var skipped = list.Links.ToDictionary(f => f, f => T.LinkInVm, StringComparer.Ordinal);
             foreach (var f in WindowsNames.Collisions(new string[0], list.Files.Keys))
-                skipped[f] = "namanya hanya berbeda huruf besar-kecil dari file lain";
+                skipped[f] = T.CaseClash;
             var want = new Dictionary<string, FileEntry>(StringComparer.Ordinal);
             int same = 0;
             await Task.Run(() =>
@@ -384,9 +385,9 @@ public partial class ProjectSync
                     foreach (var s in r.Skipped)
                         skipped[s.Key] = s.Value;
                     foreach (var f in want.Keys.Where(f => !r.Done.ContainsKey(f) && !skipped.ContainsKey(f)))
-                        skipped[f] = r.Later.Contains(f) ? "sedang dikunci program lain" : "tidak bisa dibaca di VM";
+                        skipped[f] = r.Later.Contains(f) ? T.LockedByOther : T.UnreadableInVm;
                 });
-            State = "Sinkron " + DateTime.Now.ToString("HH:mm:ss");
+            Done();
             return (copied, same, skipped);
         }
         finally { gate.Release(); }
@@ -460,7 +461,7 @@ public partial class ProjectSync
         var wanted = files.ToHashSet(StringComparer.Ordinal);
         await vm.Pull(files, tar => VmReader.Each(tar, wanted, (name, e) =>
         {
-            store.Save(P, name, e.DataStream ?? Stream.Null, e.ModificationTime.UtcDateTime, "versi VM, diganti versi Windows");
+            store.Save(P, name, e.DataStream ?? Stream.Null, e.ModificationTime.UtcDateTime, T.KeptVm);
             saved[name] = new FileEntry { Size = e.Length, Mtime = (e.ModificationTime - DateTimeOffset.UnixEpoch).TotalSeconds };
         }));
         return saved;
@@ -498,7 +499,7 @@ public partial class ProjectSync
                     Later(new[] { f });
                     continue;
                 }
-                store.Save(P, f, Local(f), "dihapus di VM");
+                store.Save(P, f, Local(f), T.KeptDeleted);
                 File.Delete(Local(f));
                 res.Recovered.Add(f);
                 for (var d = Parent(f); d.Length > 0 && !Directory.EnumerateFileSystemEntries(Local(d)).Any(); d = Parent(d))
@@ -517,22 +518,28 @@ public partial class ProjectSync
     void Report(SyncResult res)
     {
         var parts = new List<string>();
-        Action<int, string> add = (n, text) => { if (n > 0) parts.Add(n + " file " + text); };
-        add(res.Sent, "dikirim ke VM");
-        add(res.Deleted, "dihapus di VM");
-        add(res.Pulled.Count, "diambil dari VM");
-        add(res.Recovered.Count, "dihapus di VM, versi Windows dipindahkan ke cadangan");
+        Action<int, Func<int, string>> add = (n, text) => { if (n > 0) parts.Add(text(n)); };
+        add(res.Sent, T.SentToVm);
+        add(res.Deleted, T.DeletedInVm);
+        add(res.Pulled.Count, T.FetchedFromVm);
+        add(res.Recovered.Count, T.DeletedAndKept);
         var few = res.Pulled.Concat(res.Recovered).ToList();
         if (parts.Count > 0)
             log(P.Name + ": " + string.Join(", ", parts) + (few.Count > 0 && few.Count <= 3 ? " (" + string.Join(", ", few) + ")" : "") + ".");
         if (res.TwoVersions.Count > 0)
         {
-            LastConflict = DateTime.Now.ToString("HH:mm:ss") + "  " + string.Join(", ", res.TwoVersions.Take(3)) + (res.TwoVersions.Count > 3 ? ", dan " + (res.TwoVersions.Count - 3) + " lainnya" : "");
-            log(P.Name + ": " + res.TwoVersions.Count + " file berbeda di Windows dan VM. Satu versi dipakai, yang lain disimpan di folder cadangan: " + string.Join(", ", res.TwoVersions.Take(5)) + ".");
+            string first = DateTime.Now.ToString("HH:mm:ss") + "  " + string.Join(", ", res.TwoVersions.Take(3));
+            int more = res.TwoVersions.Count - 3;
+            lastConflict = () => more > 0 ? T.AndMore(first, more) : first;
+            log(P.Name + ": " + T.Differed(res.TwoVersions.Count, string.Join(", ", res.TwoVersions.Take(5))) + ".");
         }
         var fresh = res.Skipped.Where(s => told.Add(s.Key + "\0" + s.Value)).ToList();
         if (fresh.Count > 0)
-            log(P.Name + ": " + fresh.Count + " file tidak disamakan: " + string.Join("; ", fresh.Take(5).Select(s => s.Key + " (" + s.Value + ")")) + ".");
-        State = waiting.Count > 0 ? "Menunggu jawaban: " + waiting.Count + " file dihapus di VM" : "Sinkron " + DateTime.Now.ToString("HH:mm:ss");
+            log(P.Name + ": " + T.NotSynced(fresh.Count, string.Join("; ", fresh.Take(5).Select(s => s.Key + " (" + s.Value + ")"))) + ".");
+        int asked = waiting.Count;
+        if (asked > 0)
+            state = () => T.WaitingAnswer(asked);
+        else
+            Done();
     }
 }

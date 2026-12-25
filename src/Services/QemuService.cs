@@ -100,13 +100,13 @@ public class QemuService
             if (!IsRunning)
             {
                 if (!File.Exists(QemuExe))
-                    throw new FileNotFoundException("QEMU tidak ditemukan: " + QemuExe);
+                    throw new FileNotFoundException(T.QemuMissing(QemuExe));
                 if (!File.Exists(Disk))
-                    throw new FileNotFoundException("Disk VM tidak ditemukan: " + Disk);
+                    throw new FileNotFoundException(T.DiskMissing(Disk));
                 if (first == null && Directory.Exists(Path.GetDirectoryName(SeedIso)))
                     RemoveSeed();
                 first?.Prepare();
-                log("Menyalakan VM (percobaan " + attempt + " dari 3)...");
+                log(T.StartingVm(attempt));
                 // ShellExecute: VM tidak mewarisi pipa aplikasi ini dan tetap hidup saat aplikasi ditutup.
                 Process.Start(new ProcessStartInfo(QemuExe, QemuArgs()) { UseShellExecute = true, WindowStyle = ProcessWindowStyle.Hidden });
                 await Task.Delay(3000);
@@ -117,21 +117,21 @@ public class QemuService
             {
                 if (ct.IsCancellationRequested)
                 {
-                    log("Berhenti menunggu. VM tetap menyala.");
+                    log(T.StoppedWaiting);
                     return;
                 }
                 if (!IsRunning)
-                    throw new Exception("QEMU berhenti sendiri. Port mungkin sudah dipakai program lain, atau RAM tidak cukup.");
+                    throw new Exception(T.QemuExited);
                 // QEMU selalu menerima koneksi walau Ubuntu belum siap, jadi hanya login SSH yang membuktikan VM hidup.
                 var r = await ssh.Run("echo READY", 25);
                 if (r.Out.Contains("READY"))
                 {
-                    log("VM siap.");
+                    log(T.VmReady);
                     return;
                 }
                 // Pada booting pertama, SSH bisa menjawab sebelum akunnya dibuat.
                 if (first == null && r.Err.Contains("Permission denied") || r.Err.Contains("HOST IDENTIFICATION"))
-                    throw new Exception("SSH menolak koneksi: " + r.Message);
+                    throw new Exception(T.SshRefused(r.Message));
                 if (HasPanic(ReadConsole(200000)))
                 {
                     panic = true;
@@ -140,11 +140,11 @@ public class QemuService
                 await Task.Delay(2000);
             }
             if (!panic)
-                throw new Exception("VM menyala, tetapi SSH belum merespons setelah " + (int)patience.TotalMinutes + " menit. Lihat log booting.");
-            log("Kernel panic saat booting. VM dihentikan untuk dicoba lagi.");
+                throw new Exception(T.SshSilent((int)patience.TotalMinutes));
+            log(T.PanicRetry);
             await ForceStop();
         }
-        throw new Exception("VM tetap mengalami kernel panic setelah 3 percobaan. Lihat log booting.");
+        throw new Exception(T.PanicAgain);
     }
 
     /// <summary>true jika VM sudah mati; false jika masih menyala setelah batas waktu.</summary>
@@ -154,7 +154,7 @@ public class QemuService
         {
             if (p == null)
                 return true;
-            log("Mematikan VM dengan rapi...");
+            log(T.PoweringOff);
             await ssh.Run("poweroff", 30, true);
             return await Task.Run(() => p.WaitForExit(120000));
         }
@@ -168,7 +168,7 @@ public class QemuService
                 return;
             ProcessRunner.TryKill(p);
             if (!await Task.Run(() => p.WaitForExit(15000)))
-                throw new Exception("Proses QEMU tidak bisa dihentikan.");
+                throw new Exception(T.QemuStuck);
         }
     }
 
@@ -191,9 +191,9 @@ public class QemuService
     public async Task Snapshot(string flag, string name)
     {
         if (IsRunning)
-            throw new Exception("Matikan VM dulu. Snapshot saat VM menyala bisa merusak disk.");
+            throw new Exception(T.StopVmForSnapshot);
         if (!Regex.IsMatch(name, @"^[A-Za-z][A-Za-z0-9_-]{0,60}\z"))
-            throw new Exception("Nama snapshot: diawali huruf, lalu huruf, angka, minus, atau garis bawah.");
+            throw new Exception(T.SnapshotNameRule);
         var r = await ProcessRunner.Exec(QemuImg, "snapshot " + flag + " " + name + " \"" + Disk + "\"", 600000, null, CancellationToken.None);
         if (!r.Ok)
             throw new Exception(r.Message);

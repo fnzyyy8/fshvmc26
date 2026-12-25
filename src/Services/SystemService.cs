@@ -40,7 +40,7 @@ public class SystemService
     public Task Run(UnitCommand command, string service, Action<string> onLine, CancellationToken ct)
     {
         if (command == UnitCommand.Stop && ControlsVm(service))
-            throw new InvalidOperationException(service + " dipakai untuk mengendalikan VM.");
+            throw new InvalidOperationException(T.ServiceControlsVm(service));
         return ssh.Stream(Script(command, service), true, 120, onLine, ct);
     }
 
@@ -56,7 +56,7 @@ public class SystemService
     static string Unit(string service)
     {
         if (!Shell.SafeName(service))
-            throw new ArgumentException("Nama layanan tidak aman: " + service);
+            throw new ArgumentException(T.UnsafeService(service));
         return Shell.Quote(service + ".service");
     }
 }

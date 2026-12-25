@@ -93,7 +93,7 @@ public class DockerService
     static string Safe(string container)
     {
         if (!Shell.SafeName(container))
-            throw new ArgumentException("Nama container tidak aman: " + container);
+            throw new ArgumentException(T.UnsafeContainer(container));
         return container;
     }
 }

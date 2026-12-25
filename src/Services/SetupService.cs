@@ -66,7 +66,7 @@ public class SetupService
     public async Task Run(IProgress<(SetupStep Step, string Text)> progress, CancellationToken ct)
     {
         if (!Needed(config))
-            throw new InvalidOperationException("VM sudah ada di " + config.QemuDir + ", jadi tidak disiapkan lagi. Tekan Start untuk menyalakannya.");
+            throw new InvalidOperationException(T.VmExists(config.QemuDir));
         var gate = new object();
         Action<string> At(SetupStep step, string title)
         {
@@ -78,22 +78,22 @@ public class SetupService
 
         if (!File.Exists(qemu.Disk))
         {
-            await Check(At(SetupStep.Check, "Memeriksa laptop..."), ct);
-            var image = await Download(new Percent(At(SetupStep.Download, "Mengunduh Ubuntu " + Components.UbuntuVersion + "...")), ct);
-            At(SetupStep.Disk, "Membuat disk VM...");
+            await Check(At(SetupStep.Check, T.CheckingLaptop), ct);
+            var image = await Download(new Percent(At(SetupStep.Download, T.DownloadingUbuntu(Components.UbuntuVersion))), ct);
+            At(SetupStep.Disk, T.CreatingDisk);
             await CreateDisk(image, ct);
         }
 
-        At(SetupStep.Identity, "Membuat kunci VM...");
+        At(SetupStep.Identity, T.CreatingKey);
         var key = await new VmIdentity().Create(Path.Combine(config.QemuDir, "vm", "id_ed25519"));
         var proxy = await Task.Run(WindowsProxy, ct);
         var certificates = await Task.Run(Certificates, ct);
 
-        await Boot(At(SetupStep.Boot, "Menyalakan VM untuk pertama kali. Ini perlu beberapa menit..."), () => Prepare(key, proxy, certificates), ct);
-        await Install(At(SetupStep.Install, "Memasang Docker di VM..."), ct);
-        await Verify(At(SetupStep.Verify, "Mencoba Docker..."), ct);
+        await Boot(At(SetupStep.Boot, T.FirstBootHint), () => Prepare(key, proxy, certificates), ct);
+        await Install(At(SetupStep.Install, T.InstallingDocker), ct);
+        await Verify(At(SetupStep.Verify, T.TryingDocker), ct);
 
-        At(SetupStep.Command, "Mengaktifkan perintah docker...");
+        At(SetupStep.Command, T.EnablingCommand);
         cli.Enabled = true;
         File.Delete(qemu.SetupMarker); // paling akhir: mulai sekarang ini VM biasa
         qemu.RemoveSeed();
@@ -169,7 +169,7 @@ public class SetupService
         var r = await ProcessRunner.Exec(qemu.QemuImg, "resize -q -f qcow2 \"" + path + "\" " + DiskSize, 120000, null, ct);
         ct.ThrowIfCancellationRequested();
         if (!r.Ok)
-            throw new Exception("Disk VM tidak bisa dibuat: " + r.Message.TrimEnd('.') + ". Coba lagi.");
+            throw new Exception(T.DiskNotCreated(r.Message.TrimEnd('.')));
     }
 
     /// <summary>
@@ -202,12 +202,25 @@ public class SetupService
         ct.ThrowIfCancellationRequested(); // Start hanya berhenti menunggu saat dibatalkan
     }
 
+    /// <summary>Kode dari skrip pemasangan menjadi kalimat. Keluaran lain diteruskan apa adanya.</summary>
+    public static string Translate(string line)
+    {
+        var part = line.Split(' ', 3);
+        return part[0] switch
+        {
+            "@@PASANG" => T.VmInstalling,
+            "@@SIAP" => T.VmDockerReady,
+            "@@ULANG" when part.Length == 3 => T.VmRetrying(part[1], part[2]),
+            _ => line
+        };
+    }
+
     async Task Install(Action<string> say, CancellationToken ct)
     {
         for (int attempt = 1; ; attempt++)
             try
             {
-                await InVm(SeedIso.Script, true, 3600, say, ct);
+                await InVm(SeedIso.Script, true, 3600, line => say(Translate(line)), ct);
                 ct.ThrowIfCancellationRequested();
                 return;
             }
@@ -215,13 +228,13 @@ public class SetupService
             catch (ExitCodeException e) when (attempt < 4 && e.Code == 255 && !ct.IsCancellationRequested)
             {
                 if (!qemu.IsRunning)
-                    throw new Exception("VM berhenti di tengah pemasangan Docker. Jalankan penyiapan lagi. Yang sudah selesai tidak diulang.", e);
-                say("Koneksi ke VM terputus. Dicoba lagi...");
+                    throw new Exception(T.VmStoppedInstalling, e);
+                say(T.ConnectionLostRetry);
                 await Task.Delay(5000, ct);
             }
             catch (Exception e) when (e is not OperationCanceledException && !ct.IsCancellationRequested)
             {
-                throw new Exception("Docker belum terpasang di VM: " + e.Message.TrimEnd('.') + ". Periksa sambungan internet, lalu jalankan penyiapan lagi. Yang sudah selesai tidak diulang.", e);
+                throw new Exception(T.DockerNotInstalled(e.Message.TrimEnd('.')), e);
             }
     }
 
@@ -233,7 +246,7 @@ public class SetupService
         }
         catch (Exception e) when (e is not OperationCanceledException && !ct.IsCancellationRequested)
         {
-            throw new Exception("Docker sudah terpasang, tetapi container uji gagal: " + e.Message.TrimEnd('.') + ". Periksa sambungan internet, lalu jalankan penyiapan lagi. Yang sudah selesai tidak diulang.", e);
+            throw new Exception(T.DockerTestFailed(e.Message.TrimEnd('.')), e);
         }
         ct.ThrowIfCancellationRequested();
     }
@@ -276,7 +289,7 @@ public class SetupService
             if (now == last)
                 return;
             last = now;
-            say("Mengunduh Ubuntu: " + now + "% (" + (x.Done >> 20) + " dari " + (x.Total >> 20) + " MB)");
+            say(T.DownloadedPart(now, x.Done >> 20, x.Total >> 20));
         }
     }
 }

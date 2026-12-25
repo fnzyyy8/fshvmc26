@@ -29,11 +29,11 @@ public static class SeedIso
     public static void Write(string path, SeedOptions o)
     {
         if (!Regex.IsMatch(o.InstanceId ?? "", @"^[A-Za-z0-9._-]{1,64}\z"))
-            throw new ArgumentException("Identitas VM tidak sah.");
+            throw new ArgumentException(T.BadVmId);
         if (!Regex.IsMatch(o.User ?? "", @"^[a-z][a-z0-9_-]{0,30}\z"))
-            throw new ArgumentException("Nama akun VM tidak sah: " + o.User);
+            throw new ArgumentException(T.BadVmAccount(o.User));
         if (!Regex.IsMatch(o.PublicKey ?? "", @"^ssh-ed25519 [A-Za-z0-9+/=]+( [A-Za-z0-9@._-]+)?\z"))
-            throw new ArgumentException("Kunci publik VM tidak sah.");
+            throw new ArgumentException(T.BadPublicKey);
         // JSON adalah YAML yang sah. Dengan begitu tidak ada karakter yang bisa merusak susunannya.
         var user = "#cloud-config\n" + Json(UserData(o)) + "\n";
         var meta = Json(new Dictionary<string, object> { ["instance-id"] = o.InstanceId, ["local-hostname"] = "vmcontrol" }) + "\n";
@@ -97,7 +97,7 @@ public static class SeedIso
             using var c = X509Certificate2.CreateFromPem(text);
             return c.ExportCertificatePem() + "\n";
         }
-        catch (CryptographicException e) { throw new ArgumentException("Sertifikat tidak sah: " + e.Message); }
+        catch (CryptographicException e) { throw new ArgumentException(T.BadCertificate(e.Message)); }
     }
 
     /// <summary>Alamat proxy seperti yang harus dipakai dari dalam VM, atau null.</summary>
@@ -106,13 +106,13 @@ public static class SeedIso
         if (string.IsNullOrWhiteSpace(proxy))
             return null;
         if (!Uri.TryCreate(proxy.Trim(), UriKind.Absolute, out Uri u) || u.Scheme != "http" && u.Scheme != "https" || u.Host.Length == 0)
-            throw new ArgumentException("Alamat proxy tidak dikenali: " + proxy + ". Bentuknya harus seperti http://proxy:8080.");
+            throw new ArgumentException(T.BadProxy(proxy));
         if (u.UserInfo.Length > 0)
-            throw new ArgumentException("Proxy yang meminta login belum didukung.");
+            throw new ArgumentException(T.ProxyLoginUnsupported);
         return u.Scheme + "://" + (u.IsLoopback ? Host : u.IdnHost.Contains(':') ? "[" + u.IdnHost + "]" : u.IdnHost) + ":" + u.Port + "/";
     }
 
-    /// <summary>Dijalankan VM Control lewat SSH, dan boleh diulang. Jaringan sering belum siap saat booting pertama, jadi tiap unduhan dicoba beberapa kali.</summary>
+    /// <summary>Dijalankan VM Control lewat SSH, dan boleh diulang. Jaringan sering belum siap saat booting pertama, jadi tiap unduhan dicoba beberapa kali. Baris berawalan @@ diterjemahkan SetupService.</summary>
     static string Install(string user) => $$"""
         #!/bin/bash
         # Dibuat oleh VM Control.
@@ -126,13 +126,13 @@ public static class SeedIso
         coba() {
             for i in 1 2 3 4 5 6; do
                 "$@" && return 0
-                echo "VM Control: percobaan $i gagal: $*"
+                echo "@@ULANG $i $*"
                 sleep $((i * 5))
             done
             return 1
         }
         . /etc/os-release
-        echo "VM Control: memasang Docker"
+        echo "@@PASANG"
         dpkg --configure -a # pemasangan sebelumnya bisa terputus
         install -m 0755 -d /etc/apt/keyrings
         coba curl -fsSL --connect-timeout 20 {{Components.DockerRepository}}/gpg -o /etc/apt/keyrings/docker.asc
@@ -146,6 +146,6 @@ public static class SeedIso
         docker compose version
         mkdir -p {{Path.GetDirectoryName(Done).Replace('\\', '/')}}
         touch {{Done}}
-        echo "VM Control: Docker siap"
+        echo "@@SIAP"
         """.Replace("\r", "") + "\n";
 }

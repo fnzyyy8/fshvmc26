@@ -87,7 +87,7 @@ public class SshConnection : IDisposable
             await run.WaitAsync(ct).ConfigureAwait(false);
             await read.WaitAsync(ct).ConfigureAwait(false);
             if (cmd.ExitStatus == null && !client.IsConnected)
-                throw new SshConnectionException("Koneksi ke VM terputus.");
+                throw new SshConnectionException(T.ConnectionLost);
             return cmd.ExitStatus ?? 255;
         }
         finally
@@ -135,8 +135,7 @@ public class SshConnection : IDisposable
                 {
                     Quiet(client.Dispose);
                     if (changed)
-                        throw new SshException("Kunci SSH VM berbeda dari yang tersimpan (REMOTE HOST IDENTIFICATION HAS CHANGED). " +
-                            "Jika disk VM memang baru diganti, hapus baris [127.0.0.1]:" + to.Port + " di " + to.KnownHosts + ".");
+                        throw new SshException(T.VmKeyChanged(to.Port, to.KnownHosts));
                     // Ditutup sebelum login: perintahnya pasti belum berjalan dan aman diulang.
                     if (attempt == 4 || !(e is SshConnectionException))
                         throw;

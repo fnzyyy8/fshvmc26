@@ -27,7 +27,7 @@ public class Watchdog
         if (!s.VmRunning)
         {
             if (old != null && old.VmRunning)
-                m.Add("VM mati di luar kendali aplikasi.");
+                m.Add(T.VmDied);
             sshFails = 0;
             prev = s;
             return m;
@@ -35,22 +35,22 @@ public class Watchdog
         if (!s.SshOk)
         {
             if (timed && ++sshFails == 3)
-                m.Add(s.Panic ? "VM crash (kernel panic). Tekan Restart." : "VM menyala, tetapi tidak merespons.");
+                m.Add(s.Panic ? T.VmPanicked : T.VmSilent);
             return m; // prev dipertahankan agar container dibandingkan dengan status baik terakhir
         }
         sshFails = 0;
         if (old != null && old.SshOk)
         {
             if (old.DockerOk && !s.DockerOk)
-                m.Add("Docker di VM berhenti merespons.");
+                m.Add(T.DockerSilent);
             if (old.DockerOk && s.DockerOk)
                 foreach (var o in old.Containers)
                 {
                     var n = s.Containers.FirstOrDefault(c => c.Name == o.Name);
                     if (o.Running && (n == null || !n.Running))
-                        m.Add("Container " + o.Name + " berhenti" + (n == null ? "." : ": " + n.Status));
+                        m.Add(n == null ? T.ContainerStopped(o.Name) : T.ContainerStoppedWith(o.Name, n.Status));
                     else if (n != null && n.Unhealthy && !o.Unhealthy)
-                        m.Add("Container " + o.Name + " tidak sehat.");
+                        m.Add(T.ContainerUnhealthy(o.Name));
                 }
         }
         prev = s;
@@ -72,7 +72,7 @@ public class Watchdog
             urlFails.TryGetValue(u.Key, out int k);
             urlFails[u.Key] = ++k;
             if (k == 3 && urlWasOk.Contains(u.Key))
-                m.Add("Aplikasi " + u.Key + " tidak bisa dibuka.");
+                m.Add(T.AppUnreachable(u.Key));
         }
         return m;
     }

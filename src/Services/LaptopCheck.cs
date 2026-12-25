@@ -51,16 +51,16 @@ public class LaptopCheck
 
     CheckResult Disk()
     {
-        const string name = "Ruang disk";
+        var name = T.DiskSpace;
         try
         {
             long gb = FreeBytes(qemuDir) >> 30;
-            return gb >= DiskGb ? Good(name, gb + " GB kosong")
-                : Stop(name, "Ruang kosong di drive " + Path.GetPathRoot(Path.GetFullPath(qemuDir)) + " tinggal " + gb + " GB, padahal VM butuh " + DiskGb + " GB. Hapus file yang tidak dipakai, lalu periksa lagi.");
+            return gb >= DiskGb ? Good(name, T.DiskFree(gb))
+                : Stop(name, T.DiskTooSmall(Path.GetPathRoot(Path.GetFullPath(qemuDir)), gb, DiskGb));
         }
         catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is ArgumentException)
         {
-            return Stop(name, "Ruang disk untuk " + qemuDir + " tidak bisa diperiksa: " + e.Message.TrimEnd('.') + ". Pastikan drive itu tersambung, lalu periksa lagi.");
+            return Stop(name, T.DiskUnchecked(qemuDir, e.Message.TrimEnd('.')));
         }
     }
 
@@ -68,50 +68,47 @@ public class LaptopCheck
     {
         const string name = "OpenSSH Windows";
         var missing = new[] { "ssh.exe", "ssh-keygen.exe" }.Where(f => !File.Exists(Path.Combine(SshDir, f))).ToList();
-        return missing.Count == 0 ? Good(name, "tersedia")
-            : Stop(name, string.Join(" dan ", missing) + " bawaan Windows tidak ditemukan di " + SshDir + ". Pasang lewat Setelan Windows, Fitur opsional, OpenSSH Client, lalu periksa lagi.");
+        return missing.Count == 0 ? Good(name, T.Available)
+            : Stop(name, T.SshMissing(missing.Count == 1 ? missing[0] : T.Both(missing[0], missing[1]), SshDir));
     }
 
     async Task<CheckResult> Qemu(CancellationToken ct)
     {
         const string name = "QEMU";
         if (!File.Exists(qemuExe))
-            return Stop(name, "QEMU tidak ditemukan: " + qemuExe + ". Jalankan lagi installer VM Control.");
-        const string blocked = ". Coba jalankan lagi installer VM Control. Jika pesannya menyebut kebijakan atau pemblokiran, VM Control tidak bisa dipakai di laptop ini.";
+            return Stop(name, T.QemuGone(qemuExe));
         try
         {
             var r = await ProcessRunner.Exec(qemuExe, QemuArguments, 60000, null, ct);
             ct.ThrowIfCancellationRequested();
             return r.Ok ? Good(name, r.Out.Split('\n')[0].Trim())
-                : Stop(name, "QEMU tidak bisa berjalan (" + (r.TimedOut ? "" : "kode 0x" + r.Code.ToString("X") + ": ") + r.Message.TrimEnd('.', ' ') + ")" + blocked);
+                : Stop(name, T.QemuWontRun(r.TimedOut ? r.Message.TrimEnd('.', ' ') : T.ErrorCode(r.Code.ToString("X"), r.Message.TrimEnd('.', ' '))));
         }
         catch (Win32Exception e)
         {
             // Pesan Windows yang asli. Pesan .NET memuat path dua kali dan kadang diganti.
-            return Stop(name, "Windows menolak menjalankan QEMU: " + new Win32Exception(e.NativeErrorCode).Message.Replace("%1", Path.GetFileName(qemuExe)).TrimEnd('.', ' ') + blocked);
+            return Stop(name, T.QemuBlocked(new Win32Exception(e.NativeErrorCode).Message.Replace("%1", Path.GetFileName(qemuExe)).TrimEnd('.', ' ')));
         }
     }
 
     static async Task<CheckResult> Site(HttpClient client, Uri url, CancellationToken ct)
     {
-        const string login = "Proxy jaringan ini meminta login, dan itu belum didukung. Coba lagi lewat jaringan lain.";
-        var name = "Situs " + url.Host;
-        const string retry = ". Periksa sambungan internet atau VPN, lalu periksa lagi.";
+        var name = T.SiteName(url.Host);
         try
         {
             using var r = await client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
-            return r.IsSuccessStatusCode ? Good(name, "terjangkau")
-                : Stop(name, r.StatusCode == HttpStatusCode.ProxyAuthenticationRequired ? login : url.Host + " menjawab " + (int)r.StatusCode + " " + r.ReasonPhrase + retry);
+            return r.IsSuccessStatusCode ? Good(name, T.Reachable)
+                : Stop(name, r.StatusCode == HttpStatusCode.ProxyAuthenticationRequired ? T.ProxyLogin : T.SiteAnswered(url.Host, (int)r.StatusCode, r.ReasonPhrase));
         }
         catch (HttpRequestException e)
         {
             if (e.StatusCode == HttpStatusCode.ProxyAuthenticationRequired || e.HttpRequestError == HttpRequestError.ProxyTunnelError && e.Message.Contains("407"))
-                return Stop(name, login);
-            return Stop(name, url.Host + " tidak terjangkau: " + (e.InnerException ?? e).Message.TrimEnd('.', ' ') + retry);
+                return Stop(name, T.ProxyLogin);
+            return Stop(name, T.SiteUnreachable(url.Host, (e.InnerException ?? e).Message.TrimEnd('.', ' ')));
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
-            return Stop(name, url.Host + " tidak menjawab dalam " + (int)client.Timeout.TotalSeconds + " detik" + retry);
+            return Stop(name, T.SiteSilent(url.Host, (int)client.Timeout.TotalSeconds));
         }
     }
 
@@ -121,6 +118,6 @@ public class LaptopCheck
         double gb = MemoryBytes() / (double)(1L << 30);
         // Sebagian RAM dipakai perangkat keras, jadi laptop 16 GB dilaporkan sekitar 15,6 GB.
         return gb >= MemoryGb - 1 ? Good(name, Math.Round(gb) + " GB")
-            : new CheckResult(name, false, false, "RAM laptop ini " + Math.Round(gb) + " GB, di bawah " + MemoryGb + " GB yang disarankan. Penyiapan tetap bisa dilanjutkan, tetapi tutup program berat saat VM menyala.");
+            : new CheckResult(name, false, false, T.MemoryLow(Math.Round(gb), MemoryGb));
     }
 }

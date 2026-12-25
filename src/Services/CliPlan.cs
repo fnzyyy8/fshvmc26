@@ -76,19 +76,18 @@ public class CliPlan
     static string OutputFolder(ProjectConfig p, string cwd, string typed)
     {
         if (!p.TwoWay || !p.AutoSync)
-            throw new InvalidOperationException("Hasil perintah ini (" + typed + ") akan berada di VM, bukan di Windows. Nyalakan \"Ambil juga perubahan dari VM\" pada proyek " + p.Name +
-                " lewat tombol Ubah di VM Control, lalu ulangi.");
+            throw new InvalidOperationException(T.ResultStaysInVm(typed, p.Name));
         var full = Path.GetFullPath(typed, cwd);
         var vm = ToVm(p, cwd, full);
         if (vm != p.VmDir && ProjectSync.NotSynced(p, vm.Substring(p.VmDir.Length + 1).TrimEnd('/')))
-            throw new InvalidOperationException("Folder tujuan " + typed + " tidak disamakan dengan VM (.gitignore atau daftar Jangan disalin), jadi hasilnya tidak akan muncul di Windows. Pilih folder lain di dalam proyek.");
+            throw new InvalidOperationException(T.TargetNotSynced(typed));
         return Directory.Exists(full) ? vm.TrimEnd('/') : ToVm(p, cwd, Path.GetDirectoryName(full));
     }
 
     static string ToVm(ProjectConfig p, string cwd, string typed)
     {
         var vm = ProjectFinder.ToVm(p, Path.GetFullPath(typed, cwd))
-            ?? throw new InvalidOperationException("Path " + typed + " berada di luar proyek " + p.WindowsDir + ", sehingga tidak ada di VM. Pindahkan ke dalam folder proyek, lalu ulangi.");
+            ?? throw new InvalidOperationException(T.OutsideProject(typed, p.WindowsDir));
         // "folder\." pada docker cp berarti isi foldernya, bukan foldernya.
         var last = typed.Replace('\\', '/');
         return last == "." || last.EndsWith("/.") ? vm + "/." : last.EndsWith('/') ? vm + "/" : vm;

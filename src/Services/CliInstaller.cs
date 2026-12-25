@@ -75,7 +75,7 @@ public class CliInstaller
             catch (IOException) { }
 
         byte[] content;
-        using (var s = openExe() ?? throw new InvalidOperationException("Aplikasi ini dibangun tanpa docker.exe. Bangun ulang dengan .\\build.ps1."))
+        using (var s = openExe() ?? throw new InvalidOperationException(T.NoDockerExe))
         using (var m = new MemoryStream())
         {
             s.CopyTo(m);

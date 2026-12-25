@@ -64,7 +64,7 @@ static class Program
         Lang.Use(Lang.Parse(config.Language));
         var dialogs = new Dialogs();
         var main = new MainViewModel(new AppState(config, dialogs), new Autostart());
-        app.DispatcherUnhandledException += (s, e) => { e.Handled = true; main.App.Log("Kesalahan: " + e.Exception.Message); };
+        app.DispatcherUnhandledException += (s, e) => { e.Handled = true; main.App.Log(T.Error(e.Exception.Message)); };
 
         var window = new MainWindow(main);
         using (var s = Logo())

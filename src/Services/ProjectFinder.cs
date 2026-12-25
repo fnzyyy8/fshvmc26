@@ -18,7 +18,7 @@ public static class ProjectFinder
     public static ProjectMatch Find(AppConfig config, string cwd, Func<string, bool> taken = null)
     {
         if (string.IsNullOrEmpty(cwd) || cwd.StartsWith(@"\\") || !Directory.Exists(cwd))
-            throw new InvalidOperationException("Folder ini tidak bisa dipakai: " + cwd + ". Pindahkan proyek ke folder biasa di drive laptop, lalu ulangi dari sana.");
+            throw new InvalidOperationException(T.FolderUnusable(cwd));
         var dir = RealPath(Clean(cwd));
 
         var known = config.Projects.Where(p => !string.IsNullOrWhiteSpace(p.WindowsDir) && Relative(p.WindowsDir, dir) != null)
@@ -28,9 +28,9 @@ public static class ProjectFinder
 
         var root = Up(dir, d => Directory.Exists(Path.Combine(d, ".git")) || File.Exists(Path.Combine(d, ".git")))
             ?? Up(dir, d => Markers.Any(m => File.Exists(Path.Combine(d, m))))
-            ?? throw new InvalidOperationException("Proyek tidak dikenali di " + dir + ". Jalankan perintah ini dari folder yang berisi .git, compose.yaml, atau Dockerfile.");
+            ?? throw new InvalidOperationException(T.ProjectUnknown(dir));
         if (TooBroad(root))
-            throw new InvalidOperationException("Folder " + root + " terlalu luas untuk dijadikan proyek. Pindahkan proyek ke folder tersendiri, lalu ulangi dari sana.");
+            throw new InvalidOperationException(T.FolderTooBroad(root));
 
         var project = new ProjectConfig { WindowsDir = root, Exclude = ".git", FirstCopyOnly = "", UseGitIgnore = true, NewVmDir = true };
         Name(config, project, Path.GetFileName(root), taken ?? (_ => false));

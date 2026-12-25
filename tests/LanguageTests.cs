@@ -24,7 +24,9 @@ static partial class Tests
             LanguageBasics();
             TextsComplete();
             XamlKeys();
-            NoLooseText("Views", "ViewModels", "Models");
+            NoLooseText("Views", "ViewModels", "Models", "Services", "");
+            CommandsUnchanged();
+            VmAnswers();
         }
         finally { Lang.Use(Language.Indonesian); }
     }
@@ -99,6 +101,10 @@ static partial class Tests
     static readonly (string File, string Part, string Why)[] NotForUsers =
     {
         ("CliHost.cs", "BELUM", "jawaban skrip di VM, dibaca kode"),
+        ("VmFiles.cs", "\"hapus\"", "pilihan skrip di VM, bukan kalimat"),
+        ("DockerInfo.cs", "exception|fatal", "pola untuk mengenali baris log yang gagal"),
+        ("QemuService.cs", "penyiapan.belum-selesai", "nama file"),
+        ("ProjectFinder.cs", "\"proyek\"", "nama folder di VM, tidak boleh berganti"),
     };
 
     static IEnumerable<string> Xaml() => Directory.GetFiles(Path.Combine(Repo(), "src", "Views"), "*.xaml");
@@ -134,6 +140,57 @@ static partial class Tests
                 }
         }
         Ok(found.Count == 0, "tidak ada teks yang tertinggal di " + string.Join(", ", folders) + " (" + found.Count + ")" + string.Concat(found.Select(x => "\n        " + x.Replace("\n", " "))));
+    }
+
+    /// <summary>Yang dikirim ke VM dan QEMU tidak boleh bergantung pada bahasa.</summary>
+    static void CommandsUnchanged()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "vmcontrol-bahasa-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var c = new AppConfig { FilePath = Path.Combine(dir, "config.json"), QemuDir = dir };
+            string all()
+            {
+                var iso = Path.Combine(dir, "uji.iso");
+                SeedIso.Write(iso, new SeedOptions("vmc-1", "dev", "ssh-ed25519 AAAA uji", "http://proxy:8080", new string[0]));
+                return string.Join("\n", Enum.GetValues<ContainerCommand>().Select(x => DockerService.Script(x, "web"))
+                    .Concat(Enum.GetValues<ComposeCommand>().Select(DockerService.Arguments))
+                    .Concat(Enum.GetValues<UnitCommand>().Select(x => SystemService.Script(x, "docker.service")))
+                    .Append(new QemuService(c, null).QemuArgs())
+                    .Append(CliHost.Script("/home/dev/toko", new[] { "ps" }, new Dictionary<string, string>(), "1"))
+                    .Append(ProjectFinder.VmDirFor("dev", "???"))
+                    .Append(ReadSeed(iso).User.GetRawText()));
+            }
+            Lang.Use(Language.Indonesian);
+            var id = all();
+            Lang.Use(Language.English);
+            Ok(id == all() && id.Contains("@@PASANG"), "perintah untuk VM, QEMU, dan isi cakram penyiapan sama di kedua bahasa");
+        }
+        finally
+        {
+            Lang.Use(Language.Indonesian);
+            Directory.Delete(dir, true);
+        }
+    }
+
+    /// <summary>Skrip di VM menjawab dengan kode; aplikasi yang menjadikannya kalimat.</summary>
+    static void VmAnswers()
+    {
+        Func<string> all = () => string.Join(" | ", new[] { "TAUTAN", "INDUK-FILE", "FOLDER No space left", "BACA Permission denied", "BUKAN-FILE", "TOLAK Permission denied" }.Select(VmFiles.Reason)
+            .Concat(new[] { "@@PASANG", "@@ULANG 2 apt-get update", "@@SIAP", "Unpacking docker-ce" }.Select(SetupService.Translate)));
+        Lang.Use(Language.Indonesian);
+        Ok(all() == "foldernya adalah tautan di VM | foldernya adalah file di VM | folder tidak bisa dibuat di VM: No space left | tidak bisa dibaca di VM: Permission denied | di VM bukan file biasa | ditolak VM: Permission denied | " +
+            "VM Control: memasang Docker | VM Control: percobaan 2 gagal: apt-get update | VM Control: Docker siap | Unpacking docker-ce", "jawaban VM dalam bahasa Indonesia: " + all());
+        Lang.Use(Language.English);
+        Ok(all() == "its folder is a link in the VM | its folder is a file in the VM | the folder can't be created in the VM: No space left | can't be read in the VM: Permission denied | not a regular file in the VM | refused by the VM: Permission denied | " +
+            "VM Control: installing Docker | VM Control: attempt 2 failed: apt-get update | VM Control: Docker is ready | Unpacking docker-ce", "jawaban VM dalam bahasa Inggris: " + all());
+        using (var sync = new ProjectSync(new SshClient(new AppConfig { FilePath = Path.Combine(Path.GetTempPath(), "config.json") }), new ProjectConfig { Name = "Toko" }, _ => { }))
+        {
+            var english = sync.State;
+            Lang.Use(Language.Indonesian);
+            Ok(english == "Not synced yet" && sync.State == "Belum disinkronkan", "status sinkronisasi yang sudah tersimpan ikut berganti bahasa");
+        }
     }
 
     static void TextsComplete()
