@@ -4,6 +4,7 @@
   <BooleanToVisibilityConverter x:Key="Show"/>
   <v:HealthBrush x:Key="HealthBrush"/>
   <v:LogBrush x:Key="LogBrush"/>
+  <v:HasText x:Key="HasText"/>
   <s:Boolean x:Key="True">True</s:Boolean>
   <s:Boolean x:Key="False">False</s:Boolean>
   <SolidColorBrush x:Key="Ink" Color="#1B2430"/>

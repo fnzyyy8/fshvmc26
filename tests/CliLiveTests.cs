@@ -114,6 +114,7 @@ static partial class Tests
                 await RunDocker(config, api, "compose", "up", "-d");
                 Console.WriteLine("      up -d tanpa perubahan: " + t2.Elapsed.TotalSeconds.ToString("0.0") + " detik");
                 Ok(await Until(15, () => StatusService.CheckUrl("http://localhost:" + port)), "alamat itu langsung bisa dibuka tanpa mengatur port");
+                Ok(await Until(10, () => app.Get(x => x.Web.Of(port)) == WebKind.Http), "port itu dikenali sebagai web");
 
                 // Aplikasi uji ini tidak punya pengecekan berkala, jadi hanya docker events yang bisa memberitahunya.
                 var t1 = Stopwatch.StartNew();

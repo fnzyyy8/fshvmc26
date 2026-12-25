@@ -6,6 +6,10 @@ namespace VmControl;
 
 public record WebLink(string Text, string Url);
 
+/// <param name="Url">null jika bukan web.</param>
+/// <param name="Problem">Alasan port tidak bisa dibuka, atau null.</param>
+public record PortRow(string Text, string Url, string Problem);
+
 /// <summary>Satu baris di daftar kiri: proyek, grup Lainnya, atau container.</summary>
 public partial class NavRow : ObservableObject
 {
@@ -23,6 +27,9 @@ public partial class NavRow : ObservableObject
     [ObservableProperty, NotifyPropertyChangedFor(nameof(Arrow))] public partial bool? Expanded { get; set; }
     [ObservableProperty] public partial List<WebLink> Links { get; set; }
 
+    /// <summary>Port yang tidak bisa dibuka, atau null.</summary>
+    [ObservableProperty] public partial string Problem { get; set; }
+
     public string Arrow => Expanded == null ? "" : Expanded == true ? "▼" : "▶";
 
     /// <summary>Memperbarui baris yang sudah tampil, supaya pilihan dan tombolnya tidak dibuat ulang.</summary>
@@ -31,6 +38,7 @@ public partial class NavRow : ObservableObject
         Count = o.Count;
         Health = o.Health;
         Expanded = o.Expanded;
+        Problem = o.Problem;
         if (Links == null || !Links.SequenceEqual(o.Links))
             Links = o.Links;
     }

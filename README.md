@@ -16,7 +16,8 @@ Berjalan sebagai akun Windows biasa. Akses root hanya berlaku di dalam VM.
 Di halaman Proyek:
 
 - Memilih proyek menampilkan log gabungan semua container-nya. Memilih container menampilkan log container itu saja.
-- Tombol port, misalnya `:8000`, hanya muncul di sebelah proyek yang sedang berjalan.
+- Tombol port, misalnya `:8000`, hanya muncul di sebelah proyek yang sedang berjalan, dan hanya untuk port yang menjawab sebagai halaman web. Semua port, termasuk database, ada di atas tab Log dan bisa disalin.
+- Tanda `!` merah berarti ada port yang tidak bisa dibuka, misalnya karena dipakai program lain. Penjelasannya ada di panel kanan.
 - Log berhenti mengikuti saat Anda menggulir ke atas, dan mengikuti lagi saat kembali ke bawah.
 - Password dan kunci di tab Info disamarkan berdasarkan nama variabelnya. Isi log tidak disamarkan.
 - Warna: hijau berjalan, kuning disiapkan atau bermasalah, abu-abu berhenti, merah berhenti karena error.
@@ -24,9 +25,10 @@ Di halaman Proyek:
 ## Menambah proyek
 
 1. Di halaman Proyek, tekan **Tambah** lalu pilih foldernya. Proyek harus punya file Docker Compose.
-2. Isi port yang dipakai aplikasi. Tiap proyek harus memakai port yang berbeda jika dijalankan bersamaan.
-   Port web dibuka lewat tunnel SSH, jadi hanya bisa diakses selama VM Control berjalan (boleh tersembunyi di system tray).
-3. Tekan **Jalankan**. Gunakan `127.0.0.1` di browser, bukan `localhost`.
+2. Tekan **Jalankan**. Port di bagian `ports:` file Compose dibuka otomatis di `localhost`, tanpa diisi manual. Port hanya bisa diakses dari laptop ini, selama VM Control berjalan (boleh tersembunyi di system tray).
+3. Tiap proyek harus memakai port yang berbeda jika dijalankan bersamaan.
+
+**Alamat aplikasi** dan **Port tambahan** di jendela Ubah boleh kosong. Alamat berguna jika halaman pertamanya bukan `/`, atau jika Anda ingin diberi tahu saat aplikasinya tidak bisa dibuka. Hanya port TCP yang dibuka, paling banyak 40 sekaligus.
 
 ## Perintah docker di terminal Windows
 
@@ -44,6 +46,7 @@ docker compose down
 - Folder yang berisi `.git`, file Compose, atau `Dockerfile` didaftarkan sebagai proyek saat pertama kali dipakai. Salinan pertama di atas 1 GB atau 50.000 file ditanyakan dulu.
 - File terbaru dikirim ke VM sebelum perintahnya berjalan. Jika ada file yang gagal dikirim, perintahnya dibatalkan.
 - Pesan dari VM Control diawali `[VM Control]`. Sisanya adalah keluaran Docker.
+- Setelah `up -d`, `start`, `restart`, atau `run -d`, alamatnya ditampilkan, misalnya `[VM Control] Alamat: localhost:8000`.
 - Menutup terminal menghentikan perintahnya di VM. Container yang dijalankan dengan `-d` tetap berjalan.
 - Path di luar folder proyek, misalnya `-v D:\lain:/x`, ditolak karena tidak ada di VM.
 
@@ -51,7 +54,6 @@ Yang belum bisa:
 
 | Belum ada | Sementara ini |
 | --- | --- |
-| Port otomatis | Isi port di jendela Ubah proyek |
 | File buatan container muncul di Windows | File tetap di VM |
 | `docker cp` dari container ke Windows, `save -o`, `export -o`, `load -i` | Ditolak dengan pesan yang jelas |
 | Folder proyek bisa ditulis container non-root | Tergantung image |
@@ -130,12 +132,14 @@ Service utama:
 
 | Service | Tugas |
 | --- | --- |
-| `SshClient` | Menjalankan perintah di VM, termasuk yang bisa dibatalkan |
+| `SshClient`, `SshConnection` | Menjalankan perintah di VM lewat satu koneksi, termasuk yang bisa dibatalkan |
 | `QemuService` | Menyalakan dan mematikan VM, log booting, snapshot |
 | `DockerService` | Semua perintah docker dan docker compose |
 | `SystemService` | Layanan, log, dan paket Ubuntu |
 | `StatusService` | Membaca keadaan VM, container, dan alamat aplikasi |
-| `TunnelService` | Membuka port VM di Windows |
+| `TunnelService`, `PortOwner` | Membuka port VM di Windows, dan menjelaskan port yang bentrok |
+| `DockerPorts`, `WebProbe` | Membaca port container, dan mengenali yang bisa dibuka di browser |
+| `DockerEvents` | Memberi tahu begitu ada container yang menyala atau mati |
 | `SyncService`, `ProjectSync` | Menyalin file proyek ke VM |
 | `ProjectFinder`, `DockerCommandLine`, `ComposeEnvironment` | Menerjemahkan folder, argumen, dan variabel perintah docker ke VM |
 | `CliInstaller` | Memasang `docker.exe` dan PATH pengguna |

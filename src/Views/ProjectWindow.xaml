@@ -14,9 +14,9 @@
     <TextBox Text="{Binding VmDir, UpdateSourceTrigger=PropertyChanged}" Margin="0,4,0,10"/>
     <TextBlock>File compose, dipisah koma (kosongkan untuk bawaan)</TextBlock>
     <TextBox Text="{Binding ComposeFiles, UpdateSourceTrigger=PropertyChanged}" Margin="0,4,0,10"/>
-    <TextBlock>Alamat aplikasi</TextBlock>
+    <TextBlock TextWrapping="Wrap">Alamat aplikasi (opsional, untuk memantau apakah aplikasinya bisa dibuka)</TextBlock>
     <TextBox Text="{Binding Url, UpdateSourceTrigger=PropertyChanged}" Margin="0,4,0,10"/>
-    <TextBlock>Port yang dibuka ke Windows, dipisah koma</TextBlock>
+    <TextBlock TextWrapping="Wrap">Port tambahan, dipisah koma (opsional: port di file compose dikenali dan dibuka otomatis)</TextBlock>
     <TextBox Text="{Binding Ports, UpdateSourceTrigger=PropertyChanged}" Margin="0,4,0,10"/>
     <TextBlock>Jangan disalin (awali / untuk folder di akar proyek saja)</TextBlock>
     <TextBox Text="{Binding Exclude, UpdateSourceTrigger=PropertyChanged}" Margin="0,4,0,10"/>

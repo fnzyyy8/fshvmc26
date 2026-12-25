@@ -259,9 +259,10 @@ public List<PortState> TunnelService.Ensure(IEnumerable<PublishedPort> wanted);
 - Tombol browser hanya untuk port yang menjawab HTTP atau HTTPS. Port lain tampil sebagai teks yang bisa disalin, misalnya `localhost:5432`.
 - Isian alamat dan port di jendela Ubah proyek menjadi opsional, dengan keterangan bahwa port dikenali otomatis.
 
-- [ ] Tes: port database tidak mendapat tombol browser; masalah port tampil di samping proyeknya.
-- [ ] Uji manual dengan proyek nyata, lalu perbarui README.
-- [ ] Commit: `Tampilkan port yang dikenali otomatis`
+- [x] Tes: port database tidak mendapat tombol browser; masalah port tampil di samping proyeknya.
+- [x] Perbarui README.
+- [ ] Uji manual dengan proyek nyata, setelah versi ini dipasang.
+- [x] Commit: `Tampilkan port yang dikenali otomatis`
 
 ---
 

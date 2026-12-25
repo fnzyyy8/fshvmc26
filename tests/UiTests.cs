@@ -291,6 +291,10 @@ static partial class Tests
 
             page.SelectKey(NavRow.KeyOf(project));
             Ok(await Until(30, () => log.Lines.Count > 5), "log gabungan proyek: " + log.Lines.Count + " baris");
+            // Port bisa sedang dipegang VM Control milik pengguna; maka yang tampil penjelasannya.
+            Func<PortRow, bool> drawn = p => p.Problem != null ? Find<TextBlock>(w).Any(x => x.IsVisible && x.Text == p.Problem)
+                : p.Url != null ? Find<Button>(w).Any(x => x.IsVisible && Equals(x.Content, p.Text)) : Find<TextBox>(w).Any(x => x.IsVisible && x.Text == p.Text);
+            Ok(page.Ports.Count > 0 && await Until(10, () => page.Ports.All(drawn)), "port proyek tampil: " + string.Join(", ", page.Ports.Select(p => p.Problem ?? p.Url ?? p.Text)));
             await Shot("project-log.png");
 
             var container = containers.First(c => c.Running);
@@ -303,6 +307,15 @@ static partial class Tests
             Ok(await Until(30, () => page.Info != null && page.Info.Count > 8), "info container");
             Ok(!log.Streaming, "log dihentikan saat tidak dilihat");
             await Shot("container-info.png");
+
+            // Port yang tidak bentrok dengan VM Control milik pengguna, misalnya Portainer.
+            var web = app.Status.Containers.FirstOrDefault(c => c.Running && DockerPorts.Parse(c.Ports).Any(p => app.Web.Of(p.Port) is WebKind.Http or WebKind.Https));
+            if (web != null)
+            {
+                page.SelectKey(NavRow.KeyOf(web));
+                Ok(await Until(10, () => page.Ports.Any(p => p.Url != null) && page.Ports.All(drawn)), "tombol port web: " + string.Join(", ", page.Ports.Select(p => p.Url ?? p.Text)));
+                await Shot("port-button.png");
+            }
 
             page.SelectKey(NavRow.KeyOf(project));
             page.SelectedTab = ProjectsViewModel.UsageTab;

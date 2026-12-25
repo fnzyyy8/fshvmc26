@@ -4,7 +4,12 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Net;
+using System.Net.Security;
 using System.Net.Sockets;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
+using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using VmControl;
 
@@ -102,11 +107,91 @@ static partial class Tests
             Ok(DockerCommandLine.Parse(args.Split(' ')).LeavesRunning == starts, "docker " + args + (starts ? ": alamat ditampilkan" : ": tanpa alamat"));
     }
 
+    /// <summary>Pelayan kecil di port acak yang menghitung koneksinya.</summary>
+    sealed class FakeServer : IDisposable
+    {
+        readonly TcpListener listener = new TcpListener(IPAddress.Loopback, 0);
+        public int Port, Connections;
+        public Func<NetworkStream, Task> Answer;
+
+        public FakeServer(Func<NetworkStream, Task> answer)
+        {
+            Answer = answer;
+            listener.Start();
+            Port = ((IPEndPoint)listener.LocalEndpoint).Port;
+            _ = Accept();
+        }
+
+        async Task Accept()
+        {
+            try
+            {
+                while (true)
+                    _ = Serve(await listener.AcceptTcpClientAsync());
+            }
+            catch (SocketException) { }
+            catch (ObjectDisposedException) { }
+        }
+
+        async Task Serve(TcpClient c)
+        {
+            Interlocked.Increment(ref Connections);
+            using (c)
+                try
+                {
+                    await Answer(c.GetStream());
+                }
+                catch (Exception e) when (e is IOException || e is System.Security.Authentication.AuthenticationException) { }
+        }
+
+        public static Func<NetworkStream, Task> Says(string text) => async s =>
+        {
+            await s.ReadAtLeastAsync(new byte[4096], 1, false);
+            await s.WriteAsync(Encoding.ASCII.GetBytes(text));
+        };
+
+        public void Dispose() => listener.Stop();
+    }
+
+    static ContainerInfo Publishing(string project, string name, params (int Port, int Inner)[] ports)
+    {
+        var c = In(project, name, "running");
+        c.Image = name;
+        c.Ports = string.Join(", ", ports.Select(p => "0.0.0.0:" + p.Port + "->" + p.Inner + "/tcp"));
+        return c;
+    }
+
+    static async Task WebPorts()
+    {
+        using var key = RSA.Create(2048);
+        using var made = new CertificateRequest("CN=localhost", key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1).CreateSelfSigned(DateTimeOffset.Now.AddDays(-1), DateTimeOffset.Now.AddDays(1));
+        using var cert = X509CertificateLoader.LoadPkcs12(made.Export(X509ContentType.Pfx), null);
+        using var http = new FakeServer(FakeServer.Says("HTTP/1.1 500 Internal Server Error\r\n\r\n"));
+        using var https = new FakeServer(async s => { using var t = new SslStream(s); await t.AuthenticateAsServerAsync(cert); });
+        using var greeting = new FakeServer(async s => { await s.WriteAsync(new byte[] { 74, 0, 0, 0, 10, 56 }); await s.ReadAtLeastAsync(new byte[4096], 1, false); });
+        using var database = new FakeServer(FakeServer.Says("HTTP/1.1 200 OK\r\n\r\n"));
+        using var late = new FakeServer(s => Task.CompletedTask); // aplikasinya belum siap: tunnel menerima lalu memutus
+        var c = new[] { Publishing("a", "web", (http.Port, 80), (https.Port, 443), (greeting.Port, 9999), (database.Port, 5432), (late.Port, 3000)) };
+        c[0].Status = "Up 5 seconds";
+        var open = new HashSet<int> { http.Port, https.Port, greeting.Port, database.Port, late.Port };
+        var probe = new WebProbe();
+        Ok(!await probe.Update(c, new HashSet<int>()) && http.Connections == 0, "port yang belum terbuka tidak dihubungi");
+        Ok(await probe.Update(c, open) && probe.Of(http.Port) == WebKind.Http && probe.Of(https.Port) == WebKind.Https, "HTTP dan HTTPS dibedakan, halaman error tetap web");
+        Ok(probe.Of(greeting.Port) == WebKind.Other && probe.Of(late.Port) == WebKind.Unknown, "layanan lain bukan web, dan yang belum menjawab belum diputuskan");
+        Ok(probe.Of(database.Port) == WebKind.Other && database.Connections == 0, "port database tidak pernah dihubungi");
+        late.Answer = FakeServer.Says("HTTP/1.1 200 OK\r\n\r\n");
+        int before = greeting.Connections + http.Connections;
+        Ok(await probe.Update(c, open) && probe.Of(late.Port) == WebKind.Http, "container baru yang belum menjawab dicoba lagi");
+        Ok(before == 2 && greeting.Connections + http.Connections == before && !await probe.Update(c, open), "port yang sudah dikenali tidak dihubungi lagi");
+        await probe.Update(new ContainerInfo[0], open);
+        Ok(probe.Of(http.Port) == WebKind.Unknown, "container yang hilang dilupakan");
+    }
+
     /// <summary>Dijalankan sebagai proses tersendiri, lalu dimatikan paksa oleh TunnelLive.</summary>
     static async Task TunnelChild(string config, int port)
     {
         var cfg = AppConfig.Load(config);
-        var t = new TunnelService(cfg, new SshClient(cfg));
+        var t = new TunnelService(cfg, new SshClient(cfg), 5);
         t.Ensure(new[] { new PublishedPort("127.0.0.1", port, 80) });
         await Task.Delay(60000);
         t.Dispose();
@@ -114,6 +199,18 @@ static partial class Tests
 
     static async Task TunnelLive(AppConfig cfg, ProjectConfig p)
     {
+        using var ssh = new SshClient(cfg);
+        // Sesi sshd milik port uji ini. Tes lain yang berjalan bersamaan punya sesinya sendiri.
+        Func<Task<string>> sessions = async () => // port sudah terbuka sedikit sebelum skripnya mulai
+            string.Join(" ", (await ssh.Run("for i in $(seq 20); do P=$(pgrep -f '[v]mcontrol-port 18765') && break; sleep 0.5; done; for p in $P; do ps -o ppid= -p $p; done | sort -u")).Out.Split((char[])null, StringSplitOptions.RemoveEmptyEntries));
+        Func<string, Task<bool>> ended = async pids =>
+        {
+            for (int i = 0; i < 20; i++, await Task.Delay(1000))
+                if ((await ssh.Run("ps -o pid= -p " + pids.Replace(' ', ','))).Out.Trim() == "")
+                    return true;
+            return false;
+        };
+        string session;
         const int port = 18765;
         var none = new PublishedPort[0];
         var one = new[] { new PublishedPort("127.0.0.1", port, 80) };
@@ -130,15 +227,29 @@ static partial class Tests
             Ok(await Until(20, () => opens("127.0.0.1")) && opens("localhost") && opens("[::1]"), "port container terbuka di 127.0.0.1, localhost, dan ::1");
             var many = await Task.WhenAll(Enumerable.Range(0, 24).Select(i => Task.Factory.StartNew(() => opens("127.0.0.1"), TaskCreationOptions.LongRunning)));
             Ok(many.All(x => x), "24 permintaan bersamaan lewat tunnel: " + many.Count(x => x) + " berhasil");
+            session = await sessions();
+            // Seperti tab browser yang masih terbuka: koneksinya tidak boleh menahan penutupan port.
+            using (var tab = new TcpClient("127.0.0.1", port))
+            {
+                t.Ensure(none);
+                Ok(closed(), "port sudah bebas begitu ditutup, walaupun masih ada koneksi");
+                Ok(t.Ensure(one).Single().Problem == null, "port bisa langsung dibuka lagi");
+            }
+            Ok(session != "" && await ended(session), "sesi SSH di VM ikut berakhir saat port ditutup: " + session);
+            await Until(20, () => !closed());
+            session = await sessions();
         }
         Ok(await Until(5, closed), "port ditutup saat aplikasi ditutup");
+        Ok(session != "" && await ended(session), "sesi SSH di VM ikut berakhir saat aplikasi ditutup: " + session);
         // Aplikasi mati mendadak: ssh.exe yang tertinggal akan terus memegang port.
         cfg.Save();
         using (var child = Process.Start(ProcessRunner.Hidden(Environment.ProcessPath, "tunnel \"" + cfg.FilePath + "\" " + port)))
         {
             bool opened = await Until(20, () => !closed());
+            session = await sessions();
             child.Kill();
             Ok(opened && await Until(5, closed), "port dilepas walaupun aplikasi mati mendadak (sempat terbuka: " + opened + ")");
+            Ok(session != "" && await ended(session), "sesi SSH di VM berakhir sendiri setelah aplikasi mati mendadak: " + session);
         }
     }
 

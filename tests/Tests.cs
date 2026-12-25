@@ -28,6 +28,7 @@ static partial class Tests
             await ViewModels();
             await Cli();
             await EventGathering();
+            await WebPorts();
         }
         else if (a[0] == "tunnel")
             await TunnelChild(a[1], int.Parse(a[2]));
@@ -321,7 +322,7 @@ static partial class Tests
             }
             await SyncGit(ssh, root, "/home/dev/" + name + "/git");
             var ct = new CancellationTokenSource();
-            var srv = ssh.Run("cd " + p.VmDir + " && timeout 90 python3 -m http.server 18765 --bind 127.0.0.1", 100, false, null, ct.Token);
+            var srv = ssh.Stream("cd " + p.VmDir + " && timeout 90 python3 -m http.server 18765 --bind 127.0.0.1", false, 100, _ => { }, ct.Token);
             await TunnelLive(cfg, p);
             ct.Cancel();
             await srv;

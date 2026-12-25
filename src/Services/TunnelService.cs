@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.NetworkInformation;
@@ -26,6 +27,7 @@ public class TunnelService : IDisposable
     /// <summary>Tiap port memakai satu ssh.exe, jadi rentang port yang besar dibatasi.</summary>
     const int MaxPorts = 40;
     const int DockerPort = 2375;
+    const int CloseMs = 3000;
     /// <summary>Portainer dan Remote Desktop, diteruskan langsung oleh QEMU.</summary>
     const int Portainer = 9443, Desktop = 3390;
 
@@ -36,10 +38,16 @@ public class TunnelService : IDisposable
     bool disposed;
     sealed record Tunnel(Process Process, string To);
 
-    public TunnelService(AppConfig cfg, SshClient ssh)
+    readonly int idle;
+    readonly System.Threading.Timer alive;
+
+    /// <param name="idle">Sesi di VM berakhir sendiri setelah sekian detik tanpa tanda hidup, misalnya karena aplikasi mati mendadak.</param>
+    public TunnelService(AppConfig cfg, SshClient ssh, int idle = 90)
     {
         Cfg = cfg;
         this.ssh = ssh;
+        this.idle = idle;
+        alive = new System.Threading.Timer(x => Beat(), null, 25000, 25000);
     }
 
     /// <summary>Jika aplikasi mati mendadak, Windows ikut mematikan ssh.exe-nya, sehingga portnya tidak terus terpakai.</summary>
@@ -79,9 +87,7 @@ public class TunnelService : IDisposable
             var targets = want.Where(w => !problems.ContainsKey(w.Key)).ToDictionary(w => w.Key, w => w.Value);
             if (Cfg.DockerTunnel)
                 targets[DockerPort] = "/var/run/docker.sock";
-            foreach (var port in open.Keys.ToList())
-                if (open[port].Process.HasExited || !targets.TryGetValue(port, out var to) || to != open[port].To)
-                    Close(port);
+            Close(open.Keys.Where(port => open[port].Process.HasExited || !targets.TryGetValue(port, out var to) || to != open[port].To).ToList());
             var used = Listening();
             foreach (var t in targets.Where(t => !open.ContainsKey(t.Key)))
             {
@@ -132,17 +138,49 @@ public class TunnelService : IDisposable
         // localhost bisa berarti ::1. Laptop tanpa IPv6 cukup memakai 127.0.0.1. Soket Docker tidak perlu.
         if (port != DockerPort && CanBind(IPAddress.IPv6Loopback, port))
             forward += " -L [::1]:" + port + ":" + to;
-        var p = Process.Start(new ProcessStartInfo(SshClient.SshExe, ssh.Options(true) + " -N -n -o ExitOnForwardFailure=yes" + forward + " " + ssh.Target)
-        { UseShellExecute = false, CreateNoWindow = true });
+        // QEMU tidak meneruskan koneksi yang diputus paksa ke VM, sehingga sesinya akan tertinggal di sana.
+        // Karena itu sesi ini diakhiri dari sisi VM: begitu stdin tertutup, atau tidak ada tanda hidup lagi.
+        var script = ": vmcontrol-port " + port + "\nwhile read -r -t " + idle + " _; do :; done\nkill $PPID";
+        var p = Process.Start(new ProcessStartInfo(SshClient.SshExe, ssh.Options(true) + " -T -o ExitOnForwardFailure=yes" + forward + " " + ssh.Target + " " + SshClient.TerminalCommand(script))
+        { UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true });
         PInvoke.AssignProcessToJobObject(job, p.SafeHandle);
         open[port] = new Tunnel(p, to);
     }
 
-    void Close(int port)
+    void Beat()
     {
-        ProcessRunner.TryKill(open[port].Process);
-        open[port].Process.Dispose();
-        open.Remove(port);
+        lock (open)
+            foreach (var t in open.Values)
+                Input(t, s => { s.Write('\n'); s.Flush(); });
+    }
+
+    static void Input(Tunnel t, Action<StreamWriter> use)
+    {
+        try
+        {
+            use(t.Process.StandardInput);
+        }
+        catch (IOException) { } // ssh.exe sudah berhenti
+        catch (ObjectDisposedException) { }
+    }
+
+    /// <summary>Menunggu portnya benar-benar bebas, supaya bisa langsung dibuka lagi. ssh.exe yang tidak mau berhenti dimatikan.</summary>
+    void Close(List<int> ports)
+    {
+        foreach (var port in ports)
+            Input(open[port], s => s.Close());
+        var limit = Stopwatch.StartNew();
+        foreach (var port in ports)
+        {
+            var p = open[port].Process;
+            if (!p.WaitForExit((int)Math.Max(0, CloseMs - limit.ElapsedMilliseconds)))
+            {
+                ProcessRunner.TryKill(p);
+                p.WaitForExit(1000);
+            }
+            p.Dispose();
+            open.Remove(port);
+        }
     }
 
     public void Dispose()
@@ -150,8 +188,8 @@ public class TunnelService : IDisposable
         lock (open)
         {
             disposed = true;
-            foreach (var port in open.Keys.ToList())
-                Close(port);
+            alive.Dispose();
+            Close(open.Keys.ToList());
             job.Dispose();
         }
     }

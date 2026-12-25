@@ -56,6 +56,7 @@ static partial class Tests
             Edit(c, ui);
             Projects(app, ui);
             Log(app, ui);
+            await PortView(app);
             await Jobs(app);
             app.Shutdown();
         }
@@ -151,6 +152,41 @@ static partial class Tests
         int before = app.Config.Projects.Count;
         p.RemoveCommand.Execute(null);
         Ok(app.Config.Projects.Count == before && ui.Asked.Last().StartsWith("Lepas Toko"), "lepas proyek bertanya dulu");
+    }
+
+    static async Task PortView(AppState app)
+    {
+        using var web = new FakeServer(FakeServer.Says("HTTP/1.1 200 OK\r\n\r\n"));
+        using var other = new FakeServer(FakeServer.Says("HTTP/1.1 200 OK\r\n\r\n"));
+        var api = new ProjectConfig { Name = "Api", VmDir = "/home/dev/api", AutoSync = false };
+        app.Config.Projects.Add(api);
+        var p = new ProjectsViewModel(app);
+        var s = S(Publishing("api", "api-web", (web.Port, 80)), Publishing("api", "api-db", (other.Port, 3306)));
+        app.ShowStatus(s);
+        app.ShowPorts(new List<PortState> { new PortState(web.Port, true, null), new PortState(other.Port, true, null) });
+        p.SelectKey("p:Api");
+        Func<NavRow> row = () => p.Rows.Single(r => r.Key == "p:Api");
+        Ok(row().Links.Count == 0 && p.Ports.Count == 2 && p.Ports.All(x => x.Url == null), "port yang belum dikenali tampil sebagai teks");
+        await app.FindWeb();
+        Ok(row().Links.Single() == new WebLink(":" + web.Port, "http://localhost:" + web.Port + "/"), "port web mendapat tombol tanpa diisi manual");
+        Ok(p.Ports.Single(x => x.Url != null).Text == "localhost:" + web.Port && p.Ports.Single(x => x.Url == null).Text == "localhost:" + other.Port, "port database tampil sebagai teks, tanpa tombol browser");
+        api.Ports = other.Port + ", " + web.Port;
+        app.RaiseRefreshed();
+        Ok(row().Links.Single().Text == ":" + web.Port, "port database yang diisi manual juga tidak mendapat tombol");
+        api.Ports = "";
+        var same = p.Ports;
+        app.RaiseRefreshed();
+        Ok(ReferenceEquals(same, p.Ports), "daftar port yang sama tidak dibuat ulang, supaya teks yang dipilih tidak hilang");
+        app.ShowPorts(new List<PortState> { new PortState(web.Port, true, null), new PortState(other.Port, false, "Port " + other.Port + " sudah dipakai mysqld.") });
+        app.RaiseRefreshed();
+        Ok(row().Problem.Contains("mysqld") && p.Ports.Single(x => x.Problem != null).Problem.Contains("mysqld"), "masalah port tampil di samping proyeknya");
+        p.SelectKey("c:api-web");
+        Ok(p.Ports.Single().Text == "localhost:" + web.Port, "container hanya menampilkan portnya sendiri");
+        s.Containers.ForEach(c => c.State = "exited");
+        app.ShowStatus(s);
+        Ok(p.Ports.Count == 0 && row().Links.Count == 0 && row().Problem == null, "container berhenti: tanpa port");
+        app.Config.Projects.Remove(api);
+        app.ShowPorts(new List<PortState>());
     }
 
     static void Log(AppState app, FakeDialogs ui)

@@ -87,14 +87,16 @@ public partial class ProjectsViewModel : PageViewModel
             var cs = app.ContainersOf(p);
             int run = cs.Count(c => c.Running);
             // Tombol port hanya untuk proyek yang sedang berjalan.
-            var links = run == 0 ? new List<WebLink>() : p.WebLinks().Select(l => new WebLink(":" + l.Key, l.Value)).ToList();
+            var links = run == 0 ? new List<WebLink>() : LinksOf(p);
+            var problems = run == 0 ? new List<string>() : PortsOf(p, cs).Select(x => x.Problem).Where(x => x != null).ToList();
             add(new NavRow
             {
                 Key = NavRow.KeyOf(p),
                 Text = p.Name,
                 Count = cs.Count == 0 ? "" : run + "/" + cs.Count,
                 Health = DockerInfo.Of(cs, UrlState(p)),
-                Links = links
+                Links = links,
+                Problem = problems.Count == 0 ? null : string.Join("\n", problems)
             }, cs);
         }
         var others = Others();
@@ -110,6 +112,33 @@ public partial class ProjectsViewModel : PageViewModel
             }, others);
         }
         return rows;
+    }
+
+    /// <summary>Tombol di daftar kiri: yang diisi manual, atau paling banyak dua port web yang dikenali. Selebihnya ada di panel kanan.</summary>
+    List<WebLink> LinksOf(ProjectConfig p)
+    {
+        var manual = p.WebLinks().Where(l => app.Web.Of(l.Key) != WebKind.Other).Select(l => new WebLink(":" + l.Key, l.Value)).ToList();
+        if (manual.Count > 0)
+            return manual;
+        return DockerPorts.Of(app.ContainersOf(p)).Where(x => WebUrl(x.Port) != null).Take(2).Select(x => new WebLink(":" + x.Port, WebUrl(x.Port))).ToList();
+    }
+
+    string WebUrl(int port)
+    {
+        var kind = app.Web.Of(port);
+        return kind == WebKind.Http ? "http://localhost:" + port + "/" : kind == WebKind.Https ? "https://localhost:" + port + "/" : null;
+    }
+
+    /// <param name="p">null untuk satu container saja, tanpa port yang diisi manual.</param>
+    List<PortRow> PortsOf(ProjectConfig p, IEnumerable<ContainerInfo> containers)
+    {
+        var manual = p == null ? new List<KeyValuePair<int, string>>() : p.WebLinks();
+        return DockerPorts.Of(containers).Select(x => x.Port).Union(manual.Select(l => l.Key)).Order().Select(port =>
+        {
+            var problem = app.Ports.FirstOrDefault(x => x.Port == port)?.Problem;
+            var url = WebUrl(port) ?? (app.Web.Of(port) == WebKind.Other ? null : manual.FirstOrDefault(l => l.Key == port).Value);
+            return new PortRow("localhost:" + port, problem == null ? url : null, problem);
+        }).ToList();
     }
 
     /// <summary>Mengubah daftar seperlunya, supaya pilihan, fokus, dan posisi gulir tidak hilang.</summary>
@@ -176,6 +205,8 @@ public partial class ProjectsViewModel : PageViewModel
     [ObservableProperty] public partial bool HasProject { get; set; }
     [ObservableProperty] public partial bool HasContainer { get; set; }
     [ObservableProperty] public partial bool HasDetail { get; set; }
+    /// <summary>Port milik pilihan ini. Kosong jika tidak ada yang berjalan.</summary>
+    [ObservableProperty] public partial List<PortRow> Ports { get; set; }
     [ObservableProperty] public partial int SelectedTab { get; set; }
 
     public LogViewModel Log { get; }
@@ -213,6 +244,10 @@ public partial class ProjectsViewModel : PageViewModel
             Health = exists ? DockerInfo.Of(c) : Health.Off;
             Subtitle = exists ? c.Status + "  ·  " + c.Image : "VM belum siap";
         }
+        var ports = !running ? new List<PortRow>() : p != null ? PortsOf(p, app.ContainersOf(p)) : PortsOf(null, new[] { c });
+        // Tidak diganti jika sama, supaya teks yang sedang dipilih pengguna tidak hilang.
+        if (Ports == null || !Ports.SequenceEqual(ports))
+            Ports = ports;
         HasProject = p != null;
         HasContainer = p == null && SelectedKey != null;
         HasDetail = HasProject || HasContainer;

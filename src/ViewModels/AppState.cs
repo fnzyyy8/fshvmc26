@@ -65,6 +65,10 @@ public partial class AppState : ObservableObject
     /// <summary>Port yang dibuka, atau seharusnya dibuka, di laptop ini.</summary>
     public List<PortState> Ports { get; private set; } = new List<PortState>();
 
+    /// <summary>Port mana yang bisa dibuka di browser.</summary>
+    public WebProbe Web { get; } = new WebProbe();
+    bool finding;
+
     /// <summary>Status atau daftar proyek berubah.</summary>
     public event Action Refreshed;
     public void RaiseRefreshed() => Refreshed?.Invoke();
@@ -113,8 +117,30 @@ public partial class AppState : ObservableObject
                 await Task.Run(events.Ensure);
             }
             RaiseRefreshed();
+            if (s.DockerOk)
+                _ = FindWeb(); // tidak ditunggu: aplikasi yang baru menyala bisa lama menjawab
         }
         finally { polling.Release(); }
+    }
+
+    /// <summary>Mengenali port web yang baru terbuka, lalu menampilkannya.</summary>
+    internal async Task FindWeb()
+    {
+        if (finding)
+            return;
+        finding = true;
+        try
+        {
+            using (var limit = new CancellationTokenSource(5000))
+            {
+                var ports = await WaitPorts(Ports.Select(p => p.Port).ToHashSet(), limit.Token);
+                var open = ports.Where(p => p.Open).Select(p => p.Port).ToHashSet();
+                if (await Web.Update(Status.Containers, open) && !Quitting)
+                    RaiseRefreshed();
+            }
+        }
+        catch (Exception e) { Log("Gagal mengenali port web: " + e.Message); }
+        finally { finding = false; }
     }
 
     Task ContainersChanged()
@@ -146,7 +172,7 @@ public partial class AppState : ObservableObject
         }
     }
 
-    void ShowPorts(List<PortState> ports)
+    internal void ShowPorts(List<PortState> ports)
     {
         foreach (var p in ports.Where(p => p.Problem != null && Ports.All(o => o.Problem != p.Problem)))
             Log(p.Problem);
