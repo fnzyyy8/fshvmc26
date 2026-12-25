@@ -278,7 +278,7 @@ Tahap paling berisiko, karena menulis ke folder kerja developer. **Kerjakan beru
 
 Terapkan kombinasi yang dipilih di uji 0B, hanya di dalam folder proyek VM.
 
-- [ ] Tes: container dengan user non-root bisa menulis; file milik root bisa diperbarui dari Windows; izin di luar folder proyek tidak berubah.
+- [x] Tes: container dengan user non-root bisa menulis; file milik root bisa diperbarui dari Windows; izin di luar folder proyek tidak berubah.
 - [x] Commit: `Izinkan container menulis ke folder proyek`
 
 ### Task 3.2: Keputusan sinkronisasi
@@ -336,7 +336,7 @@ public void Clean(DateTime now); // hapus yang lebih tua dari 14 hari
 - Jika koneksi terputus atau antreannya penuh, lakukan perbandingan penuh.
 - Jika pemantau tidak bisa berjalan, bandingkan penuh tiap menit dan setelah tiap perintah `docker`.
 
-- [ ] Tes: file baru, perubahan, penghapusan, dan folder baru terdeteksi; ribuan file dalam `node_modules` tidak memicu apa pun; tidak ada proses tersisa di VM setelah aplikasi ditutup.
+- [x] Tes: file baru, perubahan, penghapusan, dan folder baru terdeteksi; ribuan file dalam `node_modules` tidak memicu apa pun; tidak ada proses tersisa di VM setelah aplikasi ditutup.
 - [x] Commit: `Pantau perubahan file di VM`
 
 ### Task 3.6: Sambungkan ke perintah `docker`
@@ -347,7 +347,7 @@ public void Clean(DateTime now); // hapus yang lebih tua dari 14 hari
 - Izinkan `cp` ke Windows, `save -o`, `export -o`, dan `load -i` selama path-nya di dalam proyek.
 - Halaman Proyek menampilkan keadaan sinkronisasi, konflik terakhir, dan tombol **Buka folder cadangan**.
 
-- [ ] Tes: file yang dibuat `docker compose exec -T uji touch baru.txt` sudah ada di Windows saat perintah kembali; `docker cp uji:/etc/hostname .` berhasil.
+- [x] Tes: file yang dibuat `docker compose exec -T uji touch baru.txt` sudah ada di Windows saat perintah kembali; `docker cp uji:/etc/hostname .` berhasil.
 - [x] Perbarui dua baris yang sudah terpenuhi di "Batas tahap 1" di README.
 - [x] Commit: `Tampilkan file buatan container di Windows`
 
@@ -365,7 +365,7 @@ public void Clean(DateTime now); // hapus yang lebih tua dari 14 hari
 - Aturan yang diperiksa: setiap isi yang pernah ditulis pengguna dan belum ia ganti atau hapus sendiri harus ada di Windows, di VM, atau di folder cadangan.
 
 - [x] Lulus dengan 500 urutan.
-- [ ] Jalankan juga satu versi pendek terhadap VM sungguhan.
+- [x] Jalankan juga satu versi pendek terhadap VM sungguhan.
 - [ ] Pakai pada satu proyek nyata selama beberapa hari kerja sebelum menjadikannya bawaan.
 - [x] Commit: `Uji sinkronisasi dengan urutan acak`
 

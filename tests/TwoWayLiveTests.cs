@@ -61,12 +61,17 @@ static partial class Tests
             // ---------- pemantau ----------
             s.Watch();
             await s.Pump();
+            var steps = new System.Collections.Generic.List<string>(); // mulai+lama tiap sinkronisasi
             Func<Func<bool>, Task<double>> seen = async done =>
             {
                 var w = Stopwatch.StartNew();
+                steps.Clear();
                 while (w.Elapsed.TotalSeconds < 30 && !done())
                 {
+                    double from = w.Elapsed.TotalSeconds;
                     await s.Pump();
+                    if (w.Elapsed.TotalSeconds - from > 0.1)
+                        steps.Add(from.ToString("0.0") + "+" + (w.Elapsed.TotalSeconds - from).ToString("0.0"));
                     await Task.Delay(200);
                 }
                 return done() ? w.Elapsed.TotalSeconds : -1;
@@ -77,7 +82,7 @@ static partial class Tests
             await s.Pump();
             await vm("mkdir -p x/y && printf 2 > x/y/z.txt; printf 22 > pantau.txt; rm baru/dalam/f");
             var took = await seen(() => read("x/y/z.txt") == "2" && read("pantau.txt") == "22" && read("baru/dalam/f") == null);
-            Ok(took >= 0, "folder baru, perubahan, dan penghapusan di VM terlihat dalam " + took.ToString("0.0") + " dtk");
+            Ok(took >= 0, "folder baru, perubahan, dan penghapusan di VM terlihat dalam " + took.ToString("0.0") + " dtk (" + string.Join(" ", steps) + ")");
             await vm("mv x pindah");
             took = await seen(() => read("pindah/y/z.txt") == "2" && read("x/y/z.txt") == null);
             await vm("printf 3 > pindah/y/z.txt");

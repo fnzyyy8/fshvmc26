@@ -348,7 +348,7 @@ static partial class Tests
         }
         finally
         {
-            ssh.Run("rm -rf -- /home/dev/" + name).Wait();
+            ssh.Run("rm -rf -- /home/dev/" + name + " /home/dev/" + name + "-kosong /home/dev/.vmcontrol/sinkron/home_dev_" + name + "*").Wait();
             for (int i = 1; ; i++)
                 try
                 {
