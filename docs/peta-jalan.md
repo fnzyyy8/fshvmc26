@@ -24,7 +24,9 @@ Status per 26 Desember 2026:
 | 4 | Task 4.1 sampai 4.5 selesai, belum dipasang. Berikutnya [rencana tampilan](rencana-tampilan.md) Task 1 sampai 10, lalu 4.6 | `tahap-4-penyiapan` |
 | 5 | Belum dimulai | |
 
-Tampilan baru dengan WPF UI (di luar daftar task, diminta 26 Desember 2026) selesai di branch `tampilan-wpf-ui`, belum dipasang.
+Tampilan baru dengan WPF UI (di luar daftar task, diminta 26 Desember 2026) selesai di branch `tampilan-wpf-ui`, belum dipasang. Semua tombol sudah diuji, kecuali Start, Stop, dan Restart VM karena itu mematikan VM yang dipakai.
+
+Halaman baru, misalnya **Siapkan** (4.6) dan **Panduan** (5.2), memakai gaya di `src/Views/Theme.xaml`.
 
 Yang terpasang di `dist` adalah versi sampai Tahap 3 (`cc3cfb0`). Semua branch masih lokal: belum ada yang digabungkan ke `main` atau di-push, karena repo GitHub-nya belum ada (P3).
 
@@ -94,7 +96,6 @@ Catatan:
 | YamlDotNet | VM Control tidak perlu memahami isi Compose; Docker yang membacanya |
 | Downloader | Satu file yang bisa dilanjutkan cukup dengan `HttpClient` |
 | Pembaca tar | Sudah ada di .NET: `System.Formats.Tar` |
-| Kerangka tampilan baru | Tema yang ada sudah berjalan; menggantinya memperlambat tanpa mendekatkan ke tujuan |
 
 CommunityToolkit.Mvvm 8.4.2 yang sudah dipakai adalah versi stabil terbaru.
 

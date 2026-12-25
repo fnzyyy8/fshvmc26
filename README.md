@@ -117,7 +117,7 @@ Butuh .NET 10 SDK (versinya dikunci di `global.json`). Tanpa admin, SDK dipasang
 | Lokasi | Isi |
 | --- | --- |
 | `src/Program.cs` | Titik masuk: merangkai semuanya |
-| `src/Views/` | Tampilan: satu file XAML untuk tiap halaman, jendela, dan ikon tray |
+| `src/Views/` | Tampilan dengan [WPF UI](https://github.com/lepoco/wpfui): satu file XAML untuk tiap halaman, jendela, dialog, dan ikon tray |
 | `src/ViewModels/` | Isi dan tombol tiap halaman, tanpa kode tampilan |
 | `src/Models/` | Data: pengaturan, proyek, container, status VM |
 | `src/Services/` | Semua yang berhubungan dengan VM, tanpa kode tampilan |
@@ -132,6 +132,8 @@ Butuh .NET 10 SDK (versinya dikunci di `global.json`). Tanpa admin, SDK dipasang
 | `.editorconfig` | Aturan format kode |
 | `Directory.Build.props` | Pengaturan bersama semua proyek |
 | `artifacts/`, `dist/` | Hasil build, tidak disimpan di Git |
+
+Warna di XAML ditulis dengan `DynamicResource`, supaya ikut berubah saat tema Windows diganti antara terang dan gelap.
 
 Aplikasinya memakai pola MVVM. Kalau terbiasa dengan Laravel: View = Blade, ViewModel = controller, Service = service class.
 
@@ -148,7 +150,10 @@ Folder `siap` harus belum ada, dan boleh dihapus setelah selesai.
 
 | Ingin mengubah | Buka |
 | --- | --- |
-| Letak, warna, atau tulisan tombol | `Views/<Halaman>Page.xaml` |
+| Letak atau tulisan tombol | `Views/<Halaman>Page.xaml` |
+| Gaya tombol, kartu, tab, dan tabel di semua halaman | `Views/Theme.xaml` |
+| Warna aksen dan tema terang atau gelap | `Views/Look.cs` |
+| Pertanyaan Ya atau Tidak dan jendela pilihan | `Views/DialogWindow.cs` |
 | Yang terjadi saat tombol ditekan | `ViewModels/<Halaman>ViewModel.cs` |
 | Perintah yang dikirim ke VM | `Services/` |
 | Penguncian tombol, Batalkan, log aktivitas | `ViewModels/AppState.cs` |
@@ -156,7 +161,7 @@ Folder `siap` harus belum ada, dan boleh dihapus setelah selesai.
 Contoh menambah tombol di halaman Sistem:
 
 1. Di `SystemViewModel.cs`, tambahkan method `Task CekUptime()` dengan tanda `[RelayCommand]`. Pekerjaan yang lama dibungkus `app.Run(...)` supaya tombol lain terkunci dan bisa dibatalkan.
-2. Di `SystemPage.xaml`, tambahkan `<Button Command="{Binding CekUptimeCommand}">Cek uptime</Button>`.
+2. Di `SystemPage.xaml`, tambahkan `<ui:Button Command="{Binding CekUptimeCommand}">Cek uptime</ui:Button>`.
 
 Service utama:
 
