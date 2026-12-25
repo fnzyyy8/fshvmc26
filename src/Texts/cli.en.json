@@ -1,0 +1,9 @@
+{
+  "CliCannotRun": "A required program can't be run: {0}",
+  "CliUnreachable": "Can't reach VM Control ({0}). Open VM Control, then try again.",
+  "CliNotRunning": "VM Control is not running and its location is unknown. Open VM Control, then try again.",
+  "CliOpening": "Opening VM Control...",
+  "CliNotReady": "VM Control isn't ready after 30 seconds. Open VM Control, then try again.",
+  "CliYesNo": "(y/n)",
+  "CliConnectionLost": "Connection to VM Control lost. Open VM Control, then try again."
+}

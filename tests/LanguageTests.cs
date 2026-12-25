@@ -24,7 +24,7 @@ static partial class Tests
             LanguageBasics();
             TextsComplete();
             XamlKeys();
-            NoLooseText("Views", "ViewModels", "Models", "Services", "");
+            NoLooseText("Views", "ViewModels", "Models", "Services", "", "cli");
             CommandsUnchanged();
             VmAnswers();
         }
@@ -216,5 +216,6 @@ static partial class Tests
             Ok(twice.Count == 0, names.Name + ": kunci dipakai sekali " + string.Join(", ", twice));
         }
         check(typeof(Words), "");
+        check(typeof(CliText), "cli.");
     }
 }

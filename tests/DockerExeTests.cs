@@ -84,6 +84,8 @@ static partial class Tests
             a = await play("", new CliMessage[0]);
             Ok(a.Out == "" && a.Err.Contains("buka VM Control", StringComparison.OrdinalIgnoreCase) && a.Code == 1, "docker.exe: aplikasi tertutup di tengah jalan: " + a.Err.Trim());
 
+            await DockerLanguage(config, root);
+
             using (var server = new NamedPipeServerStream(CliProtocol.InstanceId(config), PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly))
             using (var p = Process.Start(DockerStart(config, root, "ps")))
             {
@@ -98,6 +100,55 @@ static partial class Tests
             }
         }
         finally { Directory.Delete(root, true); }
+    }
+
+    static async Task DockerLanguage(string config, string root)
+    {
+        Func<Task<string>> closed = async () =>
+        {
+            using var p = Process.Start(DockerStart(config, root, "ps"));
+            p.StandardInput.Close();
+            var error = await p.StandardError.ReadToEndAsync().WaitAsync(TimeSpan.FromSeconds(20));
+            await p.WaitForExitAsync();
+            return error.Trim();
+        };
+        Func<string, Task<(string Err, bool Yes)>> ask = async input =>
+        {
+            using var server = new NamedPipeServerStream(CliProtocol.InstanceId(config), PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+            using var p = Process.Start(DockerStart(config, root, "ps"));
+            var error = p.StandardError.ReadToEndAsync();
+            p.StandardInput.Write(input + "\r\n");
+            p.StandardInput.Close();
+            await server.WaitForConnectionAsync().WaitAsync(TimeSpan.FromSeconds(20));
+            var reader = new StreamReader(server);
+            await CliProtocol.Read(reader, default);
+            await CliProtocol.Write(server, new CliMessage { Type = "ask", Text = "?" }, default);
+            var answer = await CliProtocol.Read(reader, default).WaitAsync(TimeSpan.FromSeconds(20));
+            await CliProtocol.Write(server, new CliMessage { Type = "done" }, default);
+            await p.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(20));
+            return (await error, answer.Yes);
+        };
+        const string indonesian = "[VM Control] VM Control belum berjalan dan letaknya tidak diketahui. Buka VM Control, lalu ulangi.";
+        const string english = "[VM Control] VM Control is not running and its location is unknown. Open VM Control, then try again.";
+        Ok(await closed() == indonesian, "docker.exe: tanpa file setelan memakai Indonesia");
+        Ok((await ask("ya")).Err.Contains("? (y/t)"), "docker.exe: pertanyaan Indonesia");
+        File.WriteAllText(config, "{ \"Cpus\": 2 }");
+        Ok(await closed() == indonesian, "docker.exe: setelan lama tanpa bahasa memakai Indonesia");
+        File.WriteAllText(config, "{ \"Language\": ");
+        Ok(await closed() == indonesian, "docker.exe: setelan rusak tidak menghentikan perintah");
+        File.WriteAllText(config, "{ \"Language\": \"en\" }");
+        var said = await closed();
+        Ok(said == english, "docker.exe: bahasa Inggris dari setelan: " + said);
+        bool yes = true;
+        foreach (var word in new[] { "y", "ya", "YES" })
+        {
+            var a = await ask(word);
+            yes &= a.Yes && a.Err.Contains("? (y/n)");
+        }
+        Ok(yes && !(await ask("n")).Yes && !(await ask("t")).Yes, "docker.exe: pertanyaan Inggris menerima y, ya, dan yes");
+        using (File.Open(config, FileMode.Open, FileAccess.Read, FileShare.None))
+            Ok(CliText.FromConfig(config) == Language.Indonesian && await closed() == indonesian, "docker.exe: setelan yang terkunci tidak menghentikan perintah");
+        File.Delete(config);
     }
 
     static int ParentOf(int pid)

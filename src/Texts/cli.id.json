@@ -1,0 +1,9 @@
+{
+  "CliCannotRun": "Program yang dibutuhkan tidak bisa dijalankan: {0}",
+  "CliUnreachable": "Tidak bisa menghubungi VM Control ({0}). Buka VM Control, lalu ulangi.",
+  "CliNotRunning": "VM Control belum berjalan dan letaknya tidak diketahui. Buka VM Control, lalu ulangi.",
+  "CliOpening": "Membuka VM Control...",
+  "CliNotReady": "VM Control belum siap setelah 30 detik. Buka VM Control, lalu ulangi.",
+  "CliYesNo": "(y/t)",
+  "CliConnectionLost": "Sambungan ke VM Control terputus. Buka VM Control, lalu ulangi."
+}
