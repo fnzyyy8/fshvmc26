@@ -192,6 +192,16 @@ static partial class Tests
             try { await s.Run(new Steps(), default); } catch (Exception e) { refused = e; }
             Ok(refused != null && refused.Message.Contains("Disk penuh.") && b.Downloads == 0, "syarat yang tidak terpenuhi menghentikan penyiapan");
 
+            foreach (var (code, expected) in new[] { (255, "VM berhenti di tengah pemasangan Docker"), (1, "Docker belum terpasang di VM") })
+            {
+                var y = fresh();
+                s = y.Open();
+                s.InVm = (_, _, _, _, _) => throw new ExitCodeException(code, "apa saja");
+                refused = null;
+                try { await s.Run(new Steps(), default); } catch (Exception e) { refused = e; }
+                Ok(refused != null && refused.Message.StartsWith(expected), "kode keluar " + code + " dikenali dari angkanya, bukan kalimatnya: " + refused?.Message);
+            }
+
             // Nomor instans baru membuat cloud-init mengulang booting pertama yang mati di tengah jalan.
             var c = fresh();
             c.Crash = SetupStep.Boot;

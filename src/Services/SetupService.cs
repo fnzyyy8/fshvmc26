@@ -212,7 +212,7 @@ public class SetupService
                 return;
             }
             // Koneksinya yang putus, misalnya laptop sempat tidur. Skripnya aman diulang.
-            catch (Exception e) when (attempt < 4 && e.Message.StartsWith("Kode keluar 255") && !ct.IsCancellationRequested)
+            catch (ExitCodeException e) when (attempt < 4 && e.Code == 255 && !ct.IsCancellationRequested)
             {
                 if (!qemu.IsRunning)
                     throw new Exception("VM berhenti di tengah pemasangan Docker. Jalankan penyiapan lagi. Yang sudah selesai tidak diulang.", e);

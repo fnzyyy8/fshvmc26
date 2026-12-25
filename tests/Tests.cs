@@ -25,6 +25,7 @@ static partial class Tests
         if (a.Length == 0)
         {
             Unit();
+            Languages();
             await ViewModels();
             await Cli();
             await EventGathering();

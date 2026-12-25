@@ -127,6 +127,8 @@ public class AppConfig
     public bool Notify { get; set; }
     /// <summary>VM ini punya Portainer dan desktop Ubuntu. Tidak ada di VM hasil penyiapan otomatis; setelan lama tanpa isian ini berarti ada.</summary>
     public bool Extras { get; set; }
+    /// <summary>"id" atau "en". Dibaca juga oleh docker.exe.</summary>
+    public string Language { get; set; }
     public List<ProjectConfig> Projects { get; set; }
 
     [JsonIgnore] public string FilePath;
@@ -149,6 +151,7 @@ public class AppConfig
         DockerTunnel = true;
         Notify = true;
         Extras = true;
+        Language = "id";
         Projects = new List<ProjectConfig>();
     }
 

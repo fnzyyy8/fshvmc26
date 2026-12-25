@@ -36,7 +36,7 @@ static partial class Tests
     static void Layers([System.Runtime.CompilerServices.CallerFilePath] string here = null)
     {
         var src = Path.Combine(Path.GetDirectoryName(here), "..", "src");
-        var files = new[] { "Models", "Services", "ViewModels" }.SelectMany(d => Directory.GetFiles(Path.Combine(src, d), "*.cs")).ToList();
+        var files = new[] { "Models", "Services", "ViewModels", "Texts" }.SelectMany(d => Directory.GetFiles(Path.Combine(src, d), "*.cs")).ToList();
         var bad = files.Where(f => File.ReadAllText(f).Contains("System.Windows")).Select(Path.GetFileName);
         Ok(files.Count > 20 && !bad.Any(), "Models, Services, dan ViewModels bebas dari kode tampilan " + string.Join(", ", bad));
     }

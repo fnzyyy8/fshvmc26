@@ -61,6 +61,7 @@ static class Program
     /// <summary>Dipakai juga oleh uji tampilan di proyek tes.</summary>
     internal static Parts Open(Application app, AppConfig config, bool hidden)
     {
+        Lang.Use(Lang.Parse(config.Language));
         var dialogs = new Dialogs();
         var main = new MainViewModel(new AppState(config, dialogs), new Autostart());
         app.DispatcherUnhandledException += (s, e) => { e.Handled = true; main.App.Log("Kesalahan: " + e.Exception.Message); };

@@ -1,0 +1,4 @@
+{
+  "Ready": "Ready",
+  "FilesSent": "{0}: {1:N0} {1:?file|files} sent to the VM."
+}

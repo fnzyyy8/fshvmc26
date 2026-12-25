@@ -61,7 +61,7 @@ Tiap task memakai urutan yang sama: tulis tes, jalankan Unit dan lihat gagal kar
 | File | Tanggung jawab |
 | --- | --- |
 | `src/Texts/Lang.cs` (baru) | Penghubung ke Lepo.i18n: memuat JSON, mengambil teks, dan memberi tahu saat bahasa berganti. Hanya file ini yang mengenal Lepo.i18n |
-| `src/Texts/id.json`, `src/Texts/en.json` (baru) | Semua kalimat aplikasi: `{ "Kunci": "kalimat" }`, isian ditulis `{0}`, `{1:N0}` |
+| `src/Texts/id.json`, `src/Texts/en.json` (baru) | Semua kalimat aplikasi: `{ "Kunci": "kalimat" }`, isian ditulis `{0}`, `{1:N0}`, dan `{1:?file\|files}` untuk tunggal dan jamak |
 | `src/Texts/cli.id.json`, `src/Texts/cli.en.json` (baru) | Kalimat `docker.exe` |
 | `src/Texts/T.*.cs` (baru) | Nama tiap kalimat tanpa isinya, satu file tiap bagian: `Common`, `Shell`, `Projects`, `Vm`, `Settings`, `Services`, `Sync`, `Setup`, `Guide` |
 | `src/Texts/CliText.cs` (baru) | Nama kalimat `docker.exe`. Dipakai juga oleh proyek `cli` |
