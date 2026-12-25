@@ -102,13 +102,17 @@ static partial class Tests
             e.SaveCommand.Execute(null);
             return e;
         };
-        Ok(save(e => { }).Result != null, "proyek baru diterima");
+        Ok(save(e => { }).Result.NewVmDir, "proyek baru diterima, folder VM-nya diperiksa sebelum salinan pertama");
         Ok(save(e => e.Name = "tOkO").Error == "Nama proyek sudah dipakai.", "nama proyek ganda ditolak");
         Ok(save(e => e.VmDir = "/home/dev/toko/api").Error == "Folder VM bertumpuk dengan proyek lain.", "folder VM bertumpuk ditolak");
         Ok(save(e => e.VmDir = "/etc").Result == null, "folder VM berbahaya ditolak");
         var own = new ProjectEditViewModel(c, c.Projects[0], ui) { Url = "http://127.0.0.1:8001" };
         own.SaveCommand.Execute(null);
         Ok(own.Result != null && own.Result.Url.EndsWith("8001") && c.Projects[0].Url.EndsWith("8000"), "ubah proyek: nama sendiri boleh, aslinya belum berubah");
+        Ok(!own.Result.NewVmDir, "proyek lama tidak diperiksa ulang");
+        own.VmDir = "/home/dev/toko-lain";
+        own.SaveCommand.Execute(null);
+        Ok(own.Result.NewVmDir, "folder VM yang diganti diperiksa lagi");
         ui.Folder = @"C:\Kode\Toko Saya";
         var b = new ProjectEditViewModel(c, null, ui);
         b.BrowseCommand.Execute(null);

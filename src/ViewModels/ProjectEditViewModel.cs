@@ -81,6 +81,7 @@ public partial class ProjectEditViewModel : ObservableObject
         p.UseGitIgnore = UseGitIgnore;
         p.AutoSync = AutoSync;
         p.AutoStart = AutoStart;
+        p.NewVmDir |= original == null || p.VmDir != original.VmDir;
         var others = config.Projects.Where(x => x != original).ToList();
         Error = p.Validate(config.User);
         if (Error == null && others.Any(x => x.Name.Equals(p.Name, StringComparison.OrdinalIgnoreCase)))

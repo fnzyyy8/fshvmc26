@@ -56,6 +56,8 @@ static partial class Tests
 
             var two = ProjectFinder.Find(cfg, Path.Combine(root, "lain", "toko-baru")).Project;
             Ok(two.Name == "toko-baru-2" && two.VmDir == "/home/dev/toko-baru-2", "nama dan folder VM kembar dibuat unik: " + two.Name + " " + two.VmDir);
+            var taken = ProjectFinder.Find(cfg, Path.Combine(root, "lepas"), d => d == "/home/dev/lepas" || d == "/home/dev/lepas-2").Project;
+            Ok(taken.Name == "lepas-3" && taken.VmDir == "/home/dev/lepas-3" && taken.NewVmDir, "folder VM yang sudah berisi data lain tidak dipakai: " + taken.VmDir);
             Ok(ProjectFinder.Find(cfg, Path.Combine(root, "日本")).Project.VmDir == "/home/dev/proyek", "nama tanpa huruf latin memakai nama umum");
 
             cfg.Projects.Add(new ProjectConfig { Name = "api", WindowsDir = Path.Combine(root, "Toko Baru", "api"), VmDir = "/home/dev/api" });

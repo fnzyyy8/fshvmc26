@@ -48,7 +48,7 @@ public partial class AppState : ObservableObject
         Docker = new DockerService(Ssh);
         System = new SystemService(Ssh);
         Tunnels = new TunnelService(config, Ssh);
-        Sync = new SyncService(Ssh, Log);
+        Sync = new SyncService(Ssh, Log) { Changed = () => OnUi(Config.Save) };
         status = new StatusService(config, Ssh, Qemu);
         events = new DockerEvents(Ssh, ContainersChanged);
         StatusText = "Siap";

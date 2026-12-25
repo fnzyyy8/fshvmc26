@@ -120,7 +120,8 @@ public class CliHost : IDisposable
             catch (Exception e) when (e is IOException || e is OperationCanceledException || e is ObjectDisposedException) { }
         };
         var args = q.Args ?? new string[0];
-        Func<CliPlan> create = () => CliPlan.Create(app.Config, args, q.Cwd, q.Env ?? new Dictionary<string, string>());
+        Func<string, bool> taken = null;
+        Func<CliPlan> create = () => CliPlan.Create(app.Config, args, q.Cwd, q.Env ?? new Dictionary<string, string>(), taken);
         var plan = create();
         using (app.BeginCommand(plan.Command.ChangesContainers))
         {
@@ -129,6 +130,11 @@ public class CliHost : IDisposable
             {
                 if (plan.Match.IsNew)
                 {
+                    var first = plan.Match.Project.VmDir;
+                    taken = await app.Sync.TakenFolders(plan.Match.Project.WindowsDir);
+                    plan = create();
+                    if (plan.Match.IsNew && plan.Match.Project.VmDir != first)
+                        info("Folder " + first + " di VM sudah berisi data lain dan tidak disentuh. Proyek ini memakai " + plan.Match.Project.VmDir + ".");
                     await Confirm(plan.Match.Project, q.CanAsk, inbox, send, info, ct);
                     plan = create(); // terminal lain bisa sudah mendaftarkan folder ini selama pertanyaan tadi
                     if (plan.Match.IsNew)

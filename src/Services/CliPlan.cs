@@ -18,7 +18,8 @@ public class CliPlan
     public Dictionary<string, string> Env;
     public string VmPath;
 
-    public static CliPlan Create(AppConfig config, IReadOnlyList<string> args, string cwd, IReadOnlyDictionary<string, string> windowsEnv)
+    public static CliPlan Create(AppConfig config, IReadOnlyList<string> args, string cwd, IReadOnlyDictionary<string, string> windowsEnv,
+        Func<string, bool> taken = null)
     {
         var c = new CliPlan { Command = DockerCommandLine.Parse(args), VmPath = "/home/" + config.User };
         if (!c.Command.NeedsProject)
@@ -27,7 +28,7 @@ public class CliPlan
             c.Env = ComposeEnvironment.Select(new string[0], c.Command.EnvNames, windowsEnv);
             return c;
         }
-        c.Match = ProjectFinder.Find(config, cwd);
+        c.Match = ProjectFinder.Find(config, cwd, taken);
         c.VmPath = c.Match.VmPath;
         var p = c.Match.Project;
         c.Args = c.Command.Translate(path => ToVm(p, cwd, path));

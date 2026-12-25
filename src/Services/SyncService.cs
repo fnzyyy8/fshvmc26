@@ -11,6 +11,9 @@ public class SyncService : IDisposable
     readonly Action<string> log;
     readonly Dictionary<ProjectConfig, ProjectSync> syncs = new Dictionary<ProjectConfig, ProjectSync>();
 
+    /// <summary>Pengaturan proyek berubah dan perlu disimpan. Dipanggil dari thread lain.</summary>
+    public Action Changed = () => { };
+
     public SyncService(SshClient ssh, Action<string> log)
     {
         this.ssh = ssh;
@@ -20,8 +23,15 @@ public class SyncService : IDisposable
     ProjectSync Of(ProjectConfig p)
     {
         if (!syncs.TryGetValue(p, out ProjectSync s))
-            syncs[p] = s = new ProjectSync(ssh, p, log);
+            syncs[p] = s = new ProjectSync(ssh, p, log) { Claimed = () => Changed() };
         return s;
+    }
+
+    /// <summary>Folder VM yang tidak boleh dipakai proyek baru dari folder Windows ini. Folder bekas proyek yang sama tetap boleh.</summary>
+    public async Task<Func<string, bool>> TakenFolders(string windowsDir)
+    {
+        var used = await VmFiles.UsedFolders(ssh);
+        return dir => used.Contains(dir) && !SyncRecord.Load(SyncRecord.PathFor(ssh.DataDir, dir)).IsFrom(windowsDir);
     }
 
     public string StateOf(ProjectConfig p) => syncs.TryGetValue(p, out ProjectSync s) ? s.State : p.AutoSync ? "Menunggu VM" : "Manual";

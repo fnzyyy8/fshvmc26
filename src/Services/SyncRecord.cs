@@ -41,6 +41,10 @@ public class SyncRecord
         return r;
     }
 
+    public static string PathFor(string dataDir, string vmDir) => Path.Combine(dataDir, "sync", vmDir.Trim('/').Replace('/', '_') + ".json");
+
+    public bool IsFrom(string windowsDir) => Source.Length > 0 && Source.Equals(windowsDir.TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase);
+
     public void Save()
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path));

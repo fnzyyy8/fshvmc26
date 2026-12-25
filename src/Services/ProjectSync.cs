@@ -42,15 +42,21 @@ public class ProjectSync : IDisposable
     public volatile string State = "Belum disinkronkan";
     public bool Watching => watcher != null;
 
-    public ProjectSync(SshClient client, ProjectConfig p, Action<string> log)
+    /// <summary>Folder di VM sudah dipastikan boleh dipakai. Dipanggil dari thread lain.</summary>
+    public Action Claimed = () => { };
+    readonly IVmFiles vm;
+
+    /// <param name="vm">Hanya diisi oleh tes.</param>
+    public ProjectSync(SshClient client, ProjectConfig p, Action<string> log, IVmFiles vm = null)
     {
+        this.vm = vm ?? new VmFiles(client, p);
         this.client = client;
         P = p;
         this.log = log;
         exclude = ProjectConfig.Split(p.Exclude);
         firstOnly = ProjectConfig.Split(p.FirstCopyOnly);
         if (p.UseGitIgnore)
-            record = SyncRecord.Load(Path.Combine(client.DataDir, "sync", p.VmDir.Trim('/').Replace('/', '_') + ".json"));
+            record = SyncRecord.Load(SyncRecord.PathFor(client.DataDir, p.VmDir));
     }
 
     string Src => P.WindowsDir.TrimEnd('\\', '/');
@@ -102,6 +108,7 @@ public class ProjectSync : IDisposable
         {
             State = "Membandingkan file...";
             needFull = false;
+            await Claim(force);
             LoadRules();
             Func<string, string> named = x => x.StartsWith("/") ? "-path " + Shell.Quote("." + x.TrimEnd('/')) : "-name " + Shell.Quote(x);
             var prune = string.Join(" -o ", exclude.Select(named).Concat(git == null ? new string[0] : git.LiteralFolders.Select(x => "-type d " + named(x))));
@@ -294,6 +301,18 @@ public class ProjectSync : IDisposable
             throw new Exception("Folder VM tidak aman untuk sinkronisasi: " + P.VmDir);
         if (!Directory.Exists(Src))
             throw new DirectoryNotFoundException("Folder Windows tidak ditemukan: " + Src);
+    }
+
+    /// <summary>Folder VM yang belum pernah dipakai proyek ini hanya dipakai jika kosong, atau setelah pengguna menekan Timpa VM.</summary>
+    async Task Claim(bool force)
+    {
+        if (!P.NewVmDir)
+            return;
+        if (!force && !SyncRecord.Load(SyncRecord.PathFor(client.DataDir, P.VmDir)).IsFrom(Src) && await vm.HasFiles())
+            throw new InvalidOperationException("Folder " + P.VmDir + " di VM sudah berisi file lain, jadi belum ada yang disalin. " +
+                "Ganti Folder di VM pada proyek ini, atau tekan Timpa VM jika isinya memang milik proyek ini.");
+        P.NewVmDir = false;
+        Claimed();
     }
 
     void LoadRules() => git = P.UseGitIgnore ? GitIgnore.Load(Src) : null;
@@ -502,6 +521,7 @@ public class ProjectSync : IDisposable
         await gate.WaitAsync();
         try
         {
+            await Claim(false);
             var send = new Dictionary<string, FileEntry>(StringComparer.Ordinal);
             var res = new SyncResult();
             var gone = new List<string>();

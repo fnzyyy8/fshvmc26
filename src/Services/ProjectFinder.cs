@@ -14,7 +14,8 @@ public static class ProjectFinder
     static readonly string[] Markers = { "compose.yaml", "compose.yml", "docker-compose.yaml", "docker-compose.yml", "Dockerfile" };
 
     /// <summary>Melempar InvalidOperationException dengan pesan untuk pengguna. Proyek baru belum dimasukkan ke config.</summary>
-    public static ProjectMatch Find(AppConfig config, string cwd)
+    /// <param name="taken">Folder VM yang tidak boleh dipakai proyek baru, karena sudah berisi data lain.</param>
+    public static ProjectMatch Find(AppConfig config, string cwd, Func<string, bool> taken = null)
     {
         if (string.IsNullOrEmpty(cwd) || cwd.StartsWith(@"\\") || !Directory.Exists(cwd))
             throw new InvalidOperationException("Folder ini tidak bisa dipakai: " + cwd + ". Pindahkan proyek ke folder biasa di drive laptop, lalu ulangi dari sana.");
@@ -31,8 +32,8 @@ public static class ProjectFinder
         if (TooBroad(root))
             throw new InvalidOperationException("Folder " + root + " terlalu luas untuk dijadikan proyek. Pindahkan proyek ke folder tersendiri, lalu ulangi dari sana.");
 
-        var project = new ProjectConfig { WindowsDir = root, Exclude = ".git", FirstCopyOnly = "", UseGitIgnore = true };
-        Name(config, project, Path.GetFileName(root));
+        var project = new ProjectConfig { WindowsDir = root, Exclude = ".git", FirstCopyOnly = "", UseGitIgnore = true, NewVmDir = true };
+        Name(config, project, Path.GetFileName(root), taken ?? (_ => false));
         return new ProjectMatch(project, true, ToVm(project, dir));
     }
 
@@ -58,14 +59,14 @@ public static class ProjectFinder
     /// <summary>Salah satu folder memuat yang lain, atau keduanya sama.</summary>
     public static bool Overlaps(string a, string b) => (a + "/").StartsWith(b + "/", StringComparison.Ordinal) || (b + "/").StartsWith(a + "/", StringComparison.Ordinal);
 
-    static void Name(AppConfig config, ProjectConfig p, string name)
+    static void Name(AppConfig config, ProjectConfig p, string name, Func<string, bool> taken)
     {
         for (int n = 1; ; n++)
         {
             var tail = n == 1 ? "" : "-" + n;
             p.Name = name + tail;
             p.VmDir = VmDirFor(config.User, name) + tail;
-            if (!config.Projects.Any(x => x.Name.Equals(p.Name, StringComparison.OrdinalIgnoreCase) || Overlaps(x.VmDir, p.VmDir)))
+            if (!config.Projects.Any(x => x.Name.Equals(p.Name, StringComparison.OrdinalIgnoreCase) || Overlaps(x.VmDir, p.VmDir)) && !taken(p.VmDir))
                 return;
         }
     }

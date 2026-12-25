@@ -53,6 +53,7 @@ static partial class Tests
     {
         foreach (var bad in new[] { null, "", "/", "/home/dev", "/home/dev/", "/home/dev/..", "/home/dev/a/../..", "/etc", "/home/dev/.ssh", "/home/dev/a b", "/home/dev/a\n", "/home/dev/$(x)" })
             Ok(!ProjectConfig.IsSafeVmDir(bad, "dev"), "folder ditolak: " + (bad ?? "null").Replace("\n", "\\n"));
+        FolderGuard();
         KnownHostsRules();
         PortParsing();
         PortConflicts();
@@ -324,6 +325,13 @@ static partial class Tests
                 Ok((await ssh.Run("cd " + p.VmDir + "; cat live.txt sub/dalam/z.txt; ls hapus.txt node_modules 2>/dev/null")).Out.Trim() == "livez", "perubahan langsung: kirim, hapus, subfolder");
             }
             await SyncGit(ssh, root, "/home/dev/" + name + "/git");
+            var foreign = new ProjectConfig { Name = "Asing", WindowsDir = src, VmDir = p.VmDir, NewVmDir = true };
+            using (var s = new ProjectSync(ssh, foreign, m => { }))
+                Ok(await Refused(() => s.Full(false)) && foreign.NewVmDir, "folder VM yang sudah berisi file ditolak");
+            foreign.VmDir += "-kosong";
+            using (var s = new ProjectSync(ssh, foreign, m => { }))
+                Ok((await s.Full(false)).Sent > 0 && !foreign.NewVmDir, "folder VM yang belum ada diterima");
+            Ok((await VmFiles.UsedFolders(ssh)).Contains(p.VmDir) && !(await VmFiles.UsedFolders(ssh)).Contains("/home/dev/tidak-ada"), "folder VM yang terpakai dikenali");
             var ct = new CancellationTokenSource();
             var srv = ssh.Stream("cd " + p.VmDir + " && timeout 90 python3 -m http.server 18765 --bind 127.0.0.1", false, 100, _ => { }, ct.Token);
             await TunnelLive(cfg, p);
