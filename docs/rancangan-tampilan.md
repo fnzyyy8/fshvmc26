@@ -1,10 +1,10 @@
 # Rancangan: pengalaman pengguna dan tampilan VM Control
 
 Tanggal: 26 Desember 2026
-Status: **menunggu persetujuan.** Susunan menu sudah disetujui; belum ada kode yang diubah.
+Status: disetujui 26 Desember 2026, termasuk pilihan bahasa. Belum ada kode yang diubah. Langkah rincinya ada di [rencana-tampilan.md](rencana-tampilan.md).
 Dibuat di atas tampilan WPF UI (branch `tampilan-wpf-ui`). Urutan kerja keseluruhan ada di [peta-jalan.md](peta-jalan.md).
 
-Tanda **[usulan]** berarti keputusan penulis rancangan yang belum dibahas. Silakan dikoreksi.
+Tanda **[usulan]** berarti usulan penulis rancangan. Semuanya ikut disetujui bersama rancangan ini.
 
 ## 1. Tujuan
 

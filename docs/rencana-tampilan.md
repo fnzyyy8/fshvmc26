@@ -1,0 +1,395 @@
+# Tampilan baru dan dua bahasa: Rencana Kerja
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** VM Control bisa dipakai developer baru tanpa memahami VM, dalam bahasa Indonesia atau Inggris.
+
+**Architecture:** Semua teks pindah ke kelas `T` yang menyimpan kedua terjemahan berdampingan, sehingga kunci dan isian yang kurang ketahuan saat dibangun. Setelah itu menu, status, dan halaman disusun ulang. Keputusan "tombol mana yang tampil" ditulis sebagai fungsi murni di ViewModel dan diuji tanpa jendela.
+
+**Tech Stack:** C# / .NET 10, WPF, WPF UI 4.3.0, CommunityToolkit.Mvvm 8.4.2. Tidak ada paket baru.
+
+**Spec:** [rancangan-tampilan.md](rancangan-tampilan.md), disetujui 26 Desember 2026.
+
+Status: menunggu persetujuan. Belum ada kode yang diubah.
+
+| Kelompok | Task | Langkah di rancangan |
+| --- | --- | --- |
+| Dua bahasa | 1 sampai 6 | T0 |
+| Kerangka jendela | 7 dan 8 | T1 |
+| Halaman Proyek | 9 dan 10 | T2 |
+| Halaman Siapkan | 11 | T4 (Task 4.6) |
+| Dialog dan Setelan | 12 dan 13 | T3 |
+| Panduan dan penutup | 14 dan 15 | T5 (Task 5.2) |
+
+Setelah tiap kelompok, aplikasinya utuh dan bisa dipakai. Titik berhenti yang wajar ada setelah Task 6, 10, dan 11.
+
+## Global Constraints
+
+- Branch lokal baru `tampilan-dua-bahasa`, dimulai dari `tampilan-wpf-ui`. Tanpa push, tanpa merge ke `main`, dan tanpa menulis ke `dist`.
+- Semua berjalan sebagai akun Windows biasa, tanpa admin. Kode proyek pengguna tidak disentuh.
+- `Models`, `Services`, `ViewModels`, dan `Texts` tidak memakai `System.Windows` (dijaga tes `Layers`).
+- Kalimat Indonesia dipindahkan **persis sama** di Task 1 sampai 6. Tes lama yang membaca kalimat harus lulus tanpa diubah. Kalimat baru dari rancangan masuk mulai Task 7.
+- Bawaan bahasa Indonesia. Nama bahasa di layar: `Indonesia` dan `English`.
+- Tidak diterjemahkan: keluaran Docker, Ubuntu, dan `ssh`; isi log container; baris Aktivitas yang sudah tertulis; nama proyek dan perintah; komentar kode.
+- Layar harian memakai kata "Docker". Kata "VM" hanya di Lanjutan dan di **Ganti file di VM dengan versi Windows**.
+- Warna memakai `DynamicResource`. Jendela terkecil 980 × 560. Kontras teks minimal 4,5 : 1.
+- Uji VM memakai VM yang sedang menyala hanya lewat proyek sementara. Penyiapan diuji dengan `siap`, bukan VM pengguna.
+
+**Perintah uji** (dari akar repo, PowerShell):
+
+| Nama | Perintah | Lulus jika |
+| --- | --- | --- |
+| Unit | `.\build.ps1 -Test` | baris terakhir `SEMUA LULUS` |
+| Gambar | `.\artifacts\bin\Tests\release\Tests.exe gambar artifacts\ui` | `SEMUA LULUS`, lalu gambarnya dilihat |
+| VM | `.\build.ps1 -TestVm` | `SEMUA LULUS` |
+| Aplikasi | `.\build.ps1 -TestUi` | `SEMUA LULUS` |
+
+Tiap task memakai urutan yang sama: tulis tes, jalankan Unit dan lihat gagal karena alasan yang benar, buat kodenya, jalankan Unit sampai lulus, lalu commit.
+
+## Review Focus
+
+1. **`docker compose` diketik sebelum penyiapan selesai:** terminal harus menjawab "Docker belum disiapkan", bukan mencoba menyalakan VM yang belum ada. Tes di Task 11.
+2. **Disk VM lama tidak ditemukan**, misalnya foldernya dipindah: halaman Siapkan harus menyebut lokasi yang dicari, supaya pengguna lama tidak mengira datanya hilang. Tes di Task 11.
+3. **RAM diketik `6,5` atau `6.5`:** keduanya berarti sama dalam kedua bahasa. RAM lama yang tidak bulat tidak berubah jika tidak disentuh. Tes di Task 13.
+4. **Bahasa diganti saat log berjalan atau proyek lain dipilih:** pilihan, tab, dan log tidak berubah. Tes di Task 6.
+5. **Proses gagal saat pengguna di halaman lain:** pesannya tetap terlihat sampai ditutup. Tes di Task 8.
+
+## Struktur file
+
+| File | Tanggung jawab |
+| --- | --- |
+| `src/Texts/Lang.cs` (baru) | Bahasa yang dipakai, budaya angka, dan pemberitahuan saat berganti |
+| `src/Texts/T.*.cs` (baru) | Semua kalimat, satu file tiap bagian: `Common`, `Shell`, `Projects`, `Vm`, `Settings`, `Services`, `Sync`, `Setup`, `Guide` |
+| `src/Texts/CliText.cs` (baru) | Kalimat `docker.exe`. Dipakai juga oleh proyek `cli` |
+| `src/Views/TextExtension.cs` (baru) | `{v:Text Kunci}` di XAML, berganti langsung |
+| `src/ViewModels/StatusHead.cs` (baru) | Status di atas jendela: judul, keterangan, tombol |
+| `src/ViewModels/ProjectButtons.cs` (baru) | Tombol proyek yang tampil di tiap keadaan |
+| `src/ViewModels/SetupViewModel.cs`, `src/Views/SetupPage.xaml` (baru) | Halaman Siapkan |
+| `src/ViewModels/GuideViewModel.cs`, `src/Views/GuidePage.xaml` (baru) | Halaman Panduan |
+| `tests/LanguageTests.cs`, `tests/ShellTests.cs`, `tests/SetupPageTests.cs` (baru) | Tes rencana ini |
+
+Tes baru dipanggil dari `Tests.Main` bersama tes unit lain.
+
+---
+
+# Dua bahasa
+
+### Task 1: Dasar bahasa
+
+**Files:** Create `src/Texts/Lang.cs`, `src/Texts/T.Common.cs`, `tests/LanguageTests.cs`. Modify `src/Models/Config.cs`, `src/Services/SshClient.cs:118`, `src/Services/SetupService.cs:215`, `src/Program.cs`, `tests/ViewModelTests.cs` (`Layers`).
+
+**Interfaces — Produces:**
+
+```csharp
+public enum Language { Indonesian, English }
+public static class Lang
+{
+    public static Language Current { get; }               // aman dibaca dari thread mana pun
+    public static CultureInfo Culture { get; }            // id-ID atau en-US
+    public static event Action Changed;
+    public static void Use(Language language);            // Changed hanya jika benar-benar berganti
+    public static Language Parse(string code);            // "en" = English; selain itu Indonesian
+    public static string Code(Language language);         // "id" atau "en"
+    public static string Of(string id, string en);        // kalimat tanpa isian
+    public static string Fill(FormattableString id, FormattableString en); // dengan isian, memakai Culture
+}
+public static partial class T { }                          // properti atau method string, contoh di Step 3
+public class ExitCodeException(int code, string message) : Exception(message) { public int Code { get; } }
+// AppConfig: public string Language { get; set; }  bawaan "id"
+```
+
+- [ ] **Step 1: Tes yang gagal** (`LanguageBasics`):
+
+```csharp
+Ok(Lang.Parse(null) == Language.Indonesian && Lang.Parse("fr") == Language.Indonesian && Lang.Parse("EN") == Language.English, "kode bahasa yang tidak dikenal berarti Indonesia");
+Ok(AppConfig.Load(lama).Language == "id", "setelan lama tanpa bahasa memakai Indonesia"); // lama: config.json tanpa isian Language
+Lang.Use(Language.English);
+Ok(Lang.Of("Siap", "Ready") == "Ready" && Lang.Fill($"{1234:N0} file", $"{1234:N0} files") == "1,234 files", "Inggris: kalimat dan angka");
+Lang.Use(Language.Indonesian);
+Ok(Lang.Fill($"{1234:N0} file", $"{1234:N0} files") == "1.234 file", "Indonesia: angka memakai titik");
+```
+
+Tambahkan juga: `Use` dengan bahasa yang sama tidak memicu `Changed`. Di `tests/SetupRunTests.cs`, `InVm` yang melempar `ExitCodeException(255, "apa saja")` pada langkah `Install` menghasilkan pesan "VM berhenti di tengah pemasangan Docker", karena QEMU tidak berjalan di tes ini. `ExitCodeException(1, "apa saja")` menghasilkan "Docker belum terpasang di VM".
+
+- [ ] **Step 2: Tes kelengkapan `T`** (`TextsComplete`): lewat reflection, ambil semua anggota `string` publik `T` dan `CliText`. Method dipanggil dengan isian penanda (`"§1"`, `"§2"`, angka 71, 72). Kedua bahasa tidak boleh kosong, dan setiap penanda harus muncul di keduanya.
+- [ ] **Step 3: Implementasikan.** Bentuk tiap kalimat:
+
+```csharp
+public static string Ready => Lang.Of("Siap", "Ready");
+public static string FilesSent(string project, int count) => Lang.Fill($"{project}: {count} file dikirim ke VM.", $"{project}: {count} files sent to the VM.");
+```
+
+`SshClient.Stream` melempar `ExitCodeException` dengan kalimat yang sama seperti sekarang; waktu habis tetap `Exception` biasa. `SetupService` memeriksa `Code == 255`. `Program.Open` memanggil `Lang.Use(Lang.Parse(config.Language))` sebelum membuat ViewModel.
+- [ ] **Step 4:** Unit lulus. Commit: `Siapkan dasar dua bahasa`
+
+### Task 2: Teks di XAML, dialog, dan tray
+
+**Files:** Create `src/Views/TextExtension.cs`, `src/Texts/T.Shell.cs`, `T.Projects.cs`, `T.Vm.cs`, `T.Settings.cs`. Modify semua `src/Views/*.xaml`, `Dialogs.cs`, `DialogWindow.cs`, `PickWindow.cs`, `TrayIcon.cs`, `Behaviors.cs`.
+
+**Interfaces — Produces:** `{v:Text Nama}` untuk properti `T.Nama` tanpa isian. Kunci yang tidak ada melempar saat halaman dibuat.
+
+- [ ] **Step 1: Tes yang gagal.** `NoLooseText(params string[] folders)` di `LanguageTests.cs`:
+  - XAML: atribut `Text`, `Header`, `ToolTip`, `Content`, `PlaceholderText`, `Title`, `Description`, dan isi elemen harus berupa `{...}`, kosong, tanpa huruf, atau salah satu dari `VM Control`, `CPU`, `RAM`, `RAM %`.
+  - C#: komentar dibuang, lalu literal yang memuat salah satu kata utuh ini dianggap tertinggal: `yang, tidak, belum, sudah, untuk, dari, dengan, gagal, sedang, selesai, proyek, tekan, buka, pilih, hapus, jalankan, memeriksa, menunggu, periksa, lalu, akan, bisa`.
+  - Baris yang memang bukan kalimat untuk pengguna masuk daftar pengecualian di tes, dengan alasannya. Daftarnya harus tetap pendek.
+  - Dipanggil dengan `src/Views` di task ini.
+- [ ] **Step 2: Tes `gambar`:** buka jendela utama, `Lang.Use(English)`, lalu judul menu pertama berubah tanpa membuat jendela baru.
+- [ ] **Step 3: Implementasikan.** `TextExtension` mengembalikan `Binding` ke pengindeks satu objek bersama yang memicu `PropertyChanged("Item[]")` saat `Lang.Changed`. Menu tray dibuat ulang saat bahasa berganti.
+- [ ] **Step 4:** Unit dan Gambar lulus. Commit: `Pindahkan teks tampilan ke dua bahasa`
+
+### Task 3: Teks di ViewModel dan Model
+
+**Files:** Modify semua `src/ViewModels/*.cs` dan `src/Models/*.cs` yang memuat kalimat; `src/Texts/T.*.cs`.
+
+- [ ] **Step 1: Tes yang gagal:** tambahkan `src/ViewModels` dan `src/Models` ke `NoLooseText`. Tes baru `SwitchLive`: buat `MainViewModel` dengan status palsu, ganti ke Inggris, lalu `Headline`, `Projects.Subtitle`, `Projects.EmptyText`, `Settings.CpuHint`, dan `App.StatusText` berbahasa Inggris tanpa menunggu pengecekan status.
+- [ ] **Step 2: Implementasikan.** `AppState` mendengarkan `Lang.Changed`: jika tidak sibuk, `StatusText` kembali ke `T.Ready`, lalu `RaiseRefreshed()`. Properti hitungan memanggil `OnPropertyChanged("")`.
+- [ ] **Step 3:** Unit lulus, termasuk semua tes lama tanpa diubah. Commit: `Pindahkan teks halaman ke dua bahasa`
+
+### Task 4: Teks di Services
+
+**Files:** Modify semua `src/Services/*.cs` yang memuat kalimat; create `src/Texts/T.Services.cs`, `T.Sync.cs`, `T.Setup.cs`.
+
+- [ ] **Step 1: Tes yang gagal:** tambahkan `src/Services` ke `NoLooseText`. Tambahkan tes `CommandsUnchanged`: `DockerService.Script`, `DockerService.Arguments`, `QemuService.QemuArgs()`, `CliHost.Script`, dan isi ISO dari `SeedIso` sama persis dalam kedua bahasa.
+- [ ] **Step 2: Implementasikan.** Skrip pemasangan di `SeedIso` mencetak kode (`@@PASANG`, `@@ULANG 2 perintahnya`, `@@SIAP`), lalu `SetupService` mengubahnya menjadi kalimat; dengan begitu ISO tidak bergantung pada bahasa. `const string` yang berisi kalimat menjadi properti. Kalimat yang dipakai sebagai kunci, misalnya pilihan log di `VmViewModel`, diganti enum.
+- [ ] **Step 3:** Unit dan VM lulus. Commit: `Pindahkan teks layanan ke dua bahasa`
+
+### Task 5: Teks `docker.exe`
+
+**Files:** Create `src/Texts/CliText.cs`. Modify `cli/DockerCli.csproj` (tautkan `Lang.cs` dan `CliText.cs`), `cli/Program.cs`, `tests/DockerExeTests.cs`.
+
+**Interfaces — Produces:** `public static Language CliText.FromConfig(string path)`; file yang tidak ada, rusak, atau terkunci berarti Indonesia dan tidak pernah melempar.
+
+- [ ] **Step 1: Tes yang gagal** di `DockerExeTests.cs`, dengan `docker.exe` sungguhan dan `VMCONTROL_CONFIG`:
+  - `"Language": "en"` dan aplikasi tidak ditemukan → stderr memuat `[VM Control] VM Control is not running`.
+  - Tanpa isian bahasa → kalimat Indonesia yang sekarang.
+  - Pertanyaan berbahasa Inggris berakhir `(y/n)`, Indonesia `(y/t)`. `y`, `ya`, dan `yes` diterima di keduanya.
+- [ ] **Step 2: Implementasikan.** Bahasa dibaca dengan `JsonDocument`, karena program ini dipangkas. Tambahkan `cli` ke `NoLooseText`.
+- [ ] **Step 3:** Unit lulus. Commit: `Pakai bahasa pilihan di perintah docker`
+
+### Task 6: Pilihan bahasa di Setelan
+
+**Files:** Modify `src/ViewModels/SettingsViewModel.cs`, `src/Views/SettingsPage.xaml`, `tests/ViewModelTests.cs`, `tests/UiTests.cs`, `README.md`.
+
+**Interfaces — Produces:** `public record LanguageChoice(Language Value, string Name)`; `SettingsViewModel.Languages`; `SettingsViewModel.Language` (`LanguageChoice`), langsung tersimpan saat dipilih. Task 11 memakai keduanya.
+
+- [ ] **Step 1: Tes yang gagal:**
+
+```csharp
+settings.Language = settings.Languages.Single(x => x.Name == "English");
+Ok(AppConfig.Load(path).Language == "en" && Lang.Current == Language.English, "bahasa langsung tersimpan dan dipakai");
+Ok(projects.SelectedKey == key && projects.SelectedTab == tab && projects.Log.Lines.Count == lines, "pilihan proyek, tab, dan log tidak berubah");
+```
+
+Tambahkan: setelan yang gagal disimpan membuat bahasa kembali ke semula dengan pesan di `StatusText`; pilihan terkunci selama `IsBusy`.
+- [ ] **Step 2: `gambar` dua bahasa:** simpan `<bahasa>-<tema>-<halaman>-<ukuran>.png` untuk 1180 × 760 dan 980 × 560. Tes gagal jika tulisan tombol terpotong: `DesiredSize.Width > ActualWidth + 1` pada `ui:Button` yang terlihat.
+- [ ] **Step 3: Implementasikan**, lalu lihat semua gambar Inggris dan perbaiki terjemahan yang janggal.
+- [ ] **Step 4:** Unit, Gambar, dan Aplikasi lulus. Perbarui README. Commit: `Tambah pilihan bahasa Indonesia dan Inggris`
+
+---
+
+# Kerangka jendela
+
+### Task 7: Menu dan status di atas
+
+**Files:** Create `src/ViewModels/StatusHead.cs`, `tests/ShellTests.cs`. Modify `src/ViewModels/MainViewModel.cs`, `src/Views/MainWindow.xaml`, `src/Views/TrayIcon.cs`, `src/Views/VmPage.xaml`, `src/ViewModels/VmViewModel.cs`, `src/Views/Theme.xaml`, `tests/UiTests.cs`, `tests/UiActionTests.cs`.
+
+**Interfaces — Produces:**
+
+```csharp
+public enum DockerState { Unknown, Off, Starting, Stopping, Ready, Attention, DockerDown, Lost, Crashed }
+public enum HeadAction { None, TurnOn, Look, Restart }
+public record StatusHead(DockerState State, Health Health, string Title, string Detail, HeadAction Action, string LookKey)
+{
+    public static StatusHead Of(VmStatus s, bool loaded, bool wasOk, PowerPhase power, IReadOnlyList<ProjectConfig> projects);
+}
+public enum Page { Projects, Settings, Vm, Console, System } // Setup dan Guide ditambahkan di Task 11 dan 14
+// MainViewModel: StatusHead Head; Page SelectedPage; bool AdvancedOpen; ToggleAdvancedCommand; HeadCommand
+```
+
+- [ ] **Step 1: Tes yang gagal**, satu untuk tiap baris tabel bagian 4 rancangan:
+
+| Keadaan | `State` | Judul | `Action` |
+| --- | --- | --- | --- |
+| `loaded` false | `Unknown` | Memeriksa... | `None` |
+| VM mati | `Off` | Docker mati | `TurnOn` |
+| VM mati, `power` Starting | `Starting` | Docker sedang dinyalakan | `None` |
+| Menyala, SSH belum, `wasOk` false | `Starting` | Docker sedang dinyalakan | `None` |
+| SSH siap, Docker belum, `power` Starting | `Starting` | Docker sedang dinyalakan | `None` |
+| VM menyala, `power` Stopping | `Stopping` | Docker sedang dimatikan | `None` |
+| Menyala, SSH putus, `wasOk` true | `Lost` | Koneksi ke Docker terputus | `None` |
+| `Panic` | `Crashed` | Docker berhenti mendadak | `Restart` |
+| `DockerOk` false | `DockerDown` | Docker bermasalah | `Restart` |
+| Alamat BUKU gagal | `Attention` | Docker siap, ada yang perlu dicek | `Look`, `LookKey` "p:BUKU", keterangan "BUKU belum bisa dibuka" |
+| Semua baik | `Ready` | Docker siap | `None`, keterangan "5 container berjalan" |
+
+Baris `Stopping` belum ada di rancangan. Ditambahkan supaya judulnya tidak tetap "Docker siap" selama Docker dimatikan. Mengisi `AppState.Power` memicu `RaiseRefreshed`, supaya judulnya langsung berganti.
+
+Container yang sengaja dihentikan bukan masalah. Yang tidak sehat atau berhenti karena error (`Health.Bad`) termasuk `Attention`.
+
+- [ ] **Step 2: Tes menu:** `AdvancedOpen` false saat aplikasi dibuka; `Console.Opened` membuka Lanjutan dan memilih Konsol; menutup Lanjutan saat halamannya sedang dipilih kembali ke Proyek; `Look` memilih proyek yang bermasalah.
+- [ ] **Step 3: Implementasikan.** `TabControl` `Tabs` tetap menampung halaman dengan deretan tab disembunyikan, dan menunya berupa `RadioButton` yang terikat ke `SelectedPage`. Start, Stop, dan Restart pindah ke menu **⋯** (`Matikan` atau `Nyalakan`, `Nyalakan ulang`). Beban CPU menjadi kartu di halaman VM. Tray berisi **Buka VM Control**, **Nyalakan Docker** atau **Matikan Docker**, dan **Keluar (Docker tetap berjalan)**; keterangan ikonnya `Head.Title`. Tombol ⋯ diberi `AutomationProperties.Name`.
+- [ ] **Step 4:** Unit, Gambar, dan Aplikasi lulus. Commit: `Susun ulang menu dan status Docker`
+
+### Task 8: Bilah bawah dan penguncian
+
+**Files:** Modify `src/ViewModels/AppState.cs`, `PageViewModel.cs`, semua ViewModel halaman, `src/Views/MainWindow.xaml`, `tests/ShellTests.cs`, `tests/UiTests.cs` (`Locking`).
+
+**Interfaces — Produces:** `AppState.Failure` (string, kosong jika tidak ada) dan `DismissFailureCommand`; `AppState.ShowDetails` (bool) dan `ToggleDetailsCommand`; `PageViewModel.LockWhileBusy(params IRelayCommand[] commands)`, yang memanggil `NotifyCanExecuteChanged` saat `IsBusy` berubah.
+
+- [ ] **Step 1: Tes yang gagal:** selama satu pekerjaan berjalan, kumpulkan semua `IRelayCommand` semua halaman lewat reflection. Yang boleh aktif hanya yang tidak mengubah apa pun: `OpenLink`, `Toggle`, `Log.Copy`, `LoadLog`, `OpenRecovery`, terminal dan shell (`Terminal`, `RootTerminal`, `OpenShell`), `Portainer`, `RemoteDesktop`, `Cancel`, `ToggleDetails`, `ToggleAdvanced`, `DismissFailure`. `SelectedPage` dan `Projects.SelectKey` tetap bisa diganti, dan log yang dipilih tetap mengalir.
+- [ ] **Step 2: Tes yang gagal:** pekerjaan yang melempar "rusak" membuat `Failure` memuat "rusak". Isinya bertahan setelah ganti halaman dan pengecekan status, lalu kosong setelah `DismissFailure` atau saat pekerjaan berikutnya dimulai. Pembatalan tidak mengisi `Failure`.
+- [ ] **Step 3: Implementasikan.** Hapus `IsEnabled="{Binding App.IsIdle}"` dari `Tabs`. Semua `CanExecute` yang mengubah sesuatu ditambah `app.IsIdle`. Panel keluaran tertutup sampai **Rincian** ditekan.
+- [ ] **Step 4:** Unit dan Aplikasi lulus. Commit: `Biarkan halaman dibaca saat proses berjalan`
+
+---
+
+# Halaman Proyek
+
+### Task 9: Tombol sesuai keadaan dan menu ⋯
+
+**Files:** Create `src/ViewModels/ProjectButtons.cs`. Modify `src/ViewModels/ProjectsViewModel.cs`, `src/Views/ProjectsPage.xaml`, `src/Views/Theme.xaml`, `tests/ViewModelTests.cs`, `tests/UiActionTests.cs`.
+
+**Interfaces — Produces:**
+
+```csharp
+public enum MainAction { None, Run, Open, TurnOnAndRun }
+public record ProjectButtons(MainAction Main, bool Open, bool Stop, bool Restart) // Open: tombol Buka kedua, di samping Jalankan
+{
+    public static ProjectButtons For(bool dockerOn, int total, int running, int links);
+}
+// ProjectsViewModel: ProjectButtons Buttons; List<WebLink> OpenLinks; RunMainCommand
+```
+
+- [ ] **Step 1: Tes yang gagal:**
+
+```csharp
+Ok(ProjectButtons.For(false, 4, 0, 0) == new ProjectButtons(MainAction.TurnOnAndRun, false, false, false), "Docker mati");
+Ok(ProjectButtons.For(true, 0, 0, 0) == new ProjectButtons(MainAction.Run, false, false, false), "belum dibuat");
+Ok(ProjectButtons.For(true, 4, 0, 0) == new ProjectButtons(MainAction.Run, false, false, false), "berhenti");
+Ok(ProjectButtons.For(true, 4, 3, 1) == new ProjectButtons(MainAction.Run, true, true, true), "sebagian berjalan");
+Ok(ProjectButtons.For(true, 4, 4, 2) == new ProjectButtons(MainAction.Open, false, true, true), "berjalan dengan alamat web");
+Ok(ProjectButtons.For(true, 2, 2, 0) == new ProjectButtons(MainAction.None, false, true, true), "berjalan tanpa alamat web");
+```
+
+- [ ] **Step 2: Tes yang gagal:** `TurnOnAndRun` memanggil `AppState.EnsureVm` lalu `Up`, sekali masing-masing, dan tidak menjalankan proyek lain yang bertanda jalankan otomatis. Jika menyalakan gagal, `Up` tidak dipanggil dan `Failure` terisi. `EnsureVm` dipanggil sebelum `App.Run`, karena ia menjalankan `App.Run` sendiri.
+- [ ] **Step 3: Tes `gambar`:** menu ⋯ proyek memuat tepat sepuluh perintah dalam tiga kelompok sesuai bagian 5 rancangan. Tiga yang berisiko ada di kelompok terakhir dengan gaya merah: **Ganti file di VM dengan versi Windows**, **Hapus container**, **Lepas dari daftar**.
+- [ ] **Step 4: Implementasikan.** Satu alamat web memakai tombol **Buka localhost:PORT**; lebih dari satu memakai `ui:DropDownButton`. Container memakai Start atau Stop sesuai keadaan, Restart, Shell, dan **Hapus** di menu ⋯. Tooltip tombol redup tampil lewat `ToolTipService.ShowOnDisabled`.
+- [ ] **Step 5:** Unit, Gambar, dan Aplikasi lulus. Commit: `Tampilkan tombol proyek sesuai keadaannya`
+
+### Task 10: Ringkasan port dan daftar kosong
+
+**Files:** Modify `src/ViewModels/ProjectsViewModel.cs`, `src/Views/ProjectsPage.xaml`, `tests/PortTests.cs`, `tests/ViewModelTests.cs`.
+
+**Interfaces — Produces:** `ProjectsViewModel.PortSummary` (string), `ShowPortProblems` (bool), `TogglePortProblemsCommand`, `CopyStartCommand`, `EnableDockerCommand`, `DockerCommandOff` (bool). Konstruktor menjadi `ProjectsViewModel(AppState app, CliInstaller cli)`.
+
+- [ ] **Step 1: Tes yang gagal:** 0 masalah → `PortSummary` kosong; 1 masalah → kalimat masalahnya; 2 masalah → "2 port tidak bisa dibuka", dan rinciannya tampil setelah `TogglePortProblems`. Memilih proyek lain menutup rinciannya. Port tanpa alamat web tetap berupa teks yang bisa disalin.
+- [ ] **Step 2: Tes yang gagal:** tanpa proyek dan tanpa container, daftar kosong memuat `docker compose up -d` dengan **Salin**. Jika perintah `docker` belum aktif, yang tampil **Aktifkan perintah docker**; menekannya mengisi `cli.Enabled` dan mengganti isinya. Pencarian tanpa hasil tetap memakai pesan yang sekarang.
+- [ ] **Step 3:** Implementasikan. Unit, Gambar, dan Aplikasi lulus. Commit: `Ringkas masalah port dan bantu proyek pertama`
+
+---
+
+# Halaman Siapkan
+
+### Task 11: Siapkan Docker (Task 4.6 di peta jalan)
+
+**Files:** Create `src/ViewModels/SetupViewModel.cs`, `src/Views/SetupPage.xaml`, `src/Views/SetupPage.xaml.cs`, `tests/SetupPageTests.cs`. Modify `src/ViewModels/MainViewModel.cs`, `src/ViewModels/AppState.cs` (`EnsureVm`), `src/Views/MainWindow.xaml`, `docs/peta-jalan.md`.
+
+**Interfaces — Consumes:** `SetupService.Needed(AppConfig)`, `SetupService.Run(IProgress<(SetupStep Step, string Text)>, CancellationToken)`, `SettingsViewModel.Languages` dan `Language`.
+**Produces:**
+
+```csharp
+public enum SetupState { Fresh, Running, Failed, Unfinished, Done }
+public enum RowState { Waiting, Now, Done, Failed, Paused }
+public partial class SetupRow : ObservableObject { public string Title; public RowState State; public string Note; }
+public partial class SetupViewModel : PageViewModel
+{
+    public SetupViewModel(AppState app, Func<IProgress<(SetupStep Step, string Text)>, CancellationToken, Task> run);
+    public SetupState State; public List<SetupRow> Rows; public string Problem, Warning, MissingDisk;
+    // RunCommand (Siapkan, Coba lagi, Lanjutkan), CopyStartCommand, FinishCommand
+    public event Action Finished;
+}
+// Page ditambah Setup
+```
+
+- [ ] **Step 1: Tes yang gagal**, dengan `run` palsu:
+  - Tujuh baris sesuai tabel langkah bagian 6 rancangan; `Disk` dan `Identity` berbagi satu baris.
+  - Laporan `Boot` membuat baris sebelumnya `Done` dan baris itu `Now`. `Download` menampilkan persen.
+  - Gagal: baris itu `Failed`, `Problem` berisi pesan utuh, dan baris sebelumnya tetap `Done`.
+  - Dibatalkan: `Unfinished` dan baris itu `Paused`. Aplikasi dibuka lagi dengan `SetupMarker` atau file `*.sebagian` di cache: juga `Unfinished`.
+  - Berhasil: `Done`, notifikasi terkirim jika jendela tersembunyi, dan `FinishCommand` memilih Proyek.
+- [ ] **Step 2: Tes yang gagal** untuk kerangka: selama `Needed`, menu hanya Siapkan (dan Panduan setelah Task 14). Setelah selesai, Siapkan hilang tanpa membuka ulang aplikasi. Pada VM yang sudah ada, halamannya tidak pernah dibuat.
+- [ ] **Step 3: Tes yang gagal** untuk Review Focus 1 dan 2: `EnsureVm` saat `Needed` melempar "Docker belum disiapkan. Buka VM Control, lalu tekan Siapkan." tanpa menjalankan QEMU; saat penyiapan berjalan pesannya "Docker sedang disiapkan. Tunggu sampai selesai, lalu ulangi perintahnya." Jika `Config.Projects` tidak kosong tetapi disknya tidak ada, `MissingDisk` menyebut `QemuDir` dan sarannya memeriksa folder itu dulu.
+- [ ] **Step 4: Implementasikan.** Pekerjaan dijalankan lewat `App.Run` dengan `App.Power = PowerPhase.Starting`. `Progress` meneruskan ke `App.OnUi`. Sumber QEMU: `Path.Combine(AppContext.BaseDirectory, "qemu")`, diisi installer di Task 4.7. Kalimat layar persis seperti bagian 6 rancangan. Pilihan bahasa di kanan atas memakai properti Setelan.
+- [ ] **Step 5:** Unit dan Gambar lulus (kelima keadaan, dua bahasa). Jalankan `Tests.exe siap <folder baru>` sampai `SEMUA LULUS`. Centang 4.6. Commit: `Tambah halaman Siapkan`
+
+---
+
+# Dialog dan Setelan
+
+### Task 12: Dialog dan Ubah proyek
+
+**Files:** Modify `src/ViewModels/IDialogs.cs`, `src/Views/Dialogs.cs`, `src/Views/DialogWindow.cs`, semua pemanggil `Ask`, `src/Views/ProjectWindow.xaml`, `src/ViewModels/ProjectEditViewModel.cs`, `tests/ViewModelTests.cs` (`FakeDialogs`), `tests/UiActionTests.cs`.
+
+**Interfaces — Produces:** `bool IDialogs.Ask(string question, string yes, string no = null, bool danger = false)`; `no` kosong berarti **Batal**. `ProjectEditViewModel.ShowMore` (bool).
+
+- [ ] **Step 1: Tes yang gagal** memeriksa teks tombol tiap pertanyaan:
+
+| Pertanyaan | `yes` | `no` | `danger` |
+| --- | --- | --- | --- |
+| Matikan Docker | Matikan | Batal | tidak |
+| Nyalakan ulang | Nyalakan ulang | Batal | tidak |
+| Matikan paksa | Matikan paksa | Tunggu dulu | ya |
+| Hapus container (proyek atau satuan) | Hapus container | Batal | ya |
+| Ganti file di VM | Ganti file | Batal | ya |
+| Lepas dari daftar | Lepas | Batal | tidak |
+| Banyak file dihapus di VM | Hapus di Windows | Kirim kembali ke VM | ya |
+| Snapshot | Kembalikan atau Hapus | Batal | ya |
+| Keluar saat ada pekerjaan | Keluar | Batal | tidak |
+
+Pertanyaan lain yang ditemukan memakai kata kerja tindakannya. Enter, Esc, dan X selalu berarti `no`. Kalimat pertama pertanyaan menyebut yang akan terjadi, kalimat kedua menyebut yang hilang dan yang tetap ada.
+- [ ] **Step 2: Tes yang gagal:** `ShowMore` false untuk proyek baru; true jika simpan gagal karena isian di **Pengaturan lain**, supaya kesalahannya terlihat. Mengubah nama saja tidak mengubah isian tersembunyi.
+- [ ] **Step 3:** Implementasikan dengan `Expander`. Unit, Gambar, dan Aplikasi lulus. Commit: `Perjelas tombol dialog dan ringkas Ubah proyek`
+
+### Task 13: Setelan
+
+**Files:** Modify `src/ViewModels/SettingsViewModel.cs`, `src/Views/SettingsPage.xaml`, `src/Views/SystemPage.xaml`, `src/ViewModels/SystemViewModel.cs`, `tests/ViewModelTests.cs`.
+
+**Interfaces — Produces:** `SettingsViewModel.MemoryGb` (string, menggantikan `Memory`), `SaveCapacityCommand`, `SaveAdvancedCommand`, `ShowAdvanced` (bool, bawaan false).
+
+- [ ] **Step 1: Tes yang gagal:** `Notify`, `OpenAtLogin`, dan `DockerCommand` tersimpan saat diubah, sedangkan `Load()` sendiri tidak menulis apa pun. Jika gagal, pilihannya kembali ke semula dengan pesan. `DockerTunnel` baru berubah setelah `SaveAdvanced`.
+- [ ] **Step 2: Tes yang gagal:** 6144 MB tampil `6`; `6,5` dan `6.5` sama-sama menjadi 6656 MB dalam kedua bahasa; 6000 MB yang tidak disentuh tetap 6000 setelah CPU disimpan; `abc`, `1`, dan nilai di atas batas ditolak dengan menyebut rentangnya dalam GB.
+- [ ] **Step 3: Tes yang gagal:** tombol layanan di halaman Sistem mati sampai satu layanan dipilih.
+- [ ] **Step 4:** Implementasikan. Unit, Gambar, dan Aplikasi lulus. Commit: `Rapikan Setelan`
+
+---
+
+# Panduan dan penutup
+
+### Task 14: Halaman Panduan (Task 5.2 di peta jalan)
+
+**Files:** Create `src/ViewModels/GuideViewModel.cs`, `src/Views/GuidePage.xaml`, `src/Views/GuidePage.xaml.cs`, `src/Texts/T.Guide.cs`. Modify `src/ViewModels/MainViewModel.cs`, `src/Views/MainWindow.xaml`, `tests/ShellTests.cs`.
+
+**Interfaces — Produces:** `public record GuideBlock(string Text, string Command)` (`Command` null untuk paragraf); `public record GuideSection(string Key, string Title, List<GuideBlock> Blocks)`; `GuideViewModel.Sections`, `Selected`, `Open(string key)`, `CopyCommand`. `Page` ditambah `Guide`.
+
+- [ ] **Step 1: Tes yang gagal:** lima bagian dengan kunci `mulai`, `harian`, `github`, `berbeda`, `masalah`; tiap bagian tidak kosong dalam kedua bahasa; perintahnya sama persis di kedua bahasa; ganti bahasa mempertahankan bagian yang dipilih; halaman bisa dibuka selama penyiapan; tombol **Buka Panduan** di keadaan `Done` halaman Siapkan membuka `mulai`.
+- [ ] **Step 2: Tulis isinya.** Tiap bagian memuat paling sedikit:
+
+| Bagian | Isi | Perintah |
+| --- | --- | --- |
+| `mulai` | Terminal baru di folder proyek, jalankan, buka alamat yang ditampilkan | `docker compose up -d` |
+| `harian` | Log, berhenti, masuk container dengan `bash` | `docker compose logs -f`, `docker compose stop`, `docker compose exec app bash` |
+| `github` | Setelah `pull`, kapan perlu `--build`, migrasi, akhiran baris | `docker compose up -d --build`, `*.sh text eol=lf` |
+| `berbeda` | Lebih lambat, `host.docker.internal` tidak tersedia, UDP tidak didukung, folder dependensi tinggal di VM, alasan Docker Desktop tidak dipakai | |
+| `masalah` | Port terpakai, Docker gagal menyala, disk penuh, file container tidak muncul (nyalakan dua arah lewat Ubah proyek) | `docker system df` |
+
+- [ ] **Step 3:** Implementasikan. Pesan port terpakai dan Docker bermasalah mendapat tautan **Pelajari** ke `masalah`. Unit dan Gambar lulus. Commit: `Tambah halaman Panduan`
+
+### Task 15: Pemeriksaan akhir
+
+**Files:** Modify `tests/ShellTests.cs`, `tests/UiTests.cs`, `README.md`, `docs/rancangan-tampilan.md`, `docs/peta-jalan.md`.
+
+- [ ] **Step 1: Tes `AllReachable`:** setiap `IRelayCommand` semua ViewModel dipakai oleh paling sedikit satu elemen XAML, menu tray, atau daftar pengecualian yang ditulis di tes beserta alasannya.
+- [ ] **Step 2: Tes `gambar`:** semua tombol tanpa tulisan punya `AutomationProperties.Name`; kontras `TextFillColorPrimary`, `TextFillColorSecondary`, tulisan tombol utama, dan merah terhadap latarnya minimal 4,5 : 1 di kedua tema; Tab dari menu mencapai tombol utama tiap halaman.
+- [ ] **Step 3:** Jalankan Unit, Gambar, VM, dan Aplikasi, lalu `Tests.exe snapshot`. Lihat semua gambar dalam dua bahasa.
+- [ ] **Step 4:** Perbarui README, status rancangan, dan peta jalan. Commit: `Selesaikan tampilan baru dan dokumentasinya`
+- [ ] **Step 5: Uji dengan orang:** satu developer yang belum mengenal aplikasi menjalankan satu proyek tanpa bantuan. Catat tempat ia berhenti atau bertanya. *Dilakukan pengguna, setelah versi ini dipasang dengan izinnya.*

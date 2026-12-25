@@ -9,9 +9,9 @@
 | **peta-jalan.md** (ini) | Urutan kerja, paket NuGet, rincian tahap 2 sampai 5, daftar centang |
 | [rancangan-pengganti-docker-desktop.md](rancangan-pengganti-docker-desktop.md) | Alasan dan keputusan |
 | [rencana-tahap-0-dan-1.md](rencana-tahap-0-dan-1.md) | Langkah rinci tahap 0 dan 1 |
-
 | [hasil-tahap-0.md](hasil-tahap-0.md) | Hasil ukur dan uji coba |
-| [rancangan-tampilan.md](rancangan-tampilan.md) | Rancangan pengalaman pengguna dan tampilan, menunggu persetujuan |
+| [rancangan-tampilan.md](rancangan-tampilan.md) | Rancangan pengalaman pengguna dan tampilan, disetujui 26 Desember 2026 |
+| [rencana-tampilan.md](rencana-tampilan.md) | Langkah rinci tampilan baru dan dua bahasa, termasuk Task 4.6 dan 5.2 |
 
 Status per 26 Desember 2026:
 
@@ -21,7 +21,7 @@ Status per 26 Desember 2026:
 | 1 | Selesai dan terpasang | `tahap-1-perintah-docker` |
 | 2 | Selesai dan terpasang. Sisa: uji manual tampilan port (2.5) | `tahap-2-port-otomatis` |
 | 3 | Selesai dan terpasang, bawaannya mati. Sisa: masa percobaan di proyek nyata (3.8) | `tahap-3-sinkron-dua-arah` |
-| 4 | Task 4.1 sampai 4.5 selesai, belum dipasang. Berikutnya 4.6 | `tahap-4-penyiapan` |
+| 4 | Task 4.1 sampai 4.5 selesai, belum dipasang. Berikutnya [rencana tampilan](rencana-tampilan.md) Task 1 sampai 10, lalu 4.6 | `tahap-4-penyiapan` |
 | 5 | Belum dimulai | |
 
 Tampilan baru dengan WPF UI (di luar daftar task, diminta 26 Desember 2026) selesai di branch `tampilan-wpf-ui`, belum dipasang.
@@ -41,7 +41,7 @@ Yang terpasang di `dist` adalah versi sampai Tahap 3 (`cc3cfb0`). Semua branch m
 2. Satu tahap satu branch lokal, dengan satu commit atau lebih untuk tiap task. Branch tahap berikutnya dimulai dari branch sebelumnya, dan digabungkan ke `main` setelah disetujui.
 3. Tulis tesnya dulu, lalu kodenya. Tes tanpa VM: `.\build.ps1 -Test`. Tes dengan VM: `.\build.ps1 -TestVm`. Lulus berarti baris terakhir `SEMUA LULUS`.
 4. Centang task di dokumen ini, dan sertakan perubahannya di commit yang sama.
-5. Untuk melanjutkan bersama Claude di sesi baru, cukup tulis: `Kerjakan Task 4.6 dari docs/peta-jalan.md`.
+5. Untuk melanjutkan bersama Claude di sesi baru, cukup tulis: `Kerjakan Task 1 dari docs/rencana-tampilan.md`.
 
 **Titik berhenti yang aman:** setelah tahap mana pun, hasilnya sudah berguna walaupun tahap berikutnya belum dikerjakan.
 
@@ -166,14 +166,14 @@ Task 1.1 sampai 1.9 sama dengan Task 1 sampai 9 di rencana tahap 1.
 - [x] **4.3** (S) Identitas dan ISO penyiapan
 - [x] **4.4** (S) Argumen QEMU untuk VM baru
 - [x] **4.5** (B) Rangkaian penyiapan
-- [ ] **4.6** (S) Halaman Siapkan
+- [ ] **4.6** (S) Halaman Siapkan, lewat Task 11 di [rencana-tampilan.md](rencana-tampilan.md)
 - [ ] **4.7** (S) Installer
 - [ ] **4.8** (K) Pembaruan aplikasi
 
 ### Tahap 5: final
 
 - [ ] **5.1** (K) Aplikasi benar-benar kosong
-- [ ] **5.2** (S) Halaman Panduan
+- [ ] **5.2** (S) Halaman Panduan, lewat Task 14 di [rencana-tampilan.md](rencana-tampilan.md)
 - [ ] **5.3** (K) Pesan kesalahan
 - [ ] **5.4** (K) Laporan diagnosa
 - [ ] **5.5** (K) Siap sejak laptop dinyalakan
