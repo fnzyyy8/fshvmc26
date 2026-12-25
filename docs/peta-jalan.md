@@ -138,10 +138,10 @@ Task 1.1 sampai 1.9 sama dengan Task 1 sampai 9 di rencana tahap 1.
 
 ### Tahap 4: penyiapan dan rilis
 
-- [ ] **4.1** (S) Pemeriksaan laptop
-- [ ] **4.2** (S) Unduhan yang bisa dilanjutkan
-- [ ] **4.3** (S) Identitas dan ISO penyiapan
-- [ ] **4.4** (S) Argumen QEMU untuk VM baru
+- [x] **4.1** (S) Pemeriksaan laptop
+- [x] **4.2** (S) Unduhan yang bisa dilanjutkan
+- [x] **4.3** (S) Identitas dan ISO penyiapan
+- [x] **4.4** (S) Argumen QEMU untuk VM baru
 - [ ] **4.5** (B) Rangkaian penyiapan
 - [ ] **4.6** (S) Halaman Siapkan
 - [ ] **4.7** (S) Installer
@@ -394,8 +394,8 @@ public Task<List<CheckResult>> LaptopCheck.Run(CancellationToken ct);
 | Situs unduhan Ubuntu dan Docker terjangkau | Ya |
 | RAM di bawah 16 GB | Tidak, hanya peringatan |
 
-- [ ] Tes: tiap kegagalan menghasilkan pesan berisi apa yang terjadi dan apa yang harus dilakukan, tanpa menyarankan menghubungi IT.
-- [ ] Commit: `Periksa laptop sebelum penyiapan`
+- [x] Tes: tiap kegagalan menghasilkan pesan berisi apa yang terjadi dan apa yang harus dilakukan, tanpa menyarankan menghubungi IT.
+- [x] Commit: `Periksa laptop sebelum penyiapan`
 
 ### Task 4.2: Unduhan yang bisa dilanjutkan
 
@@ -408,8 +408,8 @@ public Task<string> Get(Uri url, string sha256, string cacheDir, IProgress<(long
 - Pakai `HttpClient` dengan header `Range` dan proxy Windows. Nama file sementara berakhiran `.sebagian`.
 - Alamat, versi, dan hash image Ubuntu ditulis di satu tempat dalam kode.
 
-- [ ] Tes dengan server lokal: lanjut setelah terputus; server tanpa dukungan `Range` mengulang dari awal; hash salah menghapus file dan memberi pesan; file di cache dengan hash benar tidak diunduh lagi.
-- [ ] Commit: `Unduh komponen dengan pemeriksaan hash`
+- [x] Tes dengan server lokal: lanjut setelah terputus; server tanpa dukungan `Range` mengulang dari awal; hash salah menghapus file dan memberi pesan; file di cache dengan hash benar tidak diunduh lagi.
+- [x] Commit: `Unduh komponen dengan pemeriksaan hash`
 
 ### Task 4.3: Identitas dan ISO penyiapan
 
@@ -422,11 +422,11 @@ public record SeedOptions(string InstanceId, string User, string PublicKey, stri
 ```
 
 - ISO berlabel `CIDATA` berisi `user-data` dan `meta-data`, dibuat dengan `CDBuilder`.
-- `user-data` membuat akun `dev` tanpa password dengan `sudo` dan grup `docker`, mematikan login password SSH, lalu memasang Docker, Compose, dan `inotify-tools` dari repositori resmi.
+- `user-data` membuat akun `dev` tanpa password dengan `sudo` dan grup `docker`, mematikan login password SSH, lalu memasang Docker dan Compose dari repositori resmi (`inotify-tools` tidak perlu: pemantau memakai perl bawaan Ubuntu).
 - File kunci pribadi hanya bisa dibaca akun Windows itu.
 
-- [ ] Tes: ISO dibaca kembali dan isinya sesuai; dua kali membuat identitas di folder berbeda menghasilkan kunci berbeda; proxy dan sertifikat dengan karakter khusus tidak merusak YAML.
-- [ ] Commit: `Buat identitas dan ISO penyiapan VM`
+- [x] Tes: ISO dibaca kembali dan isinya sesuai; dua kali membuat identitas di folder berbeda menghasilkan kunci berbeda; proxy dan sertifikat dengan karakter khusus tidak merusak YAML.
+- [x] Commit: `Buat identitas dan ISO penyiapan VM`
 
 ### Task 4.4: Argumen QEMU untuk VM baru
 
@@ -436,8 +436,8 @@ public record SeedOptions(string InstanceId, string User, string PublicKey, stri
 - Port SSH dipilih dari yang kosong, mulai 2222. Port 9443 dan 3390 hanya diteruskan jika `Extras` aktif.
 - ISO penyiapan dipasang hanya sampai penyiapan selesai.
 
-- [ ] Tes: argumen untuk setelan lama **sama persis** dengan sekarang; bagian `basic` pada `-TestVm` tetap lulus.
-- [ ] Commit: `Dukung VM hasil penyiapan otomatis`
+- [x] Tes: argumen untuk setelan lama **sama persis** dengan sekarang; bagian `basic` pada `-TestVm` tetap lulus.
+- [x] Commit: `Dukung VM hasil penyiapan otomatis`
 
 ### Task 4.5: Rangkaian penyiapan
 
