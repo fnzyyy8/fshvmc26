@@ -41,6 +41,18 @@ public class VmReader
         return f.Exists ? new FileEntry { Size = f.Length, Mtime = Unix(f.LastWriteTimeUtc) } : null;
     }
 
+    /// <summary>File biasa yang diminta saja.</summary>
+    public static async Task Each(Stream tar, ISet<string> wanted, Action<string, TarEntry> onFile)
+    {
+        using (var reader = new TarReader(tar, true))
+            for (TarEntry e; (e = await reader.GetNextEntryAsync()) != null;)
+            {
+                var name = e.Name.StartsWith("./") ? e.Name.Substring(2) : e.Name;
+                if (wanted.Contains(name) && (e.EntryType == TarEntryType.RegularFile || e.EntryType == TarEntryType.V7RegularFile))
+                    onFile(name, e);
+            }
+    }
+
     /// <param name="expected">File yang boleh ditulis, dan keadaannya di Windows saat keputusan dibuat (null = belum ada).</param>
     /// <param name="before">Dipanggil tepat sebelum file yang ada diganti, untuk mencadangkannya. Jika melempar, filenya tidak diganti.</param>
     public async Task<ReadResult> Read(Stream tar, IReadOnlyDictionary<string, FileEntry> expected, Action<string, string, FileEntry> before, CancellationToken ct = default)
@@ -96,6 +108,7 @@ public class VmReader
             // Dibaca sebelum diganti: perubahan pengguna sesaat sesudahnya tidak boleh dianggap sudah sinkron.
             var mine = EntryOf(tmp);
             mine.VmMtime = vm.Mtime;
+            bool prepared = false;
             for (int attempt = 1; ; attempt++)
             {
                 var now = EntryOf(target);
@@ -106,8 +119,9 @@ public class VmReader
                 }
                 try
                 {
-                    if (now != null)
+                    if (now != null && !prepared)
                         before(name, target, vm);
+                    prepared = true;
                     File.Move(tmp, target, now != null);
                     tmp = null;
                     res.Done[name] = mine;

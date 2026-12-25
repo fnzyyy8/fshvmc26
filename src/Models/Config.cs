@@ -29,6 +29,8 @@ public class ProjectConfig
     public string FirstCopyOnly { get; set; }
     /// <summary>Lewati folder yang diabaikan .gitignore, dan hapus di VM file yang dihapus di Windows. Mati untuk proyek lama.</summary>
     public bool UseGitIgnore { get; set; }
+    /// <summary>Perubahan di VM juga diambil ke Windows. Masih uji coba, jadi mati kecuali dinyalakan pengguna.</summary>
+    public bool TwoWay { get; set; }
     /// <summary>Folder di VM belum pernah dipakai proyek ini. Jika ternyata sudah berisi file, tidak ada yang disalin ke sana.</summary>
     public bool NewVmDir { get; set; }
 

@@ -13,6 +13,12 @@ public class TarWriter
     public TarWriter(Stream output) { o = output; }
     /// <summary>Skrip yang baris pertamanya berakhiran CRLF. Linux gagal menjalankannya.</summary>
     public List<string> CrlfScripts { get; } = new List<string>();
+    /// <summary>Ukuran dan waktu file di Windows saat dikirim.</summary>
+    public Dictionary<string, FileEntry> Sent { get; } = new Dictionary<string, FileEntry>(StringComparer.Ordinal);
+    /// <summary>Folder di dalam tar.</summary>
+    public string Prefix = "";
+    /// <summary>File bisa diubah semua pengguna di VM, supaya container tanpa root juga bisa menulisnya.</summary>
+    public bool Open;
 
     /// <summary>false jika file hilang atau terkunci saat dibaca.</summary>
     public bool Add(string rel, string path)
@@ -27,16 +33,19 @@ public class TarWriter
         using (f)
         {
             long size = f.Length;
-            long mtime = (long)(File.GetLastWriteTimeUtc(path) - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalSeconds;
+            var modified = VmReader.Unix(File.GetLastWriteTimeUtc(path)); // sebelum isinya dibaca: perubahan sesudahnya akan terlihat sebagai perubahan baru
+            long mtime = (long)modified;
             int n = f.Read(buf, 0, buf.Length);
             bool exec = n > 1 && buf[0] == '#' && buf[1] == '!';
             int eol = exec ? Array.IndexOf(buf, (byte)'\n', 0, n) : -1;
             if (eol > 0 && buf[eol - 1] == '\r')
                 CrlfScripts.Add(rel);
-            var name = Encoding.UTF8.GetBytes(rel);
-            if (name.Length > 99 || name.Length != rel.Length || size >= 8L << 30)
+            Sent[rel] = new FileEntry { Size = size, Mtime = modified };
+            var full = Prefix + rel;
+            var name = Encoding.UTF8.GetBytes(full);
+            if (name.Length > 99 || name.Length != full.Length || size >= 8L << 30)
             {
-                var pax = Concat(Record("path", rel), Record("size", size.ToString()));
+                var pax = Concat(Record("path", full), Record("size", size.ToString()));
                 Header(Encoding.ASCII.GetBytes("pax"), pax.Length, mtime, 'x', false);
                 o.Write(pax, 0, pax.Length);
                 Pad(pax.Length);
@@ -60,6 +69,13 @@ public class TarWriter
             Pad(size);
             return true;
         }
+    }
+
+    public void Add(string name, byte[] content)
+    {
+        Header(Encoding.ASCII.GetBytes(name), content.Length, 0, '0', false);
+        o.Write(content, 0, content.Length);
+        Pad(content.Length);
     }
 
     public void Finish()
@@ -95,7 +111,7 @@ public class TarWriter
     {
         var h = new byte[512];
         name.CopyTo(h, 0);
-        Put(h, 100, exec ? "0000755" : "0000644");
+        Put(h, 100, exec ? Open ? "0000777" : "0000755" : Open ? "0000666" : "0000644");
         Put(h, 108, "0000000");
         Put(h, 116, "0000000");
         Put(h, 124, Convert.ToString(size, 8).PadLeft(11, '0'));

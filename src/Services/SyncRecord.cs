@@ -14,17 +14,29 @@ public class SyncRecord
 {
     static readonly JsonSerializerOptions Json = new JsonSerializerOptions { IncludeFields = true };
 
-    class Content { public string Source; public Dictionary<string, FileEntry> Files; }
+    class Content { public string Source, Folder, Token; public bool Open; public Dictionary<string, FileEntry> Files; }
 
     string path;
     /// <summary>Folder Windows asal catatan ini.</summary>
     public string Source = "";
+    /// <summary>Hanya sinkronisasi dua arah. Harus sama dengan yang ada di VM; jika tidak, folder atau disk VM sudah diganti dan catatan ini tidak berlaku.</summary>
+    public string Folder = "", Token = "";
+    /// <summary>Hak akses folder di VM sudah dibuka untuk container.</summary>
+    public bool Open;
     public Dictionary<string, FileEntry> Files { get; private set; } = new Dictionary<string, FileEntry>(StringComparer.Ordinal);
 
     /// <summary>Kosong jika belum ada atau rusak.</summary>
     public static SyncRecord Load(string path)
     {
         var r = new SyncRecord { path = path };
+        r.Reload();
+        return r;
+    }
+
+    /// <summary>Kembali ke isi yang terakhir disimpan.</summary>
+    public void Reload()
+    {
+        Reset("");
         try
         {
             if (File.Exists(path))
@@ -32,13 +44,23 @@ public class SyncRecord
                 var c = JsonSerializer.Deserialize<Content>(File.ReadAllText(path), Json);
                 if (c?.Files != null && c.Files.Values.All(f => f != null))
                 {
-                    r.Source = c.Source ?? "";
-                    r.Files = new Dictionary<string, FileEntry>(c.Files, StringComparer.Ordinal);
+                    Source = c.Source ?? "";
+                    Folder = c.Folder ?? "";
+                    Token = c.Token ?? "";
+                    Open = c.Open;
+                    Files = new Dictionary<string, FileEntry>(c.Files, StringComparer.Ordinal);
                 }
             }
         }
         catch (JsonException) { }
-        return r;
+    }
+
+    public void Reset(string source)
+    {
+        Source = source;
+        Folder = Token = "";
+        Open = false;
+        Files = new Dictionary<string, FileEntry>(StringComparer.Ordinal);
     }
 
     public static string PathFor(string dataDir, string vmDir) => Path.Combine(dataDir, "sync", vmDir.Trim('/').Replace('/', '_') + ".json");
@@ -49,7 +71,7 @@ public class SyncRecord
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path));
         var tmp = path + ".tmp";
-        File.WriteAllText(tmp, JsonSerializer.Serialize(new Content { Source = Source, Files = Files }, Json));
+        File.WriteAllText(tmp, JsonSerializer.Serialize(new Content { Source = Source, Folder = Folder, Token = Token, Open = Open, Files = Files }, Json));
         File.Move(tmp, path, true);
     }
 

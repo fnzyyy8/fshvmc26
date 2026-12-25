@@ -107,7 +107,7 @@ public static class ProjectFinder
     }
 
     /// <summary>Huruf besar-kecil diambil dari disk, karena Linux membedakannya. Bagian yang belum ada dibiarkan.</summary>
-    static string RealPath(string full)
+    internal static string RealPath(string full)
     {
         var parts = new Stack<string>();
         var d = full;

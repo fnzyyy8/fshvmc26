@@ -30,6 +30,8 @@ static partial class Tests
             await EventGathering();
             await WebPorts();
         }
+        else if (a[0] == "dua-arah")
+            TwoWaySuite(a.Length > 1 ? int.Parse(a[1]) : 0, a.Length > 2 ? int.Parse(a[2]) : 500);
         else if (a[0] == "tunnel")
             await TunnelChild(a[1], int.Parse(a[2]));
         else if (a[0] == "ui")
@@ -55,6 +57,7 @@ static partial class Tests
             Ok(!ProjectConfig.IsSafeVmDir(bad, "dev"), "folder ditolak: " + (bad ?? "null").Replace("\n", "\\n"));
         FolderGuard();
         TwoWayRules();
+        TwoWaySync();
         KnownHostsRules();
         PortParsing();
         PortConflicts();

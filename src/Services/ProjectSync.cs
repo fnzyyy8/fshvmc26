@@ -26,10 +26,22 @@ public class SyncResult
     public List<string> Kept = new List<string>();
     public List<string> CrlfScripts = new List<string>();
     public int Deleted;
+
+    // Hanya sinkronisasi dua arah:
+    /// <summary>File yang diambil dari VM.</summary>
+    public List<string> Pulled = new List<string>();
+    /// <summary>Dihapus di VM, jadi versi Windows dipindahkan ke folder cadangan.</summary>
+    public List<string> Recovered = new List<string>();
+    /// <summary>Berubah di dua sisi. Satu versi dipakai, yang lain ada di folder cadangan.</summary>
+    public List<string> TwoVersions = new List<string>();
+    /// <summary>Tidak bisa disamakan, beserta alasannya.</summary>
+    public Dictionary<string, string> Skipped = new Dictionary<string, string>(StringComparer.Ordinal);
+    /// <summary>Dihapus di VM dalam jumlah besar, menunggu jawaban pengguna.</summary>
+    public List<string> Waiting = new List<string>();
 }
 
-/// <summary>Menyalin satu proyek dari Windows ke VM. Arahnya hanya Windows ke VM.</summary>
-public class ProjectSync : IDisposable
+/// <summary>Menyamakan satu proyek antara Windows dan VM. Tanpa TwoWay, arahnya hanya Windows ke VM.</summary>
+public partial class ProjectSync : IDisposable
 {
     readonly SshClient client;
     public readonly ProjectConfig P;
@@ -57,7 +69,8 @@ public class ProjectSync : IDisposable
         this.log = log;
         exclude = ProjectConfig.Split(p.Exclude);
         firstOnly = ProjectConfig.Split(p.FirstCopyOnly);
-        if (p.UseGitIgnore)
+        store = new RecoveryStore(client.DataDir);
+        if (p.UseGitIgnore || p.TwoWay)
             record = SyncRecord.Load(SyncRecord.PathFor(client.DataDir, p.VmDir));
     }
 
@@ -83,13 +96,13 @@ public class ProjectSync : IDisposable
 
     static double Unix(DateTime utc) => (utc - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalSeconds;
 
-    void ListDir(string relDir, List<string> skip, Dictionary<string, FileEntry> into)
+    void ListDir(string relDir, List<string> skip, Dictionary<string, FileEntry> into, HashSet<string> folders = null)
     {
         var d = new DirectoryInfo(relDir.Length == 0 ? Src : Path.Combine(Src, relDir.Replace('/', '\\')));
         foreach (var e in d.EnumerateFileSystemInfos())
         {
             var rel = relDir.Length == 0 ? e.Name : relDir + "/" + e.Name;
-            if ((e.Attributes & FileAttributes.ReparsePoint) != 0 || Matches(rel, skip))
+            if ((e.Attributes & FileAttributes.ReparsePoint) != 0 || VmReader.IsTemp(e.Name) || Matches(rel, skip))
                 continue;
             var f = e as FileInfo;
             if (f == null && git != null && git.SkipsFolder(rel))
@@ -97,7 +110,10 @@ public class ProjectSync : IDisposable
             if (f != null)
                 into[rel] = new FileEntry { Size = f.Length, Mtime = Unix(f.LastWriteTimeUtc) };
             else
-                ListDir(rel, skip, into);
+            {
+                folders?.Add(rel);
+                ListDir(rel, skip, into, folders);
+            }
         }
     }
 
@@ -105,6 +121,8 @@ public class ProjectSync : IDisposable
     public async Task<SyncResult> Full(bool force)
     {
         Guard();
+        if (P.TwoWay)
+            return await Both(null, force);
         await gate.WaitAsync();
         try
         {
@@ -217,7 +235,7 @@ public class ProjectSync : IDisposable
             return BitConverter.ToString(s.ComputeHash(f)).Replace("-", "").ToLowerInvariant();
     }
 
-    static IEnumerable<List<string>> Chunks(IEnumerable<string> items, int maxChars)
+    internal static IEnumerable<List<string>> Chunks(IEnumerable<string> items, int maxChars)
     {
         var cur = new List<string>();
         int n = 0;
@@ -393,7 +411,10 @@ public class ProjectSync : IDisposable
         {
             due = pending.Keys.ToList();
             pending.Clear();
+            fromVm.Clear();
         }
+        if (P.TwoWay)
+            return await Both(null, false); // jika gagal, needFull tetap menyala
         var first = new SyncResult();
         try
         {
@@ -466,7 +487,14 @@ public class ProjectSync : IDisposable
         if (g != null && g.SkipsFolder(Parent(rel)))
             return;
         // Penghapusan memakai catatan: rm -rf satu folder bisa ikut menghapus dependensi yang hanya ada di VM.
-        if (record != null && (rel == ".gitignore" || rel.EndsWith("/.gitignore") || !File.Exists(full)))
+        if (P.TwoWay)
+        {
+            if (rel == ".gitignore" || rel.EndsWith("/.gitignore"))
+                needFull = true;
+            if (VmReader.IsTemp(Path.GetFileName(full)))
+                return;
+        }
+        else if (record != null && (rel == ".gitignore" || rel.EndsWith("/.gitignore") || !File.Exists(full)))
         {
             if (!Directory.Exists(full))
                 needFull = true;
@@ -485,6 +513,11 @@ public class ProjectSync : IDisposable
         if (GitLock(Src) != null)
         {
             State = "Menunggu Git selesai";
+            return;
+        }
+        if (P.TwoWay)
+        {
+            await PumpBoth();
             return;
         }
         List<string> due;

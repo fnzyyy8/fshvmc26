@@ -1,5 +1,9 @@
+using System;
 using System.Collections.Generic;
+using System.Formats.Tar;
+using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
 using System.Text;
 using System.Threading.Tasks;
 using VmControl;
@@ -7,10 +11,116 @@ using VmControl;
 /// <summary>Folder proyek di VM, di memori.</summary>
 class FakeVm : IVmFiles
 {
-    public readonly Dictionary<string, (byte[] Data, double Mtime)> Files = new Dictionary<string, (byte[], double)>();
+    public Dictionary<string, (byte[] Data, double Mtime)> Files = new Dictionary<string, (byte[], double)>(StringComparer.Ordinal);
+    public readonly HashSet<string> Unreadable = new HashSet<string>(), Hidden = new HashSet<string>(), Links = new HashSet<string>();
+    public string Token = "", Folder = "1:1";
+    public bool Exists = true, Opened;
+    public int Lists, Sends;
+    /// <summary>Dipanggil sebelum tiap operasi, dengan namanya. Boleh mengubah file atau melempar.</summary>
+    public Action<string> Before = _ => { };
     double clock = 1_800_000_000.25;
 
-    public void Put(string path, string text) => Files[path] = (Encoding.UTF8.GetBytes(text), clock += 1.001);
+    public double Tick() => clock = Math.Round(clock + 0.013, 6);
+    public void Put(string path, string text) { Files[path] = (Encoding.UTF8.GetBytes(text), Tick()); Exists = true; }
+    public string Get(string path) => Files.TryGetValue(path, out var f) ? Encoding.UTF8.GetString(f.Data) : null;
+
+    Task<T> Do<T>(string name, Func<T> work)
+    {
+        Before(name);
+        return Task.FromResult(work());
+    }
 
     public Task<bool> HasFiles() => Task.FromResult(Files.Count > 0);
+
+    static bool Skips(string path, IReadOnlyList<string> prune) => ProjectSync.Matches(path, prune.ToList());
+
+    public Task<VmListing> List(IReadOnlyCollection<string> scope, IReadOnlyList<string> prune) => Do("list", () =>
+    {
+        Lists++;
+        Func<string, bool> listed = f => !Hidden.Contains(f) && !Skips(f, prune) && (scope == null || scope.Any(s => f == s || f.StartsWith(s + "/")));
+        return !Exists ? new VmListing() : new VmListing
+        {
+            Exists = true,
+            Folder = Folder,
+            Token = Token,
+            Links = Links.Where(listed).ToList(),
+            Files = Files.Where(f => listed(f.Key)).ToDictionary(f => f.Key, f => new FileEntry { Size = f.Value.Data.Length, Mtime = f.Value.Mtime }, StringComparer.Ordinal)
+        };
+    });
+
+    public Task<Dictionary<string, string>> Hashes(IReadOnlyList<string> files) => Do("hash", () =>
+        files.Where(f => Files.ContainsKey(f) && !Unreadable.Contains(f)).ToDictionary(f => f, f => Convert.ToHexString(SHA256.HashData(Files[f].Data)).ToLowerInvariant()));
+
+    public Task<HashSet<string>> Missing(IReadOnlyList<string> files) => Do("missing", () => files.Where(f => !Files.ContainsKey(f)).ToHashSet());
+
+    public async Task Pull(IReadOnlyList<string> files, Func<Stream, Task> read)
+    {
+        Before("pull");
+        var m = new MemoryStream();
+        using (var w = new System.Formats.Tar.TarWriter(m, TarEntryFormat.Pax, true))
+            foreach (var f in files)
+                if (Files.TryGetValue(f, out var x) && !Unreadable.Contains(f))
+                    w.WriteEntry(new PaxTarEntry(TarEntryType.RegularFile, "./" + f) { DataStream = new MemoryStream(x.Data), ModificationTime = DateTimeOffset.UnixEpoch.AddTicks((long)Math.Round(x.Mtime * 1e6) * 10) });
+        Before("pull-baca");
+        await read(new MemoryStream(m.ToArray()));
+        Before("pull-selesai");
+    }
+
+    bool AsExpected(string f, FileEntry e) => Files.TryGetValue(f, out var x) ? e != null && x.Data.Length == e.Size && Math.Abs(x.Mtime - e.Mtime) <= 0.0005 : e == null;
+
+    public Task<VmWriteResult> Send(IReadOnlyDictionary<string, FileEntry> expected, Action<VmControl.TarWriter> write)
+    {
+        Before("send");
+        Sends++;
+        var m = new MemoryStream();
+        var tar = new VmControl.TarWriter(m) { Prefix = "f/" };
+        write(tar);
+        tar.Finish();
+        m.Position = 0;
+        Before("send-tulis");
+        var r = new VmWriteResult();
+        using (var reader = new TarReader(m))
+            for (TarEntry e; (e = reader.GetNextEntry(true)) != null;)
+            {
+                var f = e.Name.Substring(2);
+                Before("send-satu");
+                if (Links.Any(l => f.StartsWith(l + "/")))
+                    r.Failed[f] = "foldernya adalah tautan di VM";
+                else if (!AsExpected(f, expected[f]))
+                    r.Changed.Add(f);
+                else
+                {
+                    var data = new MemoryStream();
+                    e.DataStream?.CopyTo(data);
+                    Files[f] = (data.ToArray(), r.Done[f] = e.ModificationTime.ToUnixTimeSeconds());
+                    Exists = true;
+                }
+            }
+        Before("send-selesai");
+        return Task.FromResult(r);
+    }
+
+    public Task<VmWriteResult> Delete(IReadOnlyDictionary<string, FileEntry> expected, IReadOnlyList<string> folders) => Do("delete", () =>
+    {
+        var r = new VmWriteResult();
+        foreach (var e in expected)
+            if (Files.ContainsKey(e.Key) && !AsExpected(e.Key, e.Value))
+                r.Changed.Add(e.Key);
+            else
+            {
+                Files.Remove(e.Key);
+                r.Done[e.Key] = 0;
+            }
+        return r;
+    });
+
+    public Task OpenAccess(IReadOnlyList<string> prune) => Do("akses", () => Exists = Opened = true);
+
+    public Task SetToken(string token)
+    {
+        Before("token");
+        Token = token;
+        Before("token-selesai");
+        return Task.CompletedTask;
+    }
 }

@@ -1,0 +1,437 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+
+namespace VmControl;
+
+/// <summary>
+/// Sinkronisasi dua arah. Aturan utamanya: sebelum sebuah versi file ditimpa atau dihapus, versi itu sudah ada di sisi lain
+/// atau di folder cadangan. Tiap penulisan memeriksa ulang bahwa filenya masih seperti saat diputuskan.
+/// </summary>
+public partial class ProjectSync
+{
+    /// <summary>Lebih dari ini, dibandingkan seluruhnya.</summary>
+    const int MaxScope = 200;
+    const int MassDelete = 100;
+
+    readonly RecoveryStore store;
+    /// <summary>Path yang berubah di VM: kapan pertama dan terakhir terlihat. Dikunci dengan "pending".</summary>
+    readonly Dictionary<string, (DateTime First, DateTime Last)> fromVm = new Dictionary<string, (DateTime, DateTime)>(StringComparer.Ordinal);
+    readonly HashSet<string> told = new HashSet<string>();
+    readonly List<(DateTime Time, int Count)> recentlyRecovered = new List<(DateTime, int)>();
+    volatile List<string> waiting = new List<string>();
+    readonly Dictionary<string, bool> answers = new Dictionary<string, bool>();
+
+    /// <summary>File yang dihapus di VM dan menunggu jawaban pengguna.</summary>
+    public IReadOnlyList<string> Waiting => waiting;
+    /// <summary>File terakhir yang berubah di dua sisi.</summary>
+    public volatile string LastConflict = "";
+
+    /// <param name="remove">true: ikut dihapus di Windows (dipindahkan ke cadangan). false: dikirim kembali ke VM.</param>
+    public void Answer(IEnumerable<string> files, bool remove)
+    {
+        lock (pending)
+            foreach (var f in files)
+                answers[f] = remove;
+        needFull = true;
+    }
+
+    /// <summary>Dipanggil pemantau VM. Folder berarti seluruh isinya.</summary>
+    public void VmChanged(IEnumerable<string> paths)
+    {
+        var now = DateTime.UtcNow;
+        lock (pending)
+            foreach (var f in paths)
+                fromVm[f] = (fromVm.TryGetValue(f, out var was) ? was.First : now, now);
+    }
+
+    async Task PumpBoth()
+    {
+        List<string> due;
+        lock (pending)
+        {
+            DateTime quiet = DateTime.UtcNow.AddMilliseconds(-1000), late = DateTime.UtcNow.AddSeconds(-5);
+            due = pending.Where(x => x.Value < DateTime.UtcNow.AddMilliseconds(-600)).Select(x => x.Key).ToList();
+            foreach (var d in due)
+                pending.Remove(d);
+            // File yang ditulis terus-menerus, misalnya log, tetap diambil tiap 5 detik.
+            var vmDue = fromVm.Where(x => x.Value.Last < quiet || x.Value.First < late).Select(x => x.Key).ToList();
+            foreach (var d in vmDue)
+                fromVm.Remove(d);
+            due = due.Where(d => !Echo(d)).Union(vmDue).ToList();
+        }
+        try
+        {
+            if (needFull || due.Count > MaxScope)
+                await Both(null, false);
+            else if (due.Count > 0)
+                await Both(due, false);
+        }
+        catch
+        {
+            State = "Gagal sinkron, akan dicoba lagi";
+            throw;
+        }
+    }
+
+    /// <summary>Kejadian Windows karena file yang baru saja kita tulis sendiri.</summary>
+    bool Echo(string rel) => record.Files.TryGetValue(rel, out FileEntry was) && VmReader.EntryOf(Local(rel)) is FileEntry now && SyncPlan.SameLocal(was, now);
+
+    string Local(string rel) => Path.Combine(Src, rel.Replace('/', '\\'));
+
+    List<string> Prune(List<string> skip) => skip.Concat(git == null ? new List<string>() : git.LiteralFolders).ToList();
+
+    static bool InGit(string rel) => rel.Split('/').Any(x => x.Equals(".git", StringComparison.OrdinalIgnoreCase));
+
+    /// <param name="scope">null untuk seluruh proyek, atau path yang berubah beserta isinya.</param>
+    async Task<SyncResult> Both(IReadOnlyCollection<string> scope, bool force)
+    {
+        await gate.WaitAsync();
+        try
+        {
+            if (scope == null)
+            {
+                needFull = false;
+                State = "Membandingkan file...";
+            }
+            await Claim(force);
+            LoadRules();
+            var res = await Round(scope, force);
+            Report(res);
+            return res;
+        }
+        catch
+        {
+            // Yang sudah terlanjur dikerjakan akan terlihat sebagai perubahan di dua sisi dengan isi sama.
+            record.Reload();
+            needFull = true;
+            State = "Gagal sinkron";
+            throw;
+        }
+        finally { gate.Release(); }
+    }
+
+    async Task<SyncResult> Round(IReadOnlyCollection<string> scope, bool force)
+    {
+        var res = new SyncResult();
+        var skip = exclude.Concat(firstOnly).ToList();
+        if (scope != null)
+        {
+            scope = scope.Where(s => !Skipped(s, skip) && !InGit(s)).ToList();
+            if (scope.Count == 0)
+                return res;
+        }
+        var list = await vm.List(scope, Prune(skip));
+        bool valid = list.Exists && record.IsFrom(Src) && record.Token.Length > 0 && record.Token == list.Token && record.Folder == list.Folder;
+        if (!valid && scope != null)
+        {
+            needFull = true;
+            return res;
+        }
+        bool dirty = false;
+        if (!valid)
+        {
+            if (record.Token.Length > 0)
+                log(P.Name + ": folder atau disk VM sudah diganti. File digabungkan, tidak ada yang dihapus.");
+            record.Reset(Src);
+            dirty = true;
+        }
+        if (!record.Open)
+        {
+            await vm.OpenAccess(Prune(skip));
+            record.Open = dirty = true;
+            if (!list.Exists)
+                list = await vm.List(scope, Prune(skip));
+        }
+        if (scope == null && list.Files.Count == 0 && record.Files.Count == 0)
+            skip = exclude; // salinan pertama
+
+        // ---------- keadaan kedua sisi ----------
+        Func<string, bool> ignored = f => InGit(f) || Skipped(f, skip);
+        Func<string, bool> inScope = f => scope == null || scope.Any(s => f == s || f.StartsWith(s + "/", StringComparison.Ordinal));
+        var remote = list.Files.Where(f => !ignored(f.Key)).ToDictionary(f => f.Key, f => f.Value, StringComparer.Ordinal);
+        var local = new Dictionary<string, FileEntry>(StringComparer.Ordinal);
+        var folders = new HashSet<string>(StringComparer.Ordinal);
+        await Task.Run(() => ListLocal(scope, skip, local, folders));
+        foreach (var f in local.Keys.Where(InGit).ToList())
+            local.Remove(f);
+        foreach (var f in list.Links.Where(f => !ignored(f)))
+            res.Skipped[f] = "tautan (symlink) di VM";
+        dirty |= Forget(record.Files.Keys.Where(ignored).ToList());
+        var known = new SyncRecord();
+        foreach (var f in record.Files.Where(f => inScope(f.Key)))
+            known.Files[f.Key] = f.Value;
+        int total = record.Files.Count;
+
+        // ---------- keputusan ----------
+        var plan = SyncPlan.Decide(local, remote, known);
+        var blocked = WindowsNames.Collisions(local.Keys.Concat(folders), remote.Keys.Where(f => !local.ContainsKey(f) && plan[f] == SyncAction.Pull));
+        foreach (var f in plan.Where(x => x.Value == SyncAction.Pull).Select(x => x.Key).ToList())
+        {
+            var problem = WindowsNames.Problem(f) ?? (blocked.Contains(f) || scope != null && !OnDiskAs(f) ? "namanya hanya berbeda huruf besar-kecil dari yang ada di Windows" : null);
+            if (problem == null)
+                continue;
+            res.Skipped[f] = problem;
+            plan[f] = SyncAction.None;
+        }
+        await Compare(plan, local, remote, known, res);
+        if (force)
+            foreach (var f in plan.Keys.ToList())
+                if (local.ContainsKey(f))
+                    plan[f] = plan[f] == SyncAction.RecoverLocal ? SyncAction.Send : plan[f] == SyncAction.Pull || plan[f] == SyncAction.PullKeepLocal ? SyncAction.SendKeepVm : plan[f];
+        Func<SyncAction, List<string>> of = a => plan.Where(x => x.Value == a).Select(x => x.Key).ToList();
+        foreach (var f in of(SyncAction.None).Where(f => !res.Skipped.ContainsKey(f) && !res.Missed.Contains(f)))
+            if (local.TryGetValue(f, out FileEntry l) && remote.TryGetValue(f, out FileEntry r))
+            {
+                if (record.Files.TryGetValue(f, out FileEntry was) && SyncPlan.SameLocal(was, l) && was.VmMtime == r.Mtime)
+                    continue;
+                record.Files[f] = new FileEntry { Size = l.Size, Mtime = l.Mtime, VmMtime = r.Mtime };
+                dirty = true;
+            }
+            else if (!local.ContainsKey(f) && !remote.ContainsKey(f))
+                dirty |= record.Files.Remove(f);
+
+        // ---------- pelaksanaan: tiap langkah mencatat hanya yang pasti berhasil ----------
+        var expected = of(SyncAction.Send).ToDictionary(f => f, f => remote.GetValueOrDefault(f), StringComparer.Ordinal);
+        foreach (var f in await RecoverLocal(of(SyncAction.RecoverLocal), scope == null, local, total, res))
+            expected[f] = null;
+        dirty |= Forget(res.Recovered);
+        if (res.Recovered.Count > 0 && blocked.Count > 0)
+            needFull = true; // nama yang tadinya bentrok mungkin sudah bebas
+
+        var gone = of(SyncAction.DeleteInVm).Where(f => local.Keys.Any(l => l.Equals(f, StringComparison.OrdinalIgnoreCase)) || !File.Exists(Local(f))).ToList();
+        if (gone.Count > 0 && Directory.Exists(Src))
+        {
+            var emptied = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var f in gone)
+                for (var d = Parent(f); d.Length > 0 && !Directory.Exists(Local(d)); d = Parent(d))
+                    emptied.Add(d);
+            var r = await vm.Delete(gone.ToDictionary(f => f, f => remote[f], StringComparer.Ordinal), emptied.OrderByDescending(d => d.Count(x => x == '/')).ToList());
+            res.Deleted = r.Done.Count;
+            dirty |= Forget(r.Done.Keys.ToList());
+            Refused(r, res);
+        }
+
+        var two = of(SyncAction.SendKeepVm);
+        if (two.Count > 0)
+        {
+            var saved = await KeepVmVersions(two);
+            foreach (var f in two)
+                if (saved.TryGetValue(f, out FileEntry was))
+                    expected[f] = was;
+                else
+                    res.Skipped[f] = "berubah di dua sisi, tetapi versi VM tidak bisa dibaca untuk dicadangkan";
+        }
+        if (expected.Count > 0)
+        {
+            State = "Mengirim " + expected.Count + " file...";
+            var sent = new Dictionary<string, FileEntry>();
+            var r = await vm.Send(expected, tar =>
+            {
+                res.CrlfScripts.Clear();
+                res.Missed.RemoveAll(expected.ContainsKey);
+                tar.Open = true;
+                foreach (var f in expected.Keys)
+                    if (!tar.Add(f, Local(f)) && File.Exists(Local(f)))
+                        res.Missed.Add(f);
+                res.CrlfScripts.AddRange(tar.CrlfScripts);
+                sent = tar.Sent;
+            });
+            foreach (var f in r.Done)
+            {
+                record.Files[f.Key] = new FileEntry { Size = sent[f.Key].Size, Mtime = sent[f.Key].Mtime, VmMtime = f.Value };
+                if (two.Contains(f.Key))
+                    res.TwoVersions.Add(f.Key);
+            }
+            res.Sent = r.Done.Count;
+            dirty |= r.Done.Count > 0;
+            Refused(r, res);
+        }
+
+        var keep = of(SyncAction.PullKeepLocal).ToHashSet();
+        var pull = of(SyncAction.Pull).Concat(keep).ToDictionary(f => f, f => local.GetValueOrDefault(f), StringComparer.Ordinal);
+        if (pull.Count > 0)
+        {
+            State = "Mengambil " + pull.Count + " file...";
+            ReadResult r = null;
+            await vm.Pull(pull.Keys.ToList(), async tar => r = await new VmReader(Src, () => GitLock(Src) != null).Read(tar, pull, (name, path, now) =>
+            {
+                if (keep.Contains(name))
+                    store.Save(P, name, path, "versi Windows, diganti versi VM yang lebih baru");
+                else if (now.Size == 0 && new FileInfo(path).Length > 0) // bisa akibat VM mati mendadak
+                    store.Save(P, name, path, "versi Windows, karena file di VM menjadi kosong");
+            }));
+            foreach (var f in r.Done)
+                record.Files[f.Key] = f.Value;
+            res.Pulled = r.Done.Keys.ToList();
+            res.TwoVersions.AddRange(r.Done.Keys.Where(keep.Contains));
+            dirty |= r.Done.Count > 0;
+            foreach (var s in r.Skipped)
+                res.Skipped[s.Key] = s.Value;
+            foreach (var f in pull.Keys.Where(f => !r.Done.ContainsKey(f) && !r.Skipped.ContainsKey(f) && !r.Later.Contains(f)))
+                res.Skipped[f] = "tidak bisa dibaca di VM";
+            Later(r.Later);
+        }
+        if (res.Missed.Count > 0)
+            lock (pending)
+                foreach (var m in res.Missed)
+                    pending[m] = DateTime.UtcNow.AddSeconds(5);
+
+        if (dirty)
+        {
+            // Tanda baru di VM lebih dulu: jika terputus di sini, catatan lama tidak berlaku dan file hanya digabungkan.
+            var token = Guid.NewGuid().ToString("N");
+            await vm.SetToken(token);
+            record.Token = token;
+            record.Folder = list.Folder;
+            record.Save();
+        }
+        return res;
+    }
+
+    void ListLocal(IReadOnlyCollection<string> scope, List<string> skip, Dictionary<string, FileEntry> into, HashSet<string> folders)
+    {
+        if (scope == null)
+        {
+            ListDir("", skip, into, folders);
+            return;
+        }
+        foreach (var rel in scope)
+        {
+            var full = Local(rel);
+            if (WindowsNames.Problem(rel) != null || WindowsNames.ThroughLink(Src, rel) || !OnDiskAs(rel) || VmReader.IsTemp(Path.GetFileName(full)))
+                continue;
+            if (File.Exists(full) && (File.GetAttributes(full) & FileAttributes.ReparsePoint) == 0)
+                into[rel] = VmReader.EntryOf(full);
+            else if (Directory.Exists(full) && (File.GetAttributes(full) & FileAttributes.ReparsePoint) == 0)
+                ListDir(rel, skip, into, folders);
+        }
+    }
+
+    /// <summary>false jika di disk namanya memakai huruf besar-kecil yang berbeda.</summary>
+    bool OnDiskAs(string rel) => ProjectFinder.RealPath(Local(rel)).EndsWith("\\" + rel.Replace('/', '\\'), StringComparison.Ordinal);
+
+    bool Forget(List<string> files) => files.Count(f => record.Files.Remove(f)) > 0;
+
+    void Later(IEnumerable<string> files)
+    {
+        lock (pending)
+            foreach (var f in files)
+                fromVm[f] = (DateTime.UtcNow.AddSeconds(2), DateTime.UtcNow.AddSeconds(2));
+    }
+
+    /// <summary>Yang berubah di VM setelah diputuskan akan diputuskan ulang.</summary>
+    void Refused(VmWriteResult r, SyncResult res)
+    {
+        if (r.Changed.Count > 0)
+            needFull = true;
+        foreach (var f in r.Failed)
+            res.Skipped[f.Key] = f.Value;
+    }
+
+    async Task Compare(Dictionary<string, SyncAction> plan, Dictionary<string, FileEntry> local, Dictionary<string, FileEntry> remote, SyncRecord known, SyncResult res)
+    {
+        var files = plan.Where(x => x.Value == SyncAction.NeedHash).Select(x => x.Key).ToList();
+        if (files.Count == 0)
+            return;
+        var hashes = await vm.Hashes(files.Where(f => local[f].Size == remote[f].Size).ToList());
+        await Task.Run(() =>
+        {
+            foreach (var f in files)
+                try
+                {
+                    plan[f] = hashes.TryGetValue(f, out string h) && h == Sha(Local(f)) ? SyncAction.None
+                        : SyncPlan.Differs(local[f], remote[f], known.Files.ContainsKey(f));
+                }
+                catch (IOException)
+                {
+                    plan[f] = SyncAction.None;
+                    res.Missed.Add(f); // terkunci: diputuskan lagi nanti
+                }
+        });
+    }
+
+    async Task<Dictionary<string, FileEntry>> KeepVmVersions(List<string> files)
+    {
+        var saved = new Dictionary<string, FileEntry>(StringComparer.Ordinal);
+        var wanted = files.ToHashSet(StringComparer.Ordinal);
+        await vm.Pull(files, tar => VmReader.Each(tar, wanted, (name, e) =>
+        {
+            store.Save(P, name, e.DataStream ?? Stream.Null, e.ModificationTime.UtcDateTime, "versi VM, diganti versi Windows");
+            saved[name] = new FileEntry { Size = e.Length, Mtime = (e.ModificationTime - DateTimeOffset.UnixEpoch).TotalSeconds };
+        }));
+        return saved;
+    }
+
+    /// <summary>Memindahkan ke cadangan file yang dihapus di VM. Mengembalikan file yang menurut pengguna harus dikirim lagi.</summary>
+    async Task<List<string>> RecoverLocal(List<string> files, bool full, Dictionary<string, FileEntry> local, int total, SyncResult res)
+    {
+        var back = new List<string>();
+        Dictionary<string, bool> decided;
+        lock (pending)
+            decided = new Dictionary<string, bool>(answers);
+        // Folder yang tidak lagi bisa dibaca juga membuat file tidak terdaftar, jadi pastikan benar-benar hilang.
+        var missing = files.Count == 0 ? new HashSet<string>() : await vm.Missing(files);
+        files = files.Where(missing.Contains).ToList();
+        recentlyRecovered.RemoveAll(x => x.Time < DateTime.UtcNow.AddMinutes(-1));
+        var open = files.Where(f => !decided.ContainsKey(f)).ToList();
+        // Satu penghapusan besar bisa datang bertahap, jadi yang baru saja dipindahkan ikut dihitung.
+        int recent = recentlyRecovered.Sum(x => x.Count), count = open.Union(waiting).Count() + recent;
+        bool ask = open.Count > 0 && (waiting.Count > 0 || count > MassDelete || count * 2 > total + recent);
+        waiting = ask ? open.Union(full ? new List<string>() : waiting).ToList() : full ? new List<string>() : waiting;
+        res.Waiting = waiting;
+        foreach (var f in files)
+        {
+            if (decided.TryGetValue(f, out bool remove) ? !remove : ask)
+            {
+                if (decided.ContainsKey(f))
+                    back.Add(f);
+                continue;
+            }
+            try
+            {
+                if (GitLock(Src) != null || !(VmReader.EntryOf(Local(f)) is FileEntry now) || !SyncPlan.SameLocal(local[f], now))
+                {
+                    Later(new[] { f });
+                    continue;
+                }
+                store.Save(P, f, Local(f), "dihapus di VM");
+                File.Delete(Local(f));
+                res.Recovered.Add(f);
+                for (var d = Parent(f); d.Length > 0 && !Directory.EnumerateFileSystemEntries(Local(d)).Any(); d = Parent(d))
+                    Directory.Delete(Local(d));
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { Later(new[] { f }); }
+        }
+        lock (pending)
+            foreach (var f in files.Where(decided.ContainsKey))
+                answers.Remove(f);
+        if (res.Recovered.Count > 0)
+            recentlyRecovered.Add((DateTime.UtcNow, res.Recovered.Count));
+        return back;
+    }
+
+    void Report(SyncResult res)
+    {
+        var parts = new List<string>();
+        Action<int, string> add = (n, text) => { if (n > 0) parts.Add(n + " file " + text); };
+        add(res.Sent, "dikirim ke VM");
+        add(res.Deleted, "dihapus di VM");
+        add(res.Pulled.Count, "diambil dari VM");
+        add(res.Recovered.Count, "dihapus di VM, versi Windows dipindahkan ke cadangan");
+        var few = res.Pulled.Concat(res.Recovered).ToList();
+        if (parts.Count > 0)
+            log(P.Name + ": " + string.Join(", ", parts) + (few.Count > 0 && few.Count <= 3 ? " (" + string.Join(", ", few) + ")" : "") + ".");
+        if (res.TwoVersions.Count > 0)
+        {
+            LastConflict = DateTime.Now.ToString("HH:mm:ss") + "  " + string.Join(", ", res.TwoVersions.Take(3)) + (res.TwoVersions.Count > 3 ? ", dan " + (res.TwoVersions.Count - 3) + " lainnya" : "");
+            log(P.Name + ": " + res.TwoVersions.Count + " file berbeda di Windows dan VM. Satu versi dipakai, yang lain disimpan di folder cadangan: " + string.Join(", ", res.TwoVersions.Take(5)) + ".");
+        }
+        var fresh = res.Skipped.Where(s => told.Add(s.Key + "\0" + s.Value)).ToList();
+        if (fresh.Count > 0)
+            log(P.Name + ": " + fresh.Count + " file tidak disamakan: " + string.Join("; ", fresh.Take(5).Select(s => s.Key + " (" + s.Value + ")")) + ".");
+        State = waiting.Count > 0 ? "Menunggu jawaban: " + waiting.Count + " file dihapus di VM" : "Sinkron " + DateTime.Now.ToString("HH:mm:ss");
+    }
+}
