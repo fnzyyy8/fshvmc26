@@ -30,6 +30,8 @@ static partial class Tests
             await Identity(Path.Combine(dir, "kunci"));
             Seed(dir);
             NewVmArguments(dir);
+            ForgetHost(Path.Combine(dir, "known_hosts"));
+            await SetupRuns(Path.Combine(dir, "rangkaian"));
         }
         finally { Directory.Delete(dir, true); }
     }
@@ -301,7 +303,7 @@ static partial class Tests
         Ok(!u.GetProperty("ssh_pwauth").GetBoolean() && u.GetProperty("disable_root").GetBoolean(), "login password SSH mati");
         Func<JsonElement, string, string> file = (x, path) => x.GetProperty("write_files").EnumerateArray().Where(f => f.GetProperty("path").GetString() == path).Select(f => f.GetProperty("content").GetString()).SingleOrDefault();
         var script = file(u, "/usr/local/sbin/vmcontrol-siapkan");
-        Ok(script.Contains(Components.DockerRepository) && script.Contains("docker-compose-plugin") && u.GetProperty("runcmd")[0][0].GetString() == "/usr/local/sbin/vmcontrol-siapkan", "Docker dan Compose dipasang dari repositori resmi");
+        Ok(script.Contains(Components.DockerRepository) && script.Contains("docker-compose-plugin") && script.Contains("flock") && !u.TryGetProperty("runcmd", out _), "skrip memasang Docker dan Compose dari repositori resmi, dijalankan VM Control");
         Ok(file(u, "/etc/docker/daemon.json") == null && !u.TryGetProperty("ca_certs", out _), "tanpa proxy dan sertifikat, tidak ada setelannya");
 
         string ca = Certificate("CN=\"Kantor: 'A' # é \\\\ \"\"x\"\"\""), ca2 = Certificate("CN=dua");
@@ -340,9 +342,11 @@ static partial class Tests
         Directory.CreateDirectory(Path.Combine(c.QemuDir, "vm"));
         var without = qemu.QemuArgs();
         File.WriteAllText(qemu.SeedIso, "x");
+        Ok(qemu.QemuArgs() == without, "ISO yang tertinggal setelah penyiapan selesai tidak dipasang");
+        File.WriteAllText(qemu.SetupMarker, "");
         var with = qemu.QemuArgs();
-        File.Delete(qemu.SeedIso);
-        Ok(with == without + " -drive \"file=" + qemu.SeedIso.Replace(",", ",,") + ",media=cdrom,readonly=on\"" && qemu.QemuArgs() == without && without.Contains("vm baru,, uji"), "ISO penyiapan dipasang hanya selama filenya ada; koma di nama folder aman");
+        File.Delete(qemu.SetupMarker);
+        Ok(with == without + " -drive \"file=" + qemu.SeedIso.Replace(",", ",,") + ",media=cdrom,readonly=on\"" && qemu.QemuArgs() == without && without.Contains("vm baru,, uji"), "ISO penyiapan dipasang hanya selama penyiapan belum selesai; koma di nama folder aman");
 
         var busy = new TcpListener(IPAddress.Loopback, 0);
         busy.Start();

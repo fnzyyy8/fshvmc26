@@ -39,6 +39,8 @@ static partial class Tests
             RunUi(a[1]);
         else if (a[0] == "penyiapan")
             await Setup();
+        else if (a[0] == "siap")
+            await SetupLive(a[1], a.Length > 2 ? a[2] : null);
         else if (a[0] == "vm-baru")
             await NewVm(a[1], a[2]);
         else if (a[0] == "gambar")

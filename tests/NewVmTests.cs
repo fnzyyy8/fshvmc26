@@ -22,7 +22,7 @@ static partial class Tests
         var c = AppConfig.Load(Path.Combine(dir, "data", "config.json"));
         c.QemuDir = dir;
         c.Extras = false;
-        c.SshPort = TunnelService.FreePort(2299);
+        c.SshPort = TunnelService.FreePort(2310);
         c.Cpus = 4;
         c.MemoryMb = 2048;
         Directory.CreateDirectory(Path.Combine(dir, "vm"));
@@ -30,13 +30,16 @@ static partial class Tests
         var qemu = new QemuService(c, ssh);
         var key = await new VmIdentity().Create(ssh.Key);
         var ca = Certificate("CN=\"Kantor: 'A' # é\"");
+        File.WriteAllText(qemu.SetupMarker, "");
         SeedIso.Write(qemu.SeedIso, new SeedOptions("vmc-uji", "dev", key, "http://127.0.0.1:3128", new[] { ca }));
         var made = await ProcessRunner.Exec(Path.Combine(tools, "qemu-img.exe"), "create -q -f qcow2 -F qcow2 -b \"" + image + "\" \"" + qemu.Disk + "\" 40G", 60000, null, default);
         Ok(made.Ok, "disk sementara siap " + made.Message);
 
         // Tanpa internet: pemasangan Docker sengaja gagal, supaya uji ini tidak mengunduh apa pun.
         var args = qemu.QemuArgs().Replace("user,id=n0,", "user,id=n0,restrict=on,");
-        using var vm = Process.Start(new ProcessStartInfo(Path.Combine(tools, "qemu-system-x86_64.exe"), args) { UseShellExecute = true, WindowStyle = ProcessWindowStyle.Hidden });
+        Func<Process> launch = () => Process.Start(new ProcessStartInfo(Path.Combine(tools, "qemu-system-x86_64.exe"), args) { UseShellExecute = true, WindowStyle = ProcessWindowStyle.Hidden });
+        var vm = launch();
+        int panics = 0;
         try
         {
             var t = Stopwatch.StartNew();
@@ -44,10 +47,19 @@ static partial class Tests
             while (!ready && t.Elapsed.TotalMinutes < 8 && !vm.HasExited)
             {
                 ready = (await ssh.Run("echo READY", 25)).Out.Contains("READY");
-                if (!ready)
-                    await Task.Delay(2000);
+                if (ready)
+                    break;
+                // Emulasi QEMU kadang gagal di uji timer kernel. QemuService.Start mengulangnya dengan cara yang sama.
+                if (QemuService.HasPanic(qemu.ReadConsole(200000)) && panics++ < 2)
+                {
+                    vm.Kill();
+                    vm.WaitForExit(15000);
+                    vm.Dispose();
+                    vm = launch();
+                }
+                await Task.Delay(2000);
             }
-            Ok(ready, "login dengan kunci baru setelah " + (int)t.Elapsed.TotalSeconds + " detik");
+            Ok(ready, "login dengan kunci baru setelah " + (int)t.Elapsed.TotalSeconds + " detik, kernel panic " + panics + " kali");
             if (!ready)
                 return;
             Func<string, Task<string>> run = async s => { var r = await ssh.Run(s, 60); return (r.Out + r.Err).Trim(); };
@@ -63,18 +75,14 @@ static partial class Tests
             Ok(await run("stat -c %a " + SeedIso.Script + "; sudo -n bash -n " + SeedIso.Script + " && echo SAH") == "755\nSAH", "skrip pemasangan utuh");
             var schema = await run("sudo -n cloud-init schema --system");
             Ok(schema.Contains("Valid"), "susunan user-data diterima cloud-init: " + schema.Replace("\n", " | "));
-            string log = "";
-            for (int i = 0; i < 30 && !log.Contains("percobaan 1 gagal"); i++)
-            {
-                log = await run("sudo -n cat /var/log/cloud-init-output.log | grep 'VM Control'");
-                await Task.Delay(2000);
-            }
+            var log = await run("sudo -n timeout 50 " + SeedIso.Script + " 2>&1 | grep 'VM Control'");
             Ok(log.Contains("memasang Docker") && log.Contains("percobaan 1 gagal") && await run("test -e " + SeedIso.Done + " || echo BELUM") == "BELUM", "tanpa internet: dicoba ulang, dan tidak dianggap siap: " + log.Replace("\n", " | "));
         }
         finally
         {
             ProcessRunner.TryKill(vm); // disk ini hanya untuk uji
             vm.WaitForExit(15000);
+            vm.Dispose();
         }
         Directory.Delete(dir, true);
     }

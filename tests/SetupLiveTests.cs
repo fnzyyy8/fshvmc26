@@ -1,0 +1,118 @@
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Win32;
+using VmControl;
+
+/// <summary>
+/// Penyiapan sungguhan dari unduhan sampai docker compose up -d, dengan gangguan di tengah jalan.
+/// Folder, disk, port, dan kunci registry sendiri; VM dan PATH pengguna tidak disentuh.
+/// </summary>
+static partial class Tests
+{
+    /// <param name="cache">Folder berisi image Ubuntu yang sudah diunduh. null: diunduh dari internet.</param>
+    static async Task SetupLive(string dir, string cache)
+    {
+        const string name = @"Software\VMControl-tes-siap-vm";
+        var source = Path.Combine(AppConfig.Load(AppConfig.DefaultPath()).QemuDir, "qemu");
+        if (Directory.Exists(dir))
+            throw new Exception("Folder uji sudah ada: " + dir);
+        var path = Path.Combine(dir, "data", "config.json");
+        var first = AppConfig.Load(path);
+        first.QemuDir = Path.Combine(dir, "vm uji");
+        first.SshPort = 2299;
+        first.Save();
+        if (cache != null)
+        {
+            Directory.CreateDirectory(Path.Combine(dir, "data", "cache"));
+            foreach (var f in Directory.GetFiles(cache, "*.img"))
+                File.Copy(f, Path.Combine(dir, "data", "cache", Path.GetFileName(f)));
+        }
+        using var registry = Registry.CurrentUser.CreateSubKey(name);
+        var all = Stopwatch.StartNew();
+        AppConfig c = null;
+        SshClient ssh = null;
+        QemuService qemu = null;
+        CliInstaller cli = null;
+        // Tiap percobaan membuka "aplikasi" baru, seperti setelah ditutup.
+        Func<string, Func<SetupStep, string, bool>, bool, Task<Exception>> attempt = async (what, at, kill) =>
+        {
+            ssh?.Dispose();
+            c = AppConfig.Load(path);
+            ssh = new SshClient(c);
+            qemu = new QemuService(c, ssh);
+            cli = new CliInstaller(Path.Combine(dir, "bin"), registry, () => new MemoryStream(new byte[] { 1 }));
+            using var stop = new CancellationTokenSource();
+            int hit = 0;
+            SetupStep? step = null;
+            var live = new OnStep((s, text) =>
+            {
+                if (s != step)
+                    Console.WriteLine("      " + (int)all.Elapsed.TotalSeconds + " dtk  " + s);
+                step = s;
+                File.AppendAllText(Path.Combine(dir, "langkah.log"), s + " " + text + "\n");
+                if (!at(s, text) || Interlocked.Exchange(ref hit, 1) != 0)
+                    return;
+                Console.WriteLine("      " + (int)all.Elapsed.TotalSeconds + " dtk  gangguan: " + text);
+                if (kill)
+                    _ = qemu.ForceStop();
+                else
+                    stop.Cancel();
+            });
+            Exception error = null;
+            try { await new SetupService(c, ssh, qemu, cli, source).Run(live, stop.Token); } catch (Exception e) { error = e; }
+            if (what != null)
+                Ok(hit == 1 && error != null && SetupService.Needed(c) && !cli.Enabled, what + ": " + error?.Message);
+            return error;
+        };
+        try
+        {
+            if (cache == null)
+            {
+                await attempt("dihentikan di tengah unduhan", (s, t) => s == SetupStep.Download && t.Contains(": 2"), false);
+                Ok(Directory.GetFiles(Path.Combine(dir, "data", "cache"), "*.sebagian").Length == 1, "bagian yang sudah diunduh disimpan");
+            }
+            await attempt("VM mati paksa saat booting pertama", (s, t) => s == SetupStep.Boot && t.Contains("cloud-init"), true);
+            await attempt("VM mati paksa saat memasang Docker", (s, t) => s == SetupStep.Install && t.StartsWith("Unpacking docker-ce "), true);
+            await attempt("dibatalkan saat pemasangan dilanjutkan", (s, t) => s == SetupStep.Install && t.StartsWith("VM Control: memasang"), false);
+            Ok(qemu.IsRunning, "dibatalkan: VM tetap menyala");
+            var error = await attempt(null, (_, _) => false, false);
+            Ok(error == null && !SetupService.Needed(c) && cli.Enabled, "penyiapan selesai setelah " + (int)all.Elapsed.TotalSeconds + " detik: " + error?.Message);
+            if (error != null)
+                return;
+            Func<string, Task<string>> run = async s => { var r = await ssh.Run(s, 600); return (r.Out + r.Err).Trim(); };
+            Ok(await run("docker ps -aq; docker images -q") == "", "Docker kosong setelah penyiapan");
+            Console.WriteLine("      " + (await run("docker version -f '{{.Server.Version}}'; docker compose version --short; nproc; free -m | awk 'NR==2{print $2}'; df -h / | tail -1; sudo -n systemctl --failed --no-legend")).Replace("\n", " | "));
+            var up = await run("mkdir -p ~/uji && cd ~/uji && printf 'services:\\n  web:\\n    image: busybox\\n    restart: always\\n    command: sh -c \"echo HALO > /index.html; httpd -f -p 80 -h /\"\\n    ports: [\"8088:80\"]\\n' > compose.yaml && docker compose up -d 2>&1 && for i in $(seq 30); do curl -sf localhost:8088/index.html && break; sleep 2; done");
+            Ok(up.EndsWith("HALO"), "docker compose up -d berjalan: " + up.Replace("\n", " | "));
+
+            Ok(await qemu.Stop(_ => { }), "VM dimatikan dengan rapi");
+            await qemu.Start(_ => { });
+            Ok(!File.Exists(qemu.SeedIso) && !qemu.QemuArgs().Contains("cdrom"), "booting berikutnya tanpa ISO, dan ISO-nya sudah dihapus");
+            string again = "";
+            for (int i = 0; i < 30 && !again.EndsWith("HALO"); i++)
+            {
+                again = await run("curl -s localhost:8088/index.html");
+                await Task.Delay(2000);
+            }
+            Ok(again.EndsWith("HALO"), "container kembali berjalan setelah VM dinyalakan ulang");
+        }
+        finally
+        {
+            if (!await qemu.Stop(_ => { }))
+                await qemu.ForceStop(); // disk ini hanya untuk uji
+            ssh.Dispose();
+            Registry.CurrentUser.DeleteSubKeyTree(name, false);
+        }
+        // Disimpan jika ada yang gagal, supaya lognya bisa dibaca.
+        Console.WriteLine("      selesai setelah " + (int)all.Elapsed.TotalSeconds + " detik");
+    }
+
+    sealed class OnStep(Action<SetupStep, string> on) : IProgress<(SetupStep Step, string Text)>
+    {
+        public void Report((SetupStep Step, string Text) x) => on(x.Step, x.Text);
+    }
+}

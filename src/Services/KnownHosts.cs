@@ -21,6 +21,15 @@ public static class KnownHosts
 
     public static List<string> Types(string file, int port) => Entries(file, port).Select(f => f[1]).Distinct().ToList();
 
+    /// <summary>Hanya untuk VM baru, yang pasti memakai kunci lain.</summary>
+    public static void Forget(string file, int port)
+    {
+        if (!File.Exists(file))
+            return;
+        var keep = File.ReadAllLines(file).Where(l => !l.Split(' ')[0].Split(',').Contains(Host(port))).ToList();
+        File.WriteAllText(file, string.Concat(keep.Select(l => l + "\n")));
+    }
+
     /// <summary>Kunci pertama disimpan. Setelah itu hanya kunci yang sama yang diterima.</summary>
     public static bool Trust(string file, int port, byte[] key)
     {

@@ -17,7 +17,7 @@ namespace VmControl;
 /// <param name="CaCertificates">Sertifikat perusahaan yang dipercaya Windows, dalam PEM.</param>
 public record SeedOptions(string InstanceId, string User, string PublicKey, string Proxy, IReadOnlyList<string> CaCertificates);
 
-/// <summary>Cakram kecil yang dibaca cloud-init saat booting pertama: akun, kunci, proxy, sertifikat, dan pemasangan Docker.</summary>
+/// <summary>Cakram kecil yang dibaca cloud-init saat booting pertama: akun, kunci, proxy, sertifikat, dan skrip pemasangan Docker.</summary>
 public static class SeedIso
 {
     /// <summary>Alamat laptop ini dilihat dari dalam VM (jaringan "user" QEMU).</summary>
@@ -79,8 +79,7 @@ public static class SeedIso
                 ["ssh_authorized_keys"] = new[] { o.PublicKey } } },
             ["ssh_pwauth"] = false,
             ["disable_root"] = true,
-            ["write_files"] = files,
-            ["runcmd"] = new[] { new[] { Script } }
+            ["write_files"] = files
         };
         if (o.CaCertificates?.Count > 0)
             d["ca_certs"] = new Dictionary<string, object> { ["trusted"] = o.CaCertificates.Select(Pem).ToArray() };
@@ -113,12 +112,15 @@ public static class SeedIso
         return u.Scheme + "://" + (u.IsLoopback ? Host : u.IdnHost.Contains(':') ? "[" + u.IdnHost + "]" : u.IdnHost) + ":" + u.Port + "/";
     }
 
-    /// <summary>Boleh dijalankan ulang. Jaringan sering belum siap saat booting pertama, jadi tiap unduhan dicoba beberapa kali.</summary>
+    /// <summary>Dijalankan VM Control lewat SSH, dan boleh diulang. Jaringan sering belum siap saat booting pertama, jadi tiap unduhan dicoba beberapa kali.</summary>
     static string Install(string user) => $$"""
         #!/bin/bash
-        # Dibuat oleh VM Control. Keluarannya ada di /var/log/cloud-init-output.log dan di log booting.
+        # Dibuat oleh VM Control.
         set -euo pipefail
+        exec 9>/run/vmcontrol-siapkan.lock
+        flock 9 # skrip sebelumnya bisa masih berjalan setelah koneksinya putus
         [ -e {{Done}} ] && exit 0
+        timeout 900 cloud-init status --wait >/dev/null || true
         [ -r /etc/profile.d/vmcontrol-proxy.sh ] && . /etc/profile.d/vmcontrol-proxy.sh
         export DEBIAN_FRONTEND=noninteractive
         coba() {
@@ -131,6 +133,7 @@ public static class SeedIso
         }
         . /etc/os-release
         echo "VM Control: memasang Docker"
+        dpkg --configure -a # pemasangan sebelumnya bisa terputus
         install -m 0755 -d /etc/apt/keyrings
         coba curl -fsSL --connect-timeout 20 {{Components.DockerRepository}}/gpg -o /etc/apt/keyrings/docker.asc
         chmod 0644 /etc/apt/keyrings/docker.asc

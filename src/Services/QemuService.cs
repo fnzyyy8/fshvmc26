@@ -11,6 +11,10 @@ using System.Threading.Tasks;
 
 namespace VmControl;
 
+/// <param name="Limit">Booting pertama lebih lama daripada biasanya.</param>
+/// <param name="Prepare">Dipanggil tiap kali QEMU akan dijalankan.</param>
+public record FirstBoot(TimeSpan Limit, Action Prepare);
+
 /// <summary>Menyalakan, mematikan, dan menyimpan snapshot VM QEMU.</summary>
 public class QemuService
 {
@@ -25,7 +29,8 @@ public class QemuService
     public string QemuExe => Path.Combine(Cfg.QemuDir, "qemu", "qemu-system-x86_64.exe");
     public string QemuImg => Path.Combine(Cfg.QemuDir, "qemu", "qemu-img.exe");
     public string Disk => Path.Combine(Cfg.QemuDir, "vm", "ubuntu.qcow2");
-    /// <summary>Hanya ada selama penyiapan pertama.</summary>
+    /// <summary>Ada sejak sebelum disk dibuat sampai penyiapan selesai, supaya penyiapan yang terputus bisa dikenali.</summary>
+    public string SetupMarker => Path.Combine(Cfg.QemuDir, "vm", "penyiapan.belum-selesai");
     public string SeedIso => Path.Combine(Cfg.QemuDir, "vm", "penyiapan.iso");
     public string ConsoleLog => Path.Combine(Cfg.QemuDir, "vm", "console.log");
 
@@ -57,7 +62,7 @@ public class QemuService
             " -drive \"" + file(Disk) + ",if=virtio,cache=writeback,discard=unmap\"" +
             " -netdev \"user,id=n0," + string.Join(",", fwd.Select(f => "hostfwd=tcp:127.0.0.1:" + f)) + "\"" +
             " -device virtio-net-pci,netdev=n0 -display none -serial \"file:" + ConsoleLog.Replace(",", ",,") + "\"" +
-            (File.Exists(SeedIso) ? " -drive \"" + file(SeedIso) + ",media=cdrom,readonly=on\"" : "");
+            (File.Exists(SetupMarker) && File.Exists(SeedIso) ? " -drive \"" + file(SeedIso) + ",media=cdrom,readonly=on\"" : "");
     }
 
     public string ReadConsole(int maxBytes)
@@ -73,10 +78,23 @@ public class QemuService
         }
     }
 
+    /// <summary>QEMU memegang file ini selama VM menyala. Yang tertinggal dihapus saat VM dinyalakan lagi.</summary>
+    public void RemoveSeed()
+    {
+        try
+        {
+            if (!File.Exists(SetupMarker))
+                File.Delete(SeedIso);
+        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+    }
+
     public static bool HasPanic(string log) => log.Contains("Kernel panic - not syncing");
 
-    public async Task Start(Action<string> log, CancellationToken ct = default(CancellationToken))
+    public async Task Start(Action<string> log, CancellationToken ct = default(CancellationToken), FirstBoot first = null)
     {
+        var patience = first?.Limit ?? TimeSpan.FromMinutes(5);
         for (int attempt = 1; attempt <= 3; attempt++)
         {
             if (!IsRunning)
@@ -85,12 +103,15 @@ public class QemuService
                     throw new FileNotFoundException("QEMU tidak ditemukan: " + QemuExe);
                 if (!File.Exists(Disk))
                     throw new FileNotFoundException("Disk VM tidak ditemukan: " + Disk);
+                if (first == null && Directory.Exists(Path.GetDirectoryName(SeedIso)))
+                    RemoveSeed();
+                first?.Prepare();
                 log("Menyalakan VM (percobaan " + attempt + " dari 3)...");
                 // ShellExecute: VM tidak mewarisi pipa aplikasi ini dan tetap hidup saat aplikasi ditutup.
                 Process.Start(new ProcessStartInfo(QemuExe, QemuArgs()) { UseShellExecute = true, WindowStyle = ProcessWindowStyle.Hidden });
                 await Task.Delay(3000);
             }
-            var limit = DateTime.UtcNow.AddMinutes(5);
+            var limit = DateTime.UtcNow + patience;
             bool panic = false;
             while (DateTime.UtcNow < limit)
             {
@@ -108,7 +129,8 @@ public class QemuService
                     log("VM siap.");
                     return;
                 }
-                if (r.Err.Contains("Permission denied") || r.Err.Contains("HOST IDENTIFICATION"))
+                // Pada booting pertama, SSH bisa menjawab sebelum akunnya dibuat.
+                if (first == null && r.Err.Contains("Permission denied") || r.Err.Contains("HOST IDENTIFICATION"))
                     throw new Exception("SSH menolak koneksi: " + r.Message);
                 if (HasPanic(ReadConsole(200000)))
                 {
@@ -118,7 +140,7 @@ public class QemuService
                 await Task.Delay(2000);
             }
             if (!panic)
-                throw new Exception("VM menyala, tetapi SSH belum merespons setelah 5 menit. Lihat log booting.");
+                throw new Exception("VM menyala, tetapi SSH belum merespons setelah " + (int)patience.TotalMinutes + " menit. Lihat log booting.");
             log("Kernel panic saat booting. VM dihentikan untuk dicoba lagi.");
             await ForceStop();
         }
