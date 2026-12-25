@@ -138,7 +138,7 @@ static partial class Tests
             int n = 0;
             Func<FakeLaptop> fresh = () => new FakeLaptop(Path.Combine(dir, (++n).ToString()), root.CreateSubKey(n.ToString()));
             Func<FakeLaptop, bool> done = x => !SetupService.Needed(x.Config) && x.Cli.Enabled && x.DockerReady && File.ReadAllText(x.Qemu.Disk) == "UBUNTU+BESAR" + string.Concat(Enumerable.Repeat("|data VM", x.Launches))
-                && File.ReadAllText(Path.Combine(x.Config.QemuDir, "qemu", "share", "bios.bin")) == @"isi share\bios.bin" 
+                && File.ReadAllText(Path.Combine(x.Config.QemuDir, "qemu", "share", "bios.bin")) == @"isi share\bios.bin"
                 // Windows kadang meninggalkan salinan sebentar (PENYIAPAN.ISO.TMP.tmp) saat file dihapus. Sisa yang menetap tetap dianggap gagal.
                 && SpinWait.SpinUntil(() => Directory.GetFiles(Path.Combine(x.Config.QemuDir, "vm")).Length == 3, 15000);
 
@@ -154,7 +154,9 @@ static partial class Tests
 
             var before = File.ReadAllBytes(a.Qemu.Disk);
             Exception refused = null;
-            try { await a.Open().Run(new Steps(), default); } catch (Exception e) { refused = e; }
+            try
+            { await a.Open().Run(new Steps(), default); }
+            catch (Exception e) { refused = e; }
             Ok(refused != null && File.ReadAllBytes(a.Qemu.Disk).SequenceEqual(before) && a.Launches == 1, "VM yang sudah ada ditolak dan tidak tersentuh: " + refused?.Message);
 
             foreach (var step in Enum.GetValues<SetupStep>())
@@ -163,7 +165,9 @@ static partial class Tests
                 using (var stop = new CancellationTokenSource())
                 {
                     Exception e = null;
-                    try { await x.Open().Run(new Steps { On = at => { if (at == step) stop.Cancel(); } }, stop.Token); } catch (Exception y) { e = y; }
+                    try
+                    { await x.Open().Run(new Steps { On = at => { if (at == step) stop.Cancel(); } }, stop.Token); }
+                    catch (Exception y) { e = y; }
                     Ok(e is OperationCanceledException && SetupService.Needed(x.Config), "dihentikan di langkah " + step + ": masih perlu disiapkan (" + e?.GetType().Name + ")");
                 }
                 await x.Open().Run(new Steps(), default);
@@ -175,7 +179,9 @@ static partial class Tests
                 x = fresh();
                 x.Crash = step;
                 Exception f = null;
-                try { await x.Open().Run(new Steps(), default); } catch (Exception y) { f = y; }
+                try
+                { await x.Open().Run(new Steps(), default); }
+                catch (Exception y) { f = y; }
                 var iso = File.Exists(x.Qemu.SeedIso) ? File.ReadAllBytes(x.Qemu.SeedIso) : null;
                 bool booted = x.Running;
                 x.Running = false;
@@ -189,7 +195,9 @@ static partial class Tests
             s = b.Open();
             s.CheckLaptop = _ => Task.FromResult(new List<CheckResult> { new CheckResult("Disk", false, true, "Disk penuh."), new CheckResult("RAM", false, false, "RAM kecil.") });
             refused = null;
-            try { await s.Run(new Steps(), default); } catch (Exception e) { refused = e; }
+            try
+            { await s.Run(new Steps(), default); }
+            catch (Exception e) { refused = e; }
             Ok(refused != null && refused.Message.Contains("Disk penuh.") && b.Downloads == 0, "syarat yang tidak terpenuhi menghentikan penyiapan");
 
             foreach (var (code, expected) in new[] { (255, "VM berhenti di tengah pemasangan Docker"), (1, "Docker belum terpasang di VM") })
@@ -198,19 +206,25 @@ static partial class Tests
                 s = y.Open();
                 s.InVm = (_, _, _, _, _) => throw new ExitCodeException(code, "apa saja");
                 refused = null;
-                try { await s.Run(new Steps(), default); } catch (Exception e) { refused = e; }
+                try
+                { await s.Run(new Steps(), default); }
+                catch (Exception e) { refused = e; }
                 Ok(refused != null && refused.Message.StartsWith(expected), "kode keluar " + code + " dikenali dari angkanya, bukan kalimatnya: " + refused?.Message);
             }
 
             // Nomor instans baru membuat cloud-init mengulang booting pertama yang mati di tengah jalan.
             var c = fresh();
             c.Crash = SetupStep.Boot;
-            try { await c.Open().Run(new Steps(), default); } catch (IOException) { }
+            try
+            { await c.Open().Run(new Steps(), default); }
+            catch (IOException) { }
             Func<string> id = () => ReadSeed(c.Qemu.SeedIso).Meta.GetProperty("instance-id").GetString();
             var first = File.Exists(c.Qemu.SeedIso) ? id() : null;
             c.Running = false;
             c.Crash = SetupStep.Install;
-            try { await c.Open().Run(new Steps(), default); } catch (Exception x) when (x.InnerException is IOException) { }
+            try
+            { await c.Open().Run(new Steps(), default); }
+            catch (Exception x) when (x.InnerException is IOException) { }
             Ok(first != null && id() != first, "booting pertama yang terputus diulang dengan identitas baru");
 
             Ok(SetupService.Memory(32000) == 12288 && SetupService.Memory(16000) == 7680 && SetupService.Memory(3000) == 2048, "RAM VM paling banyak setengah RAM laptop dan 12 GB");

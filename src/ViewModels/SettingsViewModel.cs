@@ -1,10 +1,18 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
 namespace VmControl;
+
+/// <param name="Name">Ditulis dalam bahasanya sendiri, supaya dikenali dari bahasa mana pun.</param>
+public record LanguageChoice(Language Value, string Name)
+{
+    public static readonly LanguageChoice[] All = { new LanguageChoice(Language.Indonesian, "Indonesia"), new LanguageChoice(Language.English, "English") };
+}
 
 public partial class SettingsViewModel : PageViewModel
 {
@@ -39,9 +47,39 @@ public partial class SettingsViewModel : PageViewModel
 
     void RefreshTexts()
     {
+        OnPropertyChanged(nameof(Language));
         OnPropertyChanged(nameof(CpuHint));
         OnPropertyChanged(nameof(MemoryHint));
         OnPropertyChanged(nameof(DockerWarning));
+    }
+
+    public LanguageChoice[] Languages => LanguageChoice.All;
+
+    /// <summary>Langsung disimpan dan dipakai saat dipilih, tanpa tombol Simpan.</summary>
+    public LanguageChoice Language
+    {
+        get => Languages.First(l => l.Value == Lang.Current);
+        set
+        {
+            if (value == null || value.Value == Lang.Current)
+                return;
+            var old = app.Config.Language;
+            try
+            {
+                if (app.IsBusy)
+                    throw new InvalidOperationException(T.WaitForJob);
+                app.Config.Language = Lang.Code(value.Value);
+                app.Config.Save();
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is InvalidOperationException)
+            {
+                app.Config.Language = old;
+                app.StatusText = T.LanguageNotSaved(e.Message);
+                OnPropertyChanged();
+                return;
+            }
+            Lang.Use(value.Value); // semua halaman menyusun ulang teksnya, termasuk halaman ini
+        }
     }
 
     protected override void OnSelected() { if (IsSelected) _ = Load(); }

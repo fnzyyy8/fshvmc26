@@ -122,7 +122,9 @@ static partial class Tests
                 while (true)
                 {
                     TcpClient c;
-                    try { c = await l.AcceptTcpClientAsync(); } catch (Exception) { return; }
+                    try
+                    { c = await l.AcceptTcpClientAsync(); }
+                    catch (Exception) { return; }
                     _ = Task.Run(() => { using (c) try { Serve(c); } catch (IOException) { } });
                 }
             });
@@ -261,7 +263,9 @@ static partial class Tests
         Ok(Directory.GetFileSystemEntries(Path.GetDirectoryName(b)).Length == 2, "tidak ada file sementara tersisa");
         File.WriteAllText(b, "rusak");
         Exception e = null;
-        try { await ids.Create(b); } catch (Exception x) { e = x; }
+        try
+        { await ids.Create(b); }
+        catch (Exception x) { e = x; }
         Ok(e != null && File.ReadAllText(b) == "rusak", "kunci rusak dilaporkan, tidak diganti diam-diam: " + e?.Message);
     }
 

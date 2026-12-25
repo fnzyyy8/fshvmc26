@@ -63,7 +63,9 @@ static partial class Tests
                     stop.Cancel();
             });
             Exception error = null;
-            try { await new SetupService(c, ssh, qemu, cli, source).Run(live, stop.Token); } catch (Exception e) { error = e; }
+            try
+            { await new SetupService(c, ssh, qemu, cli, source).Run(live, stop.Token); }
+            catch (Exception e) { error = e; }
             if (what != null)
                 Ok(hit == 1 && error != null && SetupService.Needed(c) && !cli.Enabled, what + ": " + error?.Message);
             return error;

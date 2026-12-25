@@ -11,7 +11,7 @@ Berjalan sebagai akun Windows biasa. Akses root hanya berlaku di dalam VM.
 | VM | Status VM, terminal, aktivitas, log booting dan log Ubuntu. Tombol Portainer dan desktop Ubuntu hanya ada jika VM-nya memilikinya |
 | Konsol | Jalankan perintah di VM, bisa sebagai root |
 | Sistem | Layanan Ubuntu, pembaruan paket, dan pembersihan cache Docker |
-| Setelan | CPU, RAM, notifikasi, akses Docker, dan snapshot disk |
+| Setelan | CPU, RAM, bahasa, notifikasi, akses Docker, dan snapshot disk |
 
 Di halaman Proyek:
 
@@ -21,6 +21,12 @@ Di halaman Proyek:
 - Log berhenti mengikuti saat Anda menggulir ke atas, dan mengikuti lagi saat kembali ke bawah.
 - Password dan kunci di tab Info disamarkan berdasarkan nama variabelnya. Isi log tidak disamarkan.
 - Warna: hijau berjalan, kuning disiapkan atau bermasalah, abu-abu berhenti, merah berhenti karena error.
+
+## Bahasa
+
+Pilih **Indonesia** atau **English** di **Setelan** > **Bahasa**. Pilihannya langsung dipakai dan disimpan, tanpa menekan **Simpan pengaturan**. Selama ada pekerjaan yang berjalan, bahasa tidak bisa diganti.
+
+Pesan `[VM Control]` di terminal memakai bahasa yang sama. Keluaran Docker, log, dan nama container tidak diterjemahkan. Catatan yang sudah tertulis tetap dalam bahasa saat ditulis.
 
 ## VM yang dipakai
 
@@ -118,11 +124,13 @@ Butuh .NET 10 SDK (versinya dikunci di `global.json`). Tanpa admin, SDK dipasang
 | --- | --- |
 | `src/Program.cs` | Titik masuk: merangkai semuanya |
 | `src/Views/` | Tampilan dengan [WPF UI](https://github.com/lepoco/wpfui): satu file XAML untuk tiap halaman, jendela, dialog, dan ikon tray |
+| `src/Texts/` | Semua teks dalam dua bahasa: `id.json` dan `en.json` untuk aplikasi, `cli.*.json` untuk `docker.exe`. Memakai [Lepo.i18n](https://github.com/lepoco/i18n) |
 | `src/ViewModels/` | Isi dan tombol tiap halaman, tanpa kode tampilan |
 | `src/Models/` | Data: pengaturan, proyek, container, status VM |
 | `src/Services/` | Semua yang berhubungan dengan VM, tanpa kode tampilan |
 | `cli/` | `docker.exe`: meneruskan perintah ke VM Control. Disimpan di dalam `VMControl.exe` |
 | `tests/Tests.cs` | Tes service, tanpa VM dan ke VM |
+| `tests/LanguageTests.cs` | Kedua bahasa lengkap, dan tidak ada teks yang tertinggal di kode |
 | `tests/ViewModelTests.cs` | Tes isi dan tombol halaman, tanpa jendela |
 | `tests/CliTests.cs`, `tests/Cli*Tests.cs`, `tests/DockerExeTests.cs` | Tes perintah docker. `CliLiveTests.cs` berjalan ke VM |
 | `tests/Sync*Tests.cs`, `tests/TwoWay*Tests.cs`, `tests/RandomSyncTests.cs` | Tes sinkronisasi, termasuk urutan acak |
@@ -132,6 +140,8 @@ Butuh .NET 10 SDK (versinya dikunci di `global.json`). Tanpa admin, SDK dipasang
 | `.editorconfig` | Aturan format kode |
 | `Directory.Build.props` | Pengaturan bersama semua proyek |
 | `artifacts/`, `dist/` | Hasil build, tidak disimpan di Git |
+
+Teks baru untuk pengguna ditulis di `src/Texts/`, di kedua bahasa. `.\build.ps1 -Test` gagal jika salah satunya belum ada.
 
 Warna di XAML ditulis dengan `DynamicResource`, supaya ikut berubah saat tema Windows diganti antara terang dan gelap.
 

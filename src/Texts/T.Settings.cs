@@ -34,4 +34,6 @@ public static partial class T
     public static string AskRestoreSnapshot(string name) => Lang.Text([name]);
     public static string AskDeleteSnapshot(string name) => Lang.Text([name]);
     public static string PickSnapshot => Lang.Text();
+    public static string LanguageLabel => Lang.Text();
+    public static string LanguageNotSaved(string message) => Lang.Text([message]);
 }

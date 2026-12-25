@@ -53,7 +53,8 @@ static partial class Tests
                     var b = new TcpClient();
                     await b.ConnectAsync("127.0.0.1", target);
                     a.NoDelay = b.NoDelay = true;
-                    lock (open) { open.Add(a); open.Add(b); }
+                    lock (open)
+                    { open.Add(a); open.Add(b); }
                     _ = Copy(a, b);
                     _ = Copy(b, a);
                 }

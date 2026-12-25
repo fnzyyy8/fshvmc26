@@ -432,5 +432,7 @@
   "BadPublicKey": "Kunci publik VM tidak sah.",
   "BadCertificate": "Sertifikat tidak sah: {0}",
   "BadProxy": "Alamat proxy tidak dikenali: {0}. Bentuknya harus seperti http://proxy:8080.",
-  "ProxyLoginUnsupported": "Proxy yang meminta login belum didukung."
+  "ProxyLoginUnsupported": "Proxy yang meminta login belum didukung.",
+  "LanguageLabel": "Bahasa",
+  "LanguageNotSaved": "Bahasa gagal disimpan. {0}"
 }

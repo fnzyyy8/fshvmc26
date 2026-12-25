@@ -89,6 +89,20 @@ static partial class Tests
     static IEnumerable<DependencyObject> Descendants(DependencyObject x) =>
         Enumerable.Range(0, VisualTreeHelper.GetChildrenCount(x)).Select(i => VisualTreeHelper.GetChild(x, i)).SelectMany(c => Descendants(c).Prepend(c));
 
+    /// <summary>Tulisan tombol yang tidak muat, atau tombol yang keluar dari sisi kanan gambar.</summary>
+    static IEnumerable<string> Cut(FrameworkElement page)
+    {
+        foreach (var b in Descendants(page).OfType<Wpf.Ui.Controls.Button>().Where(b => b.ActualWidth > 0))
+            foreach (var t in Descendants(b).OfType<TextBlock>().Where(t => t.ActualWidth > 0 && t.Text.Any(char.IsLetter)))
+            {
+                var full = new TextBlock { Text = t.Text, FontFamily = t.FontFamily, FontSize = t.FontSize, FontWeight = t.FontWeight, FontStretch = t.FontStretch };
+                full.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                double right = b.TransformToAncestor(page).Transform(new Point(b.ActualWidth, 0)).X;
+                if (full.DesiredSize.Width > t.ActualWidth + 1 || right > page.ActualWidth + 1)
+                    yield return t.Text;
+            }
+    }
+
     /// <summary>Menggambar jendela dan halaman ke file, tanpa menampilkannya dan tanpa VM.</summary>
     static void RunPictures(string dir)
     {
@@ -101,6 +115,7 @@ static partial class Tests
             PresentationTraceSources.DataBindingSource.Listeners.Add(bindings);
             PresentationTraceSources.DataBindingSource.Switch.Level = SourceLevels.Error;
             var theme = "";
+            var cut = new List<string>();
             Action<string, FrameworkElement, double> draw = (name, page, width) =>
             {
                 // Warna tulisan dan latar biasanya berasal dari jendelanya.
@@ -110,11 +125,14 @@ static partial class Tests
                 x.Measure(new Size(width, double.PositiveInfinity));
                 x.Arrange(new Rect(0, 0, width, Math.Max(60, x.DesiredSize.Height)));
                 x.UpdateLayout();
+                x.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle); // lebar kolom tabel dihitung setelah tata letak pertama
+                x.UpdateLayout();
+                cut.AddRange(Cut(x).Select(t => theme + name + ": " + t));
                 var visual = new DrawingVisual();
                 using (var c = visual.RenderOpen())
                 {
                     c.DrawRectangle(Brushes.White, null, new Rect(x.RenderSize));
-                    c.DrawRectangle(new VisualBrush(x), null, new Rect(x.RenderSize));
+                    c.DrawRectangle(new VisualBrush(x) { ViewboxUnits = BrushMappingMode.Absolute, Viewbox = new Rect(x.RenderSize) }, null, new Rect(x.RenderSize)); // tanpa Viewbox, isi yang tergulir ikut dihitung dan gambarnya gepeng
                 }
                 var bitmap = new RenderTargetBitmap((int)x.RenderSize.Width, (int)x.RenderSize.Height, 96, 96, PixelFormats.Pbgra32);
                 bitmap.Render(visual);
@@ -148,36 +166,61 @@ static partial class Tests
             foreach (var look in new[] { Wpf.Ui.Appearance.ApplicationTheme.Light, Wpf.Ui.Appearance.ApplicationTheme.Dark })
             {
                 Look.Use(look);
-                theme = look == Wpf.Ui.Appearance.ApplicationTheme.Dark ? "gelap-" : "terang-";
+                var color = look == Wpf.Ui.Appearance.ApplicationTheme.Dark ? "gelap-" : "terang-";
                 var main = new MainViewModel(new AppState(config, new FakeDialogs()), new Autostart());
                 var window = new MainWindow(main);
                 Look.Use(look); // jendelanya sendiri mengikuti Windows
                 var body = (FrameworkElement)window.Content;
                 window.Content = null;
                 body.DataContext = main;
-                body.Height = 700;
                 var tabs = window.Tabs;
-                var header = (string)((TabItem)tabs.Items[0]).Header;
-                Lang.Use(Language.English);
-                window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
-                Ok(header == "Proyek" && (string)((TabItem)tabs.Items[0]).Header == "Projects", "menu berganti bahasa di jendela yang sama: " + ((TabItem)tabs.Items[0]).Header);
-                Lang.Use(Language.Indonesian);
-                window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
-                for (int i = 0; i < tabs.Items.Count; i++)
+                main.App.ShowStatus(S(new ContainerInfo { Name = "toko-web", Image = "nginx", State = "running", Status = "Up 2 hours", WorkingDir = p.VmDir }, new ContainerInfo { Name = "toko-db", Image = "mysql:8", State = "exited", Status = "Exited (1) 5 minutes ago", WorkingDir = p.VmDir }));
+                main.Settings.Load().GetAwaiter();
+                Action idle = () => window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                Func<string> header = () => (string)((TabItem)tabs.Items[0]).Header;
+                tabs.SelectedIndex = 4;
+                theme = "";
+                draw("dipakai.png", body, 1180);
+                var combo = (ComboBox)((FrameworkElement)((TabItem)tabs.Items[4]).Content).FindName("LanguageBox");
+                var before = header();
+                combo.SelectedItem = LanguageChoice.All[1];
+                idle();
+                Ok(before == "Proyek" && header() == "Projects" && AppConfig.Load(config.FilePath).Language == "en", "Setelan: pilihan bahasa mengganti menu di jendela yang sama: " + header());
+                var path = config.FilePath;
+                config.FilePath = Path.Combine(dir, "tidak-ada", "x.json");
+                combo.SelectedItem = LanguageChoice.All[0];
+                idle();
+                Ok(header() == "Projects" && Equals(combo.SelectedItem, LanguageChoice.All[1]), "Setelan: bahasa yang gagal disimpan kembali di layar");
+                config.FilePath = path;
+                main.App.StatusText = VmControl.T.Ready;
+                File.Delete(Path.Combine(dir, "dipakai.png"));
+                foreach (var language in new[] { Language.English, Language.Indonesian })
                 {
-                    tabs.SelectedIndex = i;
-                    draw("utama-" + i + ".png", body, 1180);
+                    main.Settings.Language = LanguageChoice.All[(int)language];
+                    idle();
+                    theme = Lang.Code(language) + "-" + color;
+                    foreach (var (width, height) in new[] { (1180, 760), (980, 560) })
+                    {
+                        body.Height = height - 32;
+                        for (int i = 0; i < tabs.Items.Count; i++)
+                        {
+                            tabs.SelectedIndex = i;
+                            idle();
+                            draw(new[] { "proyek", "vm", "konsol", "sistem", "setelan" }[i] + "-" + width + "x" + height + ".png", body, width);
+                        }
+                    }
+                    var ask = new AskWindow(VmControl.T.AskDeleteContainers("Toko"));
+                    var question = (FrameworkElement)ask.Content;
+                    ask.Content = null;
+                    draw("tanya.png", question, 480);
+                    var edit = new ProjectWindow(new ProjectEditViewModel(config, p, app.Dialogs));
+                    var form = (FrameworkElement)edit.Content;
+                    edit.Content = null;
+                    form.DataContext = edit.DataContext;
+                    draw("ubah.png", form, 640);
                 }
-                var ask = new AskWindow("Hapus container milik Toko? Data di volume tetap ada.");
-                var question = (FrameworkElement)ask.Content;
-                ask.Content = null;
-                draw("tanya.png", question, 480);
-                var edit = new ProjectWindow(new ProjectEditViewModel(config, p, app.Dialogs));
-                var form = (FrameworkElement)edit.Content;
-                edit.Content = null;
-                form.DataContext = edit.DataContext;
-                draw("ubah.png", form, 640);
             }
+            Ok(cut.Count == 0, "tidak ada tulisan tombol yang terpotong" + string.Concat(cut.Distinct().Select(t => "\n        " + t)));
             Ok(bindings.Text.Length == 0, "jendela dan halaman tergambar, semua binding menemukan datanya " + bindings.Text);
         });
     }

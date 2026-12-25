@@ -66,6 +66,7 @@ static partial class Tests
             await TwoWayView(app, ui, dir);
             await Jobs(app);
             SwitchLive(app);
+            await PickLanguage(app, path);
             app.Shutdown();
         }
         finally { Directory.Delete(dir, true); }
@@ -128,6 +129,52 @@ static partial class Tests
         var b = new ProjectEditViewModel(c, null, ui);
         b.BrowseCommand.Execute(null);
         Ok(b.Name == "Toko Saya" && b.VmDir == "/home/dev/toko-saya", "pilih folder mengisi nama dan folder VM");
+    }
+
+    static async Task PickLanguage(AppState app, string path)
+    {
+        using var reg = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\VMControlTes-bahasa");
+        try
+        {
+            var projects = new ProjectsViewModel(app);
+            var settings = new SettingsViewModel(app, new Autostart(Path.Combine(app.Config.DataDir, "uji.lnk")), new CliInstaller(Path.Combine(app.Config.DataDir, "bin2"), reg, () => null));
+            projects.SelectKey("p:Blog");
+            projects.SelectedTab = ProjectsViewModel.InfoTab;
+            projects.Log.Clear(() => VmControl.T.VmNotReady);
+            foreach (var line in new[] { "satu", "dua" })
+                projects.Log.Receive(projects.Log.Generation, line);
+            projects.Log.Flush();
+            LanguageChoice pick(string name) => settings.Languages.Single(x => x.Name == name);
+            Ok(settings.Languages.Select(x => x.Name).SequenceEqual(new[] { "Indonesia", "English" }) && settings.Language == pick("Indonesia"), "nama bahasa ditulis dalam bahasanya sendiri");
+
+            settings.Language = pick("English");
+            Ok(AppConfig.Load(path).Language == "en" && Lang.Current == Language.English && settings.Language == pick("English"), "bahasa langsung tersimpan dan dipakai");
+            Ok(projects.SelectedKey == "p:Blog" && projects.SelectedTab == ProjectsViewModel.InfoTab && projects.Log.Lines.Count == 2 && projects.Log.Note == "2 lines", "pilihan proyek, tab, dan log tidak berubah: " + projects.Log.Note);
+            settings.Language = null; // ComboBox mengirim null saat daftarnya disusun ulang
+            Ok(Lang.Current == Language.English, "pilihan kosong diabaikan");
+
+            var told = new List<string>();
+            settings.PropertyChanged += (s, e) => told.Add(e.PropertyName);
+            app.Config.FilePath = Path.Combine(path + "-tidak-ada", "config.json");
+            settings.Language = pick("Indonesia");
+            Ok(Lang.Current == Language.English && app.Config.Language == "en" && settings.Language == pick("English") && told.Contains("Language") && app.StatusText.StartsWith("Couldn't save the language."), "gagal disimpan: bahasa tetap yang lama: " + app.StatusText);
+            app.Config.FilePath = path;
+
+            var gate = new TaskCompletionSource();
+            var job = app.Run("uji", _ => gate.Task);
+            settings.Language = pick("Indonesia");
+            Ok(Lang.Current == Language.English && AppConfig.Load(path).Language == "en", "bahasa terkunci selama ada pekerjaan");
+            gate.SetResult();
+            await job;
+            settings.Language = pick("Indonesia");
+            Ok(Lang.Current == Language.Indonesian && AppConfig.Load(path).Language == "id" && app.StatusText == "Siap", "kembali ke Indonesia setelah pekerjaan selesai");
+        }
+        finally
+        {
+            app.Config.FilePath = path;
+            Lang.Use(Language.Indonesian);
+            Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(@"Software\VMControlTes-bahasa", false);
+        }
     }
 
     /// <summary>Semua yang sudah tampil berganti bahasa tanpa menunggu pengecekan status berikutnya.</summary>

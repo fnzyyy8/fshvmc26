@@ -432,5 +432,7 @@
   "BadPublicKey": "The VM public key is not valid.",
   "BadCertificate": "The certificate is not valid: {0}",
   "BadProxy": "The proxy address is not recognized: {0}. It should look like http://proxy:8080.",
-  "ProxyLoginUnsupported": "A proxy that asks for a login is not supported yet."
+  "ProxyLoginUnsupported": "A proxy that asks for a login is not supported yet.",
+  "LanguageLabel": "Language",
+  "LanguageNotSaved": "Couldn't save the language. {0}"
 }
