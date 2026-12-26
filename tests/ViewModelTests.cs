@@ -321,6 +321,12 @@ static partial class Tests
         app.RaiseRefreshed();
         Ok(row().Links.Single().Text == ":" + web.Port, "port database yang diisi manual juga tidak mendapat tombol");
         api.Ports = "";
+        api.Url = "http://localhost:" + web.Port + "/masuk";
+        app.RaiseRefreshed();
+        Ok(p.OpenLinks.Single().Url == api.Url && row().Links.Single().Url == api.Url, "Buka memakai alamat yang diisi pengguna: " + p.OpenLinks.Single().Url);
+        api.Url = "";
+        app.RaiseRefreshed();
+        Ok(p.OpenLinks.Single().Url == "http://localhost:" + web.Port + "/", "tanpa alamat: halaman pertama port web-nya");
         var same = p.Ports;
         app.RaiseRefreshed();
         Ok(ReferenceEquals(same, p.Ports), "daftar port yang sama tidak dibuat ulang, supaya teks yang dipilih tidak hilang");

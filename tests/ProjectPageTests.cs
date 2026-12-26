@@ -97,6 +97,12 @@ static partial class Tests
             page.EnableDockerCommand.Execute(null);
             Ok(cli.Enabled && !page.DockerCommandOff && page.ShowStartLine, "Aktifkan perintah docker: isinya berganti menjadi perintahnya");
             Ok(app.StatusText.Contains("terminal baru") || app.StatusText.Contains("docker lain"), "langkah berikutnya disebut: " + app.StatusText);
+            cli.Enabled = false; // seperti dimatikan lewat Setelan
+            page.Select(true);
+            Ok(page.DockerCommandOff, "membuka lagi halaman Proyek langsung mengikuti Setelan");
+            exe = new MemoryStream(new byte[] { 1 });
+            cli.Enabled = true;
+            page.Select(true);
             page.CopyStartCommand.Execute(null);
             Ok(ui.Copied == "docker compose up -d" && page.StartLine == ui.Copied, "Salin menyalin perintahnya: " + app.StatusText);
             page.Search = "x";

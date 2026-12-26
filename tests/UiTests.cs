@@ -788,7 +788,7 @@ static partial class Tests
             var window = Find<Button>(w.Bar).ToHashSet(); // kecilkan, besarkan, tutup: milik jendelanya
             Ok(Find<RadioButton>(w.Menu).All(b => b.IsEnabled), "menu tetap bisa dipakai selama proses berjalan");
             // Yang mengubah sesuatu terkunci di tiap halaman; membaca, terminal, dan pencarian tetap bisa.
-            var reads = new[] { "Terminal", "Shell", "Terminal VM", "Terminal root", "Portainer", "Desktop Ubuntu", "Salin", "Muat ulang" };
+            var reads = new[] { "Terminal", "Shell", "Terminal VM", "Terminal root", "Portainer", "Desktop Ubuntu", "Salin", "Muat ulang", "Lihat" };
             for (int i = 0; i < tabs.Items.Count; i++)
             {
                 main.SelectedPage = (Page)i;
@@ -804,8 +804,9 @@ static partial class Tests
             await Shot("lock.png");
             var start = DateTime.UtcNow;
             var pressing = Press(w.BtnCancel);
-            await Task.Delay(50);
-            Ok(!Clickable(w.BtnCancel), "Batal tidak bisa ditekan dua kali");
+            for (int i = 0; i < 200 && app.CancelCommand.CanExecute(null); i++) // penekanannya baru diproses setelah ini
+                await Task.Delay(10);
+            Ok(!app.CancelCommand.CanExecute(null) && !Clickable(w.BtnCancel), "Batal tidak bisa ditekan dua kali");
             await pressing;
             await job;
             await Task.Delay(100);

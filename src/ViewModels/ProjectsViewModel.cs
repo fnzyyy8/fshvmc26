@@ -173,7 +173,9 @@ public partial class ProjectsViewModel : PageViewModel
         return DockerPorts.Of(containers).Select(x => x.Port).Union(manual.Select(l => l.Key)).Order().Select(port =>
         {
             var problem = app.Ports.FirstOrDefault(x => x.Port == port)?.Problem;
-            var url = WebUrl(port) ?? (app.Web.Of(port) == WebKind.Other ? null : manual.FirstOrDefault(l => l.Key == port).Value);
+            // Alamat aplikasi bisa menunjuk halaman tertentu, jadi didahulukan.
+            bool own = Uri.TryCreate(p?.Url, UriKind.Absolute, out var address) && address.Port == port && app.Web.Of(port) != WebKind.Other;
+            var url = (own ? manual.FirstOrDefault(l => l.Key == port).Value : null) ?? WebUrl(port) ?? (app.Web.Of(port) == WebKind.Other ? null : manual.FirstOrDefault(l => l.Key == port).Value);
             return new PortRow("localhost:" + port, problem == null ? url : null, problem);
         }).ToList();
     }
@@ -341,7 +343,12 @@ public partial class ProjectsViewModel : PageViewModel
         return app.Status.Starting.Contains(p.Name) ? T.BeingPrepared(text) : T.CannotBeOpened(text);
     }
 
-    protected override void OnSelected() => LoadDetail();
+    protected override void OnSelected()
+    {
+        if (NoProjectsYet)
+            Refresh(); // perintah docker bisa baru diaktifkan atau dimatikan di Setelan
+        LoadDetail();
+    }
     partial void OnSelectedTabChanged(int value) { LoadDetail(); }
 
     void LoadDetail()

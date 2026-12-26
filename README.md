@@ -20,8 +20,10 @@ Keadaan Docker selalu tampil di atas, dengan satu tombol jika ada yang perlu dil
 Di halaman Proyek:
 
 - Memilih proyek menampilkan log gabungan semua container-nya. Memilih container menampilkan log container itu saja.
-- Tombol port, misalnya `:8000`, hanya muncul di sebelah proyek yang sedang berjalan, dan hanya untuk port yang menjawab sebagai halaman web. Semua port, termasuk database, ada di atas tab Log dan bisa disalin.
-- Tanda `!` merah berarti ada port yang tidak bisa dibuka, misalnya karena dipakai program lain. Penjelasannya ada di panel kanan.
+- Tombolnya mengikuti keadaan proyek: **Jalankan** jika berhenti, lalu **Buka**, **Stop**, dan **Restart** setelah berjalan. Jika Docker mati, satu tombol menyalakannya sekaligus menjalankan proyek itu.
+- Perintah lain ada di menu **⋯** di sampingnya: Terminal, Build ulang, Sinkronkan sekarang, Ubah proyek, folder dependensi dan cadangan, serta yang berisiko (merah). Tombol redup menyebut alasannya saat ditunjuk.
+- Tombol port, misalnya `:8000`, hanya muncul di sebelah proyek yang sedang berjalan, dan hanya untuk port yang menjawab sebagai halaman web. Port lain, misalnya database, tampil di atas tab Log dan bisa disalin.
+- Tanda `!` merah berarti ada port yang tidak bisa dibuka, misalnya karena dipakai program lain. Penjelasannya ada di panel kanan. Jika lebih dari satu, tekan **Lihat**.
 - Log berhenti mengikuti saat Anda menggulir ke atas, dan mengikuti lagi saat kembali ke bawah.
 - Password dan kunci di tab Info disamarkan berdasarkan nama variabelnya. Isi log tidak disamarkan.
 - Warna: hijau berjalan, kuning disiapkan atau bermasalah, abu-abu berhenti, merah berhenti karena error.
