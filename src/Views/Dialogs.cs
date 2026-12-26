@@ -9,11 +9,11 @@ public class Dialogs : IDialogs
 {
     /// <summary>Diisi setelah jendela utama dibuat.</summary>
     public Window Owner;
-    public Action<string> OnNotify;
+    public Action<string, bool> OnNotify;
 
     public bool Ask(string question) => new AskWindow(question).ShowOver(Owner);
 
-    public void Notify(string message) => OnNotify?.Invoke(message);
+    public void Notify(string message, bool good = false) => OnNotify?.Invoke(message, good);
 
     public string PickFolder(string start)
     {

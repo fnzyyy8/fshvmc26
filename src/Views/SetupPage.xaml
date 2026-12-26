@@ -1,0 +1,78 @@
+<UserControl x:Class="VmControl.SetupPage" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:v="clr-namespace:VmControl" xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
+  <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+    <StackPanel MaxWidth="720" HorizontalAlignment="Left">
+      <DockPanel Width="720" Margin="0,0,0,12">
+        <ComboBox x:Name="SetupLanguage" DockPanel.Dock="Right" ItemsSource="{Binding Settings.Languages}" SelectedItem="{Binding Settings.Language}" IsEnabled="{Binding IsIdle}"
+                  DisplayMemberPath="Name" Width="140" AutomationProperties.Name="{v:Text LanguageLabel}"/>
+        <TextBlock Text="{v:Text SetupTitle}" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center"/>
+      </DockPanel>
+      <Border Style="{DynamicResource Card}">
+        <StackPanel>
+          <TextBlock Text="{Binding MissingDisk}" Style="{DynamicResource Trouble}" Margin="0,0,0,14" Visibility="{Binding MissingDisk, Converter={StaticResource ShowText}}"/>
+          <StackPanel Visibility="{Binding IsFresh, Converter={StaticResource Show}}">
+            <TextBlock Text="{v:Text SetupIntro}" TextWrapping="Wrap"/>
+            <TextBlock Text="{v:Text SetupFacts}" Style="{DynamicResource Hint}" LineHeight="24" Margin="0,12,0,0"/>
+          </StackPanel>
+          <TextBlock Text="{v:Text SetupUnfinished}" TextWrapping="Wrap" Visibility="{Binding IsUnfinished, Converter={StaticResource Show}}"/>
+          <TextBox x:Name="ProblemText" Text="{Binding Problem, Mode=OneWay}" Style="{DynamicResource Plain}" FontSize="14" Foreground="{DynamicResource SystemFillColorCriticalBrush}" Margin="0,0,0,4"
+                   Visibility="{Binding Problem, Converter={StaticResource ShowText}}"/>
+          <TextBlock x:Name="WarningText" Text="{Binding Warning}" TextWrapping="Wrap" Foreground="{DynamicResource SystemFillColorCautionBrush}" Margin="0,0,0,4"
+                     Visibility="{Binding Warning, Converter={StaticResource ShowText}}"/>
+          <StackPanel Visibility="{Binding IsDone, Converter={StaticResource Show}}">
+            <TextBlock Text="{v:Text DockerIsReady}" Style="{DynamicResource H}"/>
+            <TextBlock Text="{v:Text SetupDoneHint}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+            <DockPanel HorizontalAlignment="Left">
+              <ui:Button Command="{Binding CopyStartCommand}" DockPanel.Dock="Right" Margin="12,0,0,0" Content="{v:Text Copy}"/>
+              <TextBox Text="{Binding StartLine, Mode=OneWay}" Style="{DynamicResource Plain}" FontFamily="Consolas" VerticalAlignment="Center"/>
+            </DockPanel>
+            <ui:Button x:Name="BtnFinish" Command="{Binding FinishCommand}" Style="{DynamicResource Primary}" Margin="0,18,0,0" Content="{v:Text Finish}"/>
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Margin="0,14,0,0" Visibility="{Binding ShowRun, Converter={StaticResource Show}}">
+            <ui:Button x:Name="BtnSetup" Command="{Binding RunCommand}" Style="{DynamicResource Primary}" Content="{Binding RunText}"/>
+            <ui:Button Command="{Binding App.ToggleDetailsCommand}" Content="{Binding DetailsText}" Visibility="{Binding App.HasDetails, Converter={StaticResource Show}}"/>
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Margin="0,8,0,4" Visibility="{Binding IsRunning, Converter={StaticResource Show}}">
+            <ui:Button Command="{Binding App.ToggleDetailsCommand}" Content="{Binding DetailsText}"/>
+            <ui:Button x:Name="BtnStopSetup" Command="{Binding App.CancelCommand}" Content="{v:Text CancelJob}"/>
+          </StackPanel>
+          <ItemsControl ItemsSource="{Binding Rows}" Focusable="False" Margin="0,8,0,0" Visibility="{Binding ShowRows, Converter={StaticResource Show}}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <DockPanel MinHeight="32">
+                  <ui:SymbolIcon x:Name="icon" Symbol="Circle16" FontSize="16" Width="16" Margin="0,0,12,0" VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                  <TextBlock DockPanel.Dock="Right" Text="{Binding Note}" Style="{DynamicResource Hint}" Margin="12,0,0,0" VerticalAlignment="Center"/>
+                  <TextBlock x:Name="title" Text="{Binding Title}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                </DockPanel>
+                <DataTemplate.Triggers>
+                  <DataTrigger Binding="{Binding State}" Value="Waiting">
+                    <Setter TargetName="title" Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}"/>
+                  </DataTrigger>
+                  <DataTrigger Binding="{Binding State}" Value="Now">
+                    <Setter TargetName="icon" Property="Filled" Value="True"/>
+                    <Setter TargetName="icon" Property="Foreground" Value="{DynamicResource AccentFillColorDefaultBrush}"/>
+                    <Setter TargetName="title" Property="FontWeight" Value="SemiBold"/>
+                  </DataTrigger>
+                  <DataTrigger Binding="{Binding State}" Value="Done">
+                    <Setter TargetName="icon" Property="Symbol" Value="Checkmark16"/>
+                    <Setter TargetName="icon" Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}"/>
+                  </DataTrigger>
+                  <DataTrigger Binding="{Binding State}" Value="Failed">
+                    <Setter TargetName="icon" Property="Symbol" Value="ErrorCircle16"/>
+                    <Setter TargetName="icon" Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}"/>
+                    <Setter TargetName="title" Property="FontWeight" Value="SemiBold"/>
+                  </DataTrigger>
+                  <DataTrigger Binding="{Binding State}" Value="Paused">
+                    <Setter TargetName="icon" Property="Symbol" Value="Pause16"/>
+                    <Setter TargetName="icon" Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
+                    <Setter TargetName="title" Property="FontWeight" Value="SemiBold"/>
+                  </DataTrigger>
+                </DataTemplate.Triggers>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

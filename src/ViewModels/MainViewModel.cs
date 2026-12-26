@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -9,7 +10,7 @@ using CommunityToolkit.Mvvm.Input;
 namespace VmControl;
 
 /// <summary>Urutannya sama dengan isi Tabs di MainWindow.</summary>
-public enum Page { Projects, Settings, Vm, Console, System }
+public enum Page { Projects, Settings, Vm, Console, System, Setup }
 
 /// <summary>Jendela utama: judul status, tombol daya, menu, dan pemantauan berkala.</summary>
 public partial class MainViewModel : ObservableObject
@@ -26,6 +27,15 @@ public partial class MainViewModel : ObservableObject
     public ConsoleViewModel Console { get; }
     public SystemViewModel System { get; }
     public SettingsViewModel Settings { get; }
+    /// <summary>null jika VM-nya sudah ada.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(SetupMode), nameof(NormalMode), nameof(NeedsSetup), nameof(ShowBar))] public partial SetupViewModel Setup { get; private set; }
+    /// <summary>Menu hanya berisi Siapkan.</summary>
+    public bool SetupMode => Setup != null;
+    public bool NormalMode => !SetupMode;
+    /// <summary>VM belum ada atau setengah jadi, jadi tidak boleh dinyalakan, dimatikan, atau diisi dari luar penyiapan.</summary>
+    public bool NeedsSetup => Setup != null && !Setup.IsDone;
+    /// <summary>Selama penyiapan, kemajuan dan tombol Batal ada di halamannya.</summary>
+    public bool ShowBar => Setup == null || !Setup.IsRunning;
 
     public MainViewModel(AppState app, Autostart autostart)
     {
@@ -36,8 +46,13 @@ public partial class MainViewModel : ObservableObject
         Console = new ConsoleViewModel(app);
         System = new SystemViewModel(app, Console);
         Settings = new SettingsViewModel(app, autostart, installer);
-        pages = new PageViewModel[] { Projects, Settings, Vm, Console, System }; // urutan sama dengan Page
-        pages[0].Select(true);
+        if (SetupService.Needed(app.Config))
+            Setup = CreateSetup();
+        pages = new PageViewModel[] { Projects, Settings, Vm, Console, System, Setup }; // urutan sama dengan Page
+        if (SetupMode)
+            SelectedPage = Page.Setup;
+        else
+            pages[0].Select(true);
         Console.Opened += () => SelectedPage = Page.Console;
         app.Refreshed += Refresh;
         app.LockWhileBusy(StartCommand, StopCommand, RestartCommand, RunHeadCommand);
@@ -49,6 +64,32 @@ public partial class MainViewModel : ObservableObject
     public string HeadText => Head.Action switch { HeadAction.TurnOn => T.TurnOn, HeadAction.Restart => T.TurnOnAgain, HeadAction.Look => T.Look, _ => "" };
     /// <summary>Menu berisi Matikan. Jika tidak, berisi Nyalakan.</summary>
     [ObservableProperty] public partial bool CanTurnOff { get; private set; }
+
+    // ---------- penyiapan ----------
+
+    SetupViewModel CreateSetup()
+    {
+        var service = new SetupService(App.Config, App.Ssh, App.Qemu, installer, Path.Combine(AppContext.BaseDirectory, "qemu"));
+        // Di thread lain: menyalin dan memeriksa file besar tidak boleh membekukan jendela.
+        var setup = new SetupViewModel(App, (progress, ct) => Task.Run(() => service.Run(progress, ct))) { Settings = Settings };
+        setup.Finished += CloseSetup;
+        setup.PropertyChanged += (s, e) =>
+        {
+            if (e.PropertyName != nameof(SetupViewModel.State))
+                return;
+            OnPropertyChanged(nameof(NeedsSetup));
+            OnPropertyChanged(nameof(ShowBar));
+            Refresh();
+        };
+        return setup;
+    }
+
+    void CloseSetup()
+    {
+        SelectedPage = Page.Projects;
+        Setup = null;
+        Refresh();
+    }
 
     // ---------- menu ----------
 
@@ -76,7 +117,13 @@ public partial class MainViewModel : ObservableObject
 
     void Refresh()
     {
-        Head = StatusHead.Of(App.Status, App.Loaded, App.WasOk, App.Power, App.Config.Projects);
+        // Folder VM yang tadinya hilang sudah dikembalikan.
+        if (NeedsSetup && !Setup.IsRunning && !SetupService.Needed(App.Config))
+        {
+            CloseSetup();
+            return;
+        }
+        Head = NeedsSetup ? StatusHead.Of(Setup.State) : StatusHead.Of(App.Status, App.Loaded, App.WasOk, App.Power, App.Config.Projects);
         CanTurnOff = App.Loaded && App.Status.VmRunning;
         OnPropertyChanged(nameof(HeadText)); // bahasa bisa berganti tanpa mengubah tombolnya
         foreach (var command in new IRelayCommand[] { StartCommand, StopCommand, RestartCommand, RunHeadCommand })
@@ -85,7 +132,7 @@ public partial class MainViewModel : ObservableObject
 
     // ---------- daya ----------
 
-    bool Ready() => App.IsIdle && App.Loaded;
+    bool Ready() => App.IsIdle && App.Loaded && !NeedsSetup;
     bool IsOn() => Ready() && App.Status.VmRunning;
 
     bool CanHead() => Head.Action switch { HeadAction.None => false, HeadAction.Restart => IsOn(), _ => Ready() };
@@ -229,7 +276,9 @@ public partial class MainViewModel : ObservableObject
     {
         while (!App.Quitting)
         {
-            if (!App.IsBusy)
+            if (NeedsSetup)
+                App.RaiseRefreshed(); // belum ada VM yang bisa dipantau
+            else if (!App.IsBusy)
                 try
                 {
                     await App.Refresh(true);
@@ -242,7 +291,7 @@ public partial class MainViewModel : ObservableObject
     /// <summary>Mengirim perubahan file proyek yang disinkronkan otomatis.</summary>
     async void Pump()
     {
-        if (!App.Status.SshOk || pumping)
+        if (!App.Status.SshOk || pumping || NeedsSetup)
             return;
         pumping = true;
         bool failed = false;

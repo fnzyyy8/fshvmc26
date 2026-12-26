@@ -47,6 +47,7 @@ public partial class VmViewModel : PageViewModel
     {
         foreach (var l in LogSources)
             l.RefreshName();
+        OnPropertyChanged(nameof(HasExtras)); // berubah saat VM baru selesai disiapkan
         var s = app.Status;
         Tiles = new List<Tile> {
             new Tile("VM", s.VmRunning ? s.Panic ? T.Crashed : T.On : T.Off, s.VmRunning ? s.Panic ? Health.Bad : Health.Ok : Health.Off),

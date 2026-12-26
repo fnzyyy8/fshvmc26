@@ -1,7 +1,7 @@
 # Rancangan: pengalaman pengguna dan tampilan VM Control
 
 Tanggal: 26 Desember 2026
-Status: disetujui 26 Desember 2026, termasuk pilihan bahasa. Pilihan bahasa (T0), kerangka (T1), dan halaman Proyek (T2) sudah dibuat, sisanya belum. Langkah rincinya ada di [rencana-tampilan.md](rencana-tampilan.md).
+Status: disetujui 26 Desember 2026, termasuk pilihan bahasa. Pilihan bahasa (T0), kerangka (T1), halaman Proyek (T2), dan halaman Siapkan (T4) sudah dibuat, sisanya belum. Langkah rincinya ada di [rencana-tampilan.md](rencana-tampilan.md).
 Dibuat di atas tampilan WPF UI (branch `tampilan-wpf-ui`). Urutan kerja keseluruhan ada di [peta-jalan.md](peta-jalan.md).
 
 Tanda **[usulan]** berarti usulan penulis rancangan. Semuanya ikut disetujui bersama rancangan ini.
@@ -202,6 +202,13 @@ Hanya tampil jika `SetupService.Needed`. Selama itu, menu hanya berisi **Siapkan
 > **Docker siap dipakai.** Buka terminal **baru** di folder proyek, lalu jalankan `docker compose up -d`. **[Salin]** **[Buka Panduan]** **[Selesai]**
 
 **Selesai** membuka halaman Proyek. Setelah itu halaman Siapkan tidak muncul lagi.
+
+Catatan pembuatan (26 Desember 2026):
+
+- Pesan dan tombol ada di atas daftar langkah, supaya **Coba lagi** tetap terlihat di jendela terkecil saat rincian terbuka.
+- **Buka Panduan** menyusul bersama halaman Panduan.
+- Jika sudah ada proyek di daftar tetapi disknya tidak ditemukan, halaman ini menyebut folder yang dicari. Begitu foldernya dikembalikan, halamannya tertutup sendiri.
+- Setelah **Batal**, VM yang sudah menyala dibiarkan menyala supaya bisa dilanjutkan.
 
 ## 7. Halaman Panduan (Task 5.2)
 

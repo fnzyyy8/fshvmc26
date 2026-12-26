@@ -38,7 +38,7 @@ public class TrayIcon : IDisposable
             power.Text = main.CanTurnOff ? T.TurnOffDocker : T.TurnOnDocker;
             exit.Text = T.QuitKeepDocker;
             exit.Enabled = !main.App.IsBusy && window.OwnedWindows.Count == 0;
-            power.Enabled = exit.Enabled && main.App.Loaded;
+            power.Enabled = exit.Enabled && main.App.Loaded && !main.NeedsSetup;
         };
         icon.ContextMenuStrip = m;
         icon.DoubleClick += (s, e) => window.Open();
@@ -52,7 +52,7 @@ public class TrayIcon : IDisposable
         };
     }
 
-    public void Warn(string message) => icon.ShowBalloonTip(10000, "VM Control", message, WF.ToolTipIcon.Warning);
+    public void Tell(string message, bool good) => icon.ShowBalloonTip(10000, "VM Control", message, good ? WF.ToolTipIcon.Info : WF.ToolTipIcon.Warning);
 
     public void Dispose()
     {

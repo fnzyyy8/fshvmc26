@@ -37,15 +37,17 @@ static partial class Tests
         SshClient ssh = null;
         QemuService qemu = null;
         CliInstaller cli = null;
+        AppState app = null;
+        SetupViewModel page = null;
         // Tiap percobaan membuka "aplikasi" baru, seperti setelah ditutup.
         Func<string, Func<SetupStep, string, bool>, bool, Task<Exception>> attempt = async (what, at, kill) =>
         {
-            ssh?.Dispose();
+            app?.Shutdown();
             c = AppConfig.Load(path);
-            ssh = new SshClient(c);
-            qemu = new QemuService(c, ssh);
+            app = new AppState(c, new FakeDialogs());
+            ssh = app.Ssh;
+            qemu = app.Qemu;
             cli = new CliInstaller(Path.Combine(dir, "bin"), registry, () => new MemoryStream(new byte[] { 1 }));
-            using var stop = new CancellationTokenSource();
             int hit = 0;
             SetupStep? step = null;
             var live = new OnStep((s, text) =>
@@ -60,12 +62,22 @@ static partial class Tests
                 if (kill)
                     _ = qemu.ForceStop();
                 else
-                    stop.Cancel();
+                    app.CancelCommand.Execute(null);
             });
-            Exception error = null;
+            // Lewat halaman Siapkan yang asli, seperti saat tombolnya ditekan.
+            var service = new SetupService(c, ssh, qemu, cli, source);
+            page = new SetupViewModel(app, (p, ct) => Task.Run(() => service.Run(new OnStep((s, text) => { p.Report((s, text)); live.Report((s, text)); }), ct)));
+            var expected = File.Exists(qemu.SetupMarker) ? SetupState.Unfinished : page.State;
+            Ok(page.State == expected && page.RunCommand.CanExecute(null), "halaman dibuka lagi: " + page.State + ", tombol " + page.RunText);
+            await page.RunCommand.ExecuteAsync(null);
+            Exception error = page.State switch { SetupState.Done => null, SetupState.Failed => new Exception(page.Problem), _ => new OperationCanceledException(app.StatusText) };
+            Console.WriteLine("      " + string.Join(", ", page.Rows.Select(r => r.Title + " " + r.State)));
+            Ok(error is not OperationCanceledException == kill || error == null, "halamannya membedakan gagal dan dibatalkan: " + page.State);
+            string refused = null;
             try
-            { await new SetupService(c, ssh, qemu, cli, source).Run(live, stop.Token); }
-            catch (Exception e) { error = e; }
+            { await app.EnsureVm(_ => { }, default); }
+            catch (InvalidOperationException e) { refused = e.Message; }
+            Ok(error == null ? refused == null : refused == VmControl.T.SetupFirst, "perintah docker dari terminal: " + (refused ?? "diterima"));
             if (what != null)
                 Ok(hit == 1 && error != null && SetupService.Needed(c) && !cli.Enabled, what + ": " + error?.Message);
             return error;
@@ -106,7 +118,7 @@ static partial class Tests
         {
             if (!await qemu.Stop(_ => { }))
                 await qemu.ForceStop(); // disk ini hanya untuk uji
-            ssh.Dispose();
+            app.Shutdown();
             Registry.CurrentUser.DeleteSubKeyTree(name, false);
         }
         // Disimpan jika ada yang gagal, supaya lognya bisa dibaca.

@@ -10,7 +10,7 @@
 
 **Spec:** [rancangan-tampilan.md](rancangan-tampilan.md), disetujui 26 Desember 2026.
 
-Status per 26 Desember 2026: Task 1 sampai 10 (dua bahasa, menu, status, penguncian, dan halaman Proyek) selesai di branch lokal `tampilan-dua-bahasa`, belum dipasang. Task 11 dan seterusnya belum dimulai.
+Status per 26 Desember 2026: Task 1 sampai 11 (dua bahasa, menu, status, penguncian, halaman Proyek, dan halaman Siapkan) selesai di branch lokal `tampilan-dua-bahasa`, belum dipasang. Task 12 dan seterusnya belum dimulai.
 
 | Kelompok | Task | Langkah di rancangan |
 | --- | --- | --- |
@@ -326,16 +326,16 @@ public partial class SetupViewModel : PageViewModel
 // Page ditambah Setup
 ```
 
-- [ ] **Step 1: Tes yang gagal**, dengan `run` palsu:
+- [x] **Step 1: Tes yang gagal**, dengan `run` palsu:
   - Tujuh baris sesuai tabel langkah bagian 6 rancangan; `Disk` dan `Identity` berbagi satu baris.
   - Laporan `Boot` membuat baris sebelumnya `Done` dan baris itu `Now`. `Download` menampilkan persen.
   - Gagal: baris itu `Failed`, `Problem` berisi pesan utuh, dan baris sebelumnya tetap `Done`.
   - Dibatalkan: `Unfinished` dan baris itu `Paused`. Aplikasi dibuka lagi dengan `SetupMarker` atau file `*.sebagian` di cache: juga `Unfinished`.
   - Berhasil: `Done`, notifikasi terkirim jika jendela tersembunyi, dan `FinishCommand` memilih Proyek.
-- [ ] **Step 2: Tes yang gagal** untuk kerangka: selama `Needed`, menu hanya Siapkan (dan Panduan setelah Task 14). Setelah selesai, Siapkan hilang tanpa membuka ulang aplikasi. Pada VM yang sudah ada, halamannya tidak pernah dibuat.
-- [ ] **Step 3: Tes yang gagal** untuk Review Focus 1 dan 2: `EnsureVm` saat `Needed` melempar "Docker belum disiapkan. Buka VM Control, lalu tekan Siapkan." tanpa menjalankan QEMU; saat penyiapan berjalan pesannya "Docker sedang disiapkan. Tunggu sampai selesai, lalu ulangi perintahnya." Jika `Config.Projects` tidak kosong tetapi disknya tidak ada, `MissingDisk` menyebut `QemuDir` dan sarannya memeriksa folder itu dulu.
-- [ ] **Step 4: Implementasikan.** Pekerjaan dijalankan lewat `App.Run` dengan `App.Power = PowerPhase.Starting`. `Progress` meneruskan ke `App.OnUi`. Sumber QEMU: `Path.Combine(AppContext.BaseDirectory, "qemu")`, diisi installer di Task 4.7. Kalimat layar persis seperti bagian 6 rancangan. Pilihan bahasa di kanan atas memakai properti Setelan.
-- [ ] **Step 5:** Unit dan Gambar lulus (kelima keadaan, dua bahasa). Jalankan `Tests.exe siap <folder baru>` sampai `SEMUA LULUS`. Centang 4.6. Commit: `Tambah halaman Siapkan`
+- [x] **Step 2: Tes yang gagal** untuk kerangka: selama `Needed`, menu hanya Siapkan (dan Panduan setelah Task 14). Setelah selesai, Siapkan hilang tanpa membuka ulang aplikasi. Pada VM yang sudah ada, halamannya tidak pernah dibuat.
+- [x] **Step 3: Tes yang gagal** untuk Review Focus 1 dan 2: `EnsureVm` saat `Needed` melempar "Docker belum disiapkan. Buka VM Control, lalu tekan Siapkan." tanpa menjalankan QEMU; saat penyiapan berjalan pesannya "Docker sedang disiapkan. Tunggu sampai selesai, lalu ulangi perintahnya." Jika `Config.Projects` tidak kosong tetapi disknya tidak ada, `MissingDisk` menyebut `QemuDir` dan sarannya memeriksa folder itu dulu.
+- [x] **Step 4: Implementasikan.** Pekerjaan dijalankan lewat `App.Run` dengan `App.Power = PowerPhase.Starting`. `Progress` meneruskan ke `App.OnUi`. Sumber QEMU: `Path.Combine(AppContext.BaseDirectory, "qemu")`, diisi installer di Task 4.7. Kalimat layar persis seperti bagian 6 rancangan. Pilihan bahasa di kanan atas memakai properti Setelan.
+- [x] **Step 5:** Unit dan Gambar lulus (kelima keadaan, dua bahasa). Jalankan `Tests.exe siap <folder baru>` sampai `SEMUA LULUS`. Centang 4.6. Commit: `Tambah halaman Siapkan`
 
 ---
 

@@ -3,7 +3,7 @@ using System.Linq;
 
 namespace VmControl;
 
-public enum DockerState { Unknown, Off, Starting, Stopping, Ready, Attention, DockerDown, Lost, Crashed }
+public enum DockerState { NotSetUp, SettingUp, Unknown, Off, Starting, Stopping, Ready, Attention, DockerDown, Lost, Crashed }
 
 /// <summary>Tombol di samping judul. Paling banyak satu, sesuai keadaan.</summary>
 public enum HeadAction { None, TurnOn, Look, Restart }
@@ -38,6 +38,11 @@ public record StatusHead(DockerState State, Health Health, string Title, string 
         int n = s.Containers.Count(c => c.Running);
         return new(DockerState.Ready, Health.Ok, T.DockerReady, n == 0 ? T.NothingRunning : T.RunningCount(n), HeadAction.None, null);
     }
+
+    /// <summary>Selama halaman Siapkan belum selesai. Tombolnya ada di halaman itu.</summary>
+    public static StatusHead Of(SetupState setup) => setup == SetupState.Running
+        ? new(DockerState.SettingUp, Health.Warn, T.DockerSettingUp, T.DockerSettingUpHint, HeadAction.None, null)
+        : new(DockerState.NotSetUp, Health.Off, T.DockerNotSetUp, setup switch { SetupState.Failed => T.DockerFailedHint, SetupState.Unfinished => T.DockerUnfinishedHint, _ => T.DockerNotSetUpHint }, HeadAction.None, null);
 
     static StatusHead Starting() => new(DockerState.Starting, Health.Warn, T.DockerStarting, T.DockerStartingHint, HeadAction.None, null);
 

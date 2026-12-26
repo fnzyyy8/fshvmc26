@@ -29,6 +29,7 @@ static partial class Tests
             await ViewModels();
             await ShellSuite();
             await ProjectPage();
+            await SetupPageSuite();
             await Cli();
             await EventGathering();
             await WebPorts();
@@ -38,6 +39,7 @@ static partial class Tests
         {
             await ShellSuite();
             await ProjectPage();
+            await SetupPageSuite();
         }
         else if (a[0] == "bahasa")
             Languages();

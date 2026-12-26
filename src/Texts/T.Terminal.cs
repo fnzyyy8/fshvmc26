@@ -25,4 +25,6 @@ public static partial class T
     public static string WaitingForAnswer(int count) => Lang.Text([count]);
     public static string NotSynced(int count, string files) => Lang.Text([count, files]);
     public static string UnknownReply => Lang.Text();
+    public static string SetupFirst => Lang.Text();
+    public static string SetupRunning => Lang.Text();
 }

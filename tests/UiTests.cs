@@ -87,6 +87,10 @@ static partial class Tests
         }
     }
 
+    /// <summary>Tombol menu, juga sebelum jendelanya digambar.</summary>
+    static IEnumerable<DependencyObject> LogicalButtons(FrameworkElement x) =>
+        LogicalTreeHelper.GetChildren(x).OfType<FrameworkElement>().SelectMany(c => LogicalButtons(c).Prepend(c));
+
     static IEnumerable<DependencyObject> Descendants(DependencyObject x) =>
         Enumerable.Range(0, VisualTreeHelper.GetChildrenCount(x)).Select(i => VisualTreeHelper.GetChild(x, i)).SelectMany(c => Descendants(c).Prepend(c));
 
@@ -152,6 +156,7 @@ static partial class Tests
             var config = AppConfig.Load(Path.Combine(dir, "gambar.json"));
             config.SshPort = 1; // pekerjaan contoh di bawah tidak boleh menyentuh VM sungguhan
             config.QemuDir = dir;
+            FakeDisk(dir);
             config.Projects.Clear();
             var p = new ProjectConfig { Name = "Toko", WindowsDir = dir, VmDir = "/home/dev/toko", TwoWay = true };
             config.Projects.Add(p);
@@ -186,7 +191,7 @@ static partial class Tests
                 main.App.ShowStatus(S(new ContainerInfo { Name = "toko-web", Image = "nginx", State = "running", Status = "Up 2 hours", WorkingDir = p.VmDir }, new ContainerInfo { Name = "toko-db", Image = "mysql:8", State = "exited", Status = "Exited (1) 5 minutes ago", WorkingDir = p.VmDir }));
                 main.Settings.Load().GetAwaiter();
                 Action idle = () => window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
-                Func<string> header = () => (string)window.Menu.Children.OfType<RadioButton>().First().Content;
+                Func<string> header = () => (string)LogicalButtons(window.Menu).OfType<RadioButton>().First(b => (string)b.Content != VmControl.T.SetupMenu).Content;
                 main.SelectedPage = Page.Settings;
                 theme = "";
                 draw("dipakai.png", body, 1180);
@@ -213,7 +218,7 @@ static partial class Tests
                         body.Height = height - 32;
                         main.SelectedPage = Page.Vm;
                         main.ToggleAdvancedCommand.Execute(null); // kembali ke Proyek dengan Lanjutan tertutup
-                        foreach (var at in Enum.GetValues<Page>())
+                        foreach (var at in Enum.GetValues<Page>().Where(x => x != Page.Setup))
                         {
                             main.SelectedPage = at;
                             idle();
@@ -251,12 +256,85 @@ static partial class Tests
                     edit.Content = null;
                     form.DataContext = edit.DataContext;
                     draw("ubah.png", form, 640);
+                    if (window.Tabs.Items.OfType<TabItem>().Any(t => t.Content is SetupViewModel) || Descendants(body).OfType<SetupPage>().Any())
+                        Ok(false, "VM sudah ada: halaman Siapkan tidak dibuat");
                 }
             }
+            foreach (var look in new[] { Wpf.Ui.Appearance.ApplicationTheme.Light, Wpf.Ui.Appearance.ApplicationTheme.Dark })
+                foreach (var language in new[] { Language.English, Language.Indonesian })
+                {
+                    Look.Use(look);
+                    Lang.Use(language);
+                    theme = Lang.Code(language) + "-" + (look == Wpf.Ui.Appearance.ApplicationTheme.Dark ? "gelap-" : "terang-");
+                    SetupPictures(dir, look, draw);
+                }
             Ok(dark.Count == 0, "tidak ada tulisan gelap di tema gelap" + string.Concat(dark.Distinct().Select(t => "\n        " + t)));
             Ok(cut.Count == 0, "tidak ada tulisan tombol yang terpotong" + string.Concat(cut.Distinct().Select(t => "\n        " + t)));
             Ok(bindings.Text.Length == 0, "jendela dan halaman tergambar, semua binding menemukan datanya " + bindings.Text);
         });
+    }
+
+    /// <summary>Kelima keadaan halaman Siapkan, di jendela terkecil.</summary>
+    static void SetupPictures(string dir, Wpf.Ui.Appearance.ApplicationTheme look, Action<string, FrameworkElement, double> draw)
+    {
+        var work = Path.Combine(dir, "siapkan-" + Guid.NewGuid().ToString("N").Substring(0, 8));
+        var config = EmptyLaptop(work);
+        var main = new MainViewModel(new AppState(config, new FakeDialogs()), new Autostart());
+        var window = new MainWindow(main);
+        Look.Use(look);
+        var body = (FrameworkElement)window.Content;
+        window.Content = null;
+        body.DataContext = main;
+        body.Height = 560 - 32;
+        Action idle = () => window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+        void picture(string name)
+        {
+            idle();
+            draw(name, body, 980);
+        }
+        picture("siapkan-awal.png");
+        var menu = Shown(window.Menu).OfType<RadioButton>().Select(b => b.Content).ToList();
+        Ok(menu.Count == 1 && Equals(menu[0], VmControl.T.SetupMenu) && Shown(body).OfType<SetupPage>().Count() == 1, "menu hanya berisi Siapkan: " + string.Join(", ", menu));
+        config.Projects.Add(new ProjectConfig { Name = "Toko", WindowsDir = dir, VmDir = "/home/dev/toko" });
+        main.App.RaiseRefreshed();
+        picture("siapkan-disk-hilang.png");
+        config.Projects.Clear();
+        void job(Action<IProgress<(SetupStep Step, string Text)>> steps, string during, string after)
+        {
+            var end = new TaskCompletionSource();
+            Exception error = null;
+            main.Setup.Work = async (p, ct) =>
+            {
+                steps(p);
+                using (ct.Register(() => end.TrySetCanceled()))
+                    await end.Task;
+                if (error != null)
+                    throw error;
+            };
+            var run = main.Setup.RunCommand.ExecuteAsync(null);
+            picture(during);
+            if (after == "siapkan-gagal.png")
+                error = new Exception(VmControl.T.DockerNotInstalled("E: Failed to fetch https://download.docker.com/linux/ubuntu"));
+            if (after == "siapkan-berhenti.png")
+                main.App.CancelCommand.Execute(null);
+            end.TrySetResult();
+            while (!run.IsCompleted)
+                idle();
+            picture(after);
+            if (after == "siapkan-gagal.png")
+            {
+                var again = (FrameworkElement)Shown(body).OfType<FrameworkElement>().First(x => x.Name == "BtnSetup");
+                var view = Above(again).OfType<ScrollViewer>().First();
+                Ok(again.TransformToAncestor(view).Transform(new Point(0, again.ActualHeight)).Y <= view.ActualHeight, "Coba lagi terlihat di jendela terkecil dengan rincian terbuka");
+            }
+        }
+        job(p => { p.Report((SetupStep.Check, "x")); p.Report((SetupStep.Check, VmControl.T.MemoryLow(7.8, 16))); p.Report((SetupStep.Download, VmControl.T.DownloadedPart(37, 222, 600))); }, "siapkan-unduh.png", "siapkan-berhenti.png");
+        main.App.ToggleDetailsCommand.Execute(null);
+        job(p => { p.Report((SetupStep.Install, VmControl.T.InstallingDocker)); main.Setup.Now = () => DateTime.UtcNow.AddMinutes(4); main.Setup.Tick(); }, "siapkan-pasang.png", "siapkan-gagal.png");
+        main.App.ToggleDetailsCommand.Execute(null);
+        job(p => p.Report((SetupStep.Verify, "x")), "siapkan-coba.png", "siapkan-selesai.png");
+        main.App.Shutdown();
+        Directory.Delete(work, true);
     }
 
     /// <summary>Halaman Proyek pada keadaan lain, supaya tombolnya ikut diperiksa muat atau tidak.</summary>
@@ -789,7 +867,8 @@ static partial class Tests
             Ok(Find<RadioButton>(w.Menu).All(b => b.IsEnabled), "menu tetap bisa dipakai selama proses berjalan");
             // Yang mengubah sesuatu terkunci di tiap halaman; membaca, terminal, dan pencarian tetap bisa.
             var reads = new[] { "Terminal", "Shell", "Terminal VM", "Terminal root", "Portainer", "Desktop Ubuntu", "Salin", "Muat ulang", "Lihat" };
-            for (int i = 0; i < tabs.Items.Count; i++)
+            Ok(main.Setup == null && !Find<SetupPage>(w).Any(), "VM sudah ada: halaman Siapkan tidak dibuat");
+            for (int i = 0; i < (int)Page.Setup; i++)
             {
                 main.SelectedPage = (Page)i;
                 await Task.Delay(150);

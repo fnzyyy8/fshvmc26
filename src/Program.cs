@@ -74,7 +74,7 @@ static class Program
         Action quit = () => { if (main.Quit()) { tray.Dispose(); app.Shutdown(); } };
         tray = new TrayIcon(window, main, quit);
         dialogs.Owner = window;
-        dialogs.OnNotify = tray.Warn;
+        dialogs.OnNotify = tray.Tell;
 
         if (!hidden)
             window.Open();

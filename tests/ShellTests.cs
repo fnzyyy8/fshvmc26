@@ -20,6 +20,7 @@ static partial class Tests
             var c = AppConfig.Load(Path.Combine(dir, "config.json"));
             c.SshPort = 1;
             c.QemuDir = dir;
+            FakeDisk(dir);
             c.Projects.Clear();
             c.Projects.Add(new ProjectConfig { Name = "Toko", WindowsDir = dir, VmDir = "/home/dev/toko", AutoSync = false });
             c.Projects.Add(new ProjectConfig { Name = "BUKU", WindowsDir = dir, VmDir = "/home/dev/buku", AutoSync = false });
@@ -199,7 +200,7 @@ static partial class Tests
         Ok(lost.Count == 0, "yang hanya membaca tetap bisa dipakai " + string.Join(", ", lost));
         Ok(!main.Settings.IsIdle, "pilihan bahasa ikut terkunci");
 
-        foreach (var page in Enum.GetValues<Page>())
+        foreach (var page in Enum.GetValues<Page>().Where(p => p != Page.Setup))
         {
             main.SelectedPage = page;
             Ok(main.SelectedPage == page, "halaman " + page + " bisa dibuka selama pekerjaan berjalan");

@@ -4,7 +4,8 @@ namespace VmControl;
 public interface IDialogs
 {
     bool Ask(string question);
-    void Notify(string message);
+    /// <param name="good">Kabar baik, bukan peringatan.</param>
+    void Notify(string message, bool good = false);
     /// <summary>null jika dibatalkan.</summary>
     string PickFolder(string start);
     /// <summary>Nomor pilihan yang dicentang, atau null jika dibatalkan.</summary>

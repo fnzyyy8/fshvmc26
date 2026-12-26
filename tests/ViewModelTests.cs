@@ -16,7 +16,7 @@ static partial class Tests
             Asked.Add(q);
             return Answer;
         }
-        public void Notify(string m) => Notified.Add(m);
+        public void Notify(string m, bool good = false) => Notified.Add(m);
         public string PickFolder(string start) => Folder;
         public bool EditProject(ProjectEditViewModel p) => false;
         public int[] Picks; public string[] Offered;
@@ -53,6 +53,7 @@ static partial class Tests
             var c = AppConfig.Load(path);
             c.SshPort = 1;
             c.QemuDir = dir;
+            FakeDisk(dir);
             c.Projects.Clear();
             c.Projects.Add(new ProjectConfig { Name = "Toko", WindowsDir = dir, VmDir = "/home/dev/toko", Url = "http://127.0.0.1:8000", AutoSync = false });
             c.Projects.Add(new ProjectConfig { Name = "Blog", WindowsDir = dir, VmDir = "/home/dev/blog", Url = "http://127.0.0.1:9000", AutoSync = false });

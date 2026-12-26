@@ -38,7 +38,7 @@ Pesan `[VM Control]` di terminal memakai bahasa yang sama. Keluaran Docker, log,
 
 VM Control memakai VM Ubuntu yang sudah ada di folder QEMU pada `config.json`.
 
-Penyiapan VM baru secara otomatis (unduh Ubuntu, buat disk dan kunci, pasang Docker) sudah ada di kode dan lulus uji, tetapi belum punya tombol. Halaman **Siapkan** dibuat di Task 4.6. Disk dan kunci yang sudah ada tidak pernah ditimpa.
+Penyiapan VM baru secara otomatis (unduh Ubuntu, buat disk dan kunci, pasang Docker) ada di halaman **Siapkan**, yang hanya tampil jika disk VM belum ada atau penyiapannya belum selesai. Selama itu, perintah `docker` di terminal ditolak dengan pesan yang menyebut alasannya. Program QEMU-nya baru dibawa oleh installer (Task 4.7), jadi halaman ini belum bisa dipakai di laptop lain. Disk dan kunci yang sudah ada tidak pernah ditimpa.
 
 Rencana dan kemajuannya ada di [docs/peta-jalan.md](docs/peta-jalan.md).
 

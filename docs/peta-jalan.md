@@ -21,7 +21,7 @@ Status per 26 Desember 2026:
 | 1 | Selesai dan terpasang | `tahap-1-perintah-docker` |
 | 2 | Selesai dan terpasang. Sisa: uji manual tampilan port (2.5) | `tahap-2-port-otomatis` |
 | 3 | Selesai dan terpasang, bawaannya mati. Sisa: masa percobaan di proyek nyata (3.8) | `tahap-3-sinkron-dua-arah` |
-| 4 | Task 4.1 sampai 4.5 selesai, belum dipasang. [Rencana tampilan](rencana-tampilan.md) Task 1 sampai 10 juga selesai. Berikutnya Task 11 (Task 4.6) | `tahap-4-penyiapan` |
+| 4 | Task 4.1 sampai 4.6 selesai, belum dipasang. [Rencana tampilan](rencana-tampilan.md) Task 1 sampai 11 juga selesai. Berikutnya Task 12 di rencana itu, atau installer (4.7) | `tahap-4-penyiapan` |
 | 5 | Belum dimulai | |
 
 Tampilan baru dengan WPF UI (di luar daftar task, diminta 26 Desember 2026) selesai di branch `tampilan-wpf-ui`, belum dipasang. Semua tombol sudah diuji, kecuali Start, Stop, dan Restart VM karena itu mematikan VM yang dipakai.
@@ -30,7 +30,9 @@ Dua bahasa, Indonesia dan Inggris (Task 1 sampai 6 di [rencana-tampilan.md](renc
 
 Menu baru, status Docker di atas, dan halaman yang tetap bisa dibaca saat proses berjalan (Task 7 dan 8) selesai di branch yang sama, belum dipasang. Menyalakan dan mematikan Docker sungguhan dari menu baru belum diuji, karena semua proyek ikut berhenti.
 
-Halaman baru, misalnya **Siapkan** (4.6) dan **Panduan** (5.2), memakai gaya di `src/Views/Theme.xaml`.
+Halaman **Siapkan** (4.6) selesai di branch `tampilan-dua-bahasa`, belum dipasang. Penyiapan sungguhan lewat halaman itu diuji di VM terpisah, termasuk VM yang mati paksa dan pembatalan. Program QEMU-nya baru dibawa oleh installer (4.7).
+
+Halaman baru berikutnya, **Panduan** (5.2), memakai gaya di `src/Views/Theme.xaml`.
 
 Yang terpasang di `dist` adalah versi sampai Tahap 3 (`cc3cfb0`). Semua branch masih lokal: belum ada yang digabungkan ke `main` atau di-push, karena repo GitHub-nya belum ada (P3).
 
@@ -47,7 +49,7 @@ Yang terpasang di `dist` adalah versi sampai Tahap 3 (`cc3cfb0`). Semua branch m
 2. Satu tahap satu branch lokal, dengan satu commit atau lebih untuk tiap task. Branch tahap berikutnya dimulai dari branch sebelumnya, dan digabungkan ke `main` setelah disetujui.
 3. Tulis tesnya dulu, lalu kodenya. Tes tanpa VM: `.\build.ps1 -Test`. Tes dengan VM: `.\build.ps1 -TestVm`. Lulus berarti baris terakhir `SEMUA LULUS`.
 4. Centang task di dokumen ini, dan sertakan perubahannya di commit yang sama.
-5. Untuk melanjutkan bersama Claude di sesi baru, cukup tulis: `Kerjakan Task 11 dari docs/rencana-tampilan.md`.
+5. Untuk melanjutkan bersama Claude di sesi baru, cukup tulis: `Kerjakan Task 12 dari docs/rencana-tampilan.md`.
 
 **Titik berhenti yang aman:** setelah tahap mana pun, hasilnya sudah berguna walaupun tahap berikutnya belum dikerjakan.
 
@@ -173,7 +175,7 @@ Task 1.1 sampai 1.9 sama dengan Task 1 sampai 9 di rencana tahap 1.
 - [x] **4.3** (S) Identitas dan ISO penyiapan
 - [x] **4.4** (S) Argumen QEMU untuk VM baru
 - [x] **4.5** (B) Rangkaian penyiapan
-- [ ] **4.6** (S) Halaman Siapkan, lewat Task 11 di [rencana-tampilan.md](rencana-tampilan.md)
+- [x] **4.6** (S) Halaman Siapkan, lewat Task 11 di [rencana-tampilan.md](rencana-tampilan.md)
 - [ ] **4.7** (S) Installer
 - [ ] **4.8** (K) Pembaruan aplikasi
 
@@ -517,8 +519,8 @@ public static bool SetupService.Needed(AppConfig config); // true jika disk VM b
 - Tidak ada pertanyaan tentang QEMU, OS, SSH, atau jaringan.
 - Halaman terakhir: "Docker siap dipakai. Buka terminal baru di folder proyek, lalu jalankan docker compose up -d."
 
-- [ ] Tes: urutan tampilan untuk berhasil, gagal, dibatalkan, dan dilanjutkan.
-- [ ] Commit: `Tambah halaman Siapkan`
+- [x] Tes: urutan tampilan untuk berhasil, gagal, dibatalkan, dan dilanjutkan.
+- [x] Commit: `Tambah halaman Siapkan`
 
 ### Task 4.7: Installer
 

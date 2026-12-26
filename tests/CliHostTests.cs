@@ -38,6 +38,7 @@ static partial class Tests
             var c = AppConfig.Load(Path.Combine(root, "data", "config.json"));
             c.SshPort = 1; // tidak pernah menyentuh VM sungguhan
             c.QemuDir = root;
+            FakeDisk(root);
             c.Projects.Add(new ProjectConfig { Name = "Lama", WindowsDir = Path.Combine(root, "lama"), VmDir = "/home/dev/lama", ComposeFiles = "a.yml, b.yml" });
             var ui = new FakeDialogs();
             var app = new AppState(c, ui);
@@ -104,6 +105,7 @@ static partial class Tests
         var c = AppConfig.Load(Path.Combine(root, "data", "config.json"));
         c.SshPort = 1;
         c.QemuDir = root;
+        FakeDisk(root);
         c.Projects.Clear();
         var ui = new FakeDialogs();
         var app = new AppState(c, ui);

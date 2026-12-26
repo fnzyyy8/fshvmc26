@@ -224,6 +224,8 @@ public partial class AppState : ObservableObject
         }
     }
     PowerPhase power;
+    /// <summary>Penyiapan sedang berjalan.</summary>
+    public bool SettingUp { get; set; }
     /// <summary>Perintah terminal yang sedang berjalan.</summary>
     public int ActiveCommands { get; private set; }
 
@@ -256,6 +258,9 @@ public partial class AppState : ObservableObject
     /// <summary>Menunggu sampai VM dan Docker siap; menyalakan VM jika mati. Proyek AutoStart tidak ikut dijalankan.</summary>
     public async Task EnsureVm(Action<string> info, CancellationToken ct)
     {
+        // Juga setelah penyiapan dibatalkan: VM yang setengah jadi bisa masih menyala.
+        if (SetupService.Needed(Config))
+            throw new InvalidOperationException(SettingUp ? T.SetupRunning : T.SetupFirst);
         if (!Loaded)
             await Refresh(false);
         for (bool told = false; ; await Task.Delay(200, ct))
