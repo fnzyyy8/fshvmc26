@@ -11,8 +11,11 @@ static partial class Tests
     class FakeDialogs : IDialogs
     {
         public bool Answer; public string Folder, Copied; public List<string> Asked = new List<string>(), Notified = new List<string>();
-        public bool Ask(string q)
+        /// <summary>"ya | tidak", ditambah "bahaya".</summary>
+        public readonly List<string> Buttons = new List<string>();
+        public bool Ask(string q, string yes, string no = null, bool danger = false)
         {
+            Buttons.Add(yes + " | " + (no ?? VmControl.T.Cancel) + (danger ? " | bahaya" : ""));
             Asked.Add(q);
             return Answer;
         }
@@ -273,6 +276,7 @@ static partial class Tests
         ui.Answer = false;
         app.ReviewDeletes(p);
         await app.Sync.Full(p, false);
+        Ok(ui.Buttons[^1] == "Hapus di Windows | Kirim kembali ke VM | bahaya", "penghapusan besar: " + ui.Buttons[^1] + "  <  " + ui.Asked[^1].Replace("\n", " "));
         Ok(ui.Asked.Count == 1 && vm.Files.Count == 4, "dijawab tidak: file dikirim kembali ke VM");
         vm.Files.Clear();
         await app.Sync.Full(p, false);

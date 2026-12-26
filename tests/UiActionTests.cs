@@ -31,7 +31,7 @@ static partial class Tests
             if (!await Until(5, () => dialog() != null))
                 return "";
             var box = dialog();
-            await Press(Find<Button>(box).First(x => (yes ? "Ya" : "Tidak").Equals(x.Content)));
+            await Press(Find<Button>(box).First(x => x.Content is string && x.IsCancel != yes));
             await Until(5, () => dialog() == null);
             await Task.Delay(300);
             return box.Question;
@@ -124,6 +124,8 @@ static partial class Tests
             Func<ProjectWindow> window = () => Application.Current.Windows.OfType<ProjectWindow>().FirstOrDefault(d => d.IsLoaded);
             Ok(await Until(5, () => window() != null), open + " membuka jendela");
             var d = window();
+            ((ProjectEditViewModel)d.DataContext).ShowMore = true; // sebagian isian ada di Pengaturan lain
+            await Until(5, () => Find<CheckBox>(d).Count(b => b.IsVisible) > 1);
             for (int i = 0; i < values.Length; i += 2)
                 Fill(d, values[i], values[i + 1]);
             // Tanpa sinkronisasi, supaya isi folder uji tidak terkirim ke VM.

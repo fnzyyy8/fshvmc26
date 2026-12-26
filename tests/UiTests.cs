@@ -247,15 +247,29 @@ static partial class Tests
                     draw("gagal.png", body, 980);
                     main.App.DismissFailureCommand.Execute(null);
                     ProjectStates(main, p, (name) => { idle(); draw(name, body, 980); });
-                    var ask = new AskWindow(VmControl.T.AskDeleteContainers("Toko"));
+                    var ask = new AskWindow(VmControl.T.AskDeleteContainers("Toko"), VmControl.T.DeleteContainers, null, true);
                     var question = (FrameworkElement)ask.Content;
                     ask.Content = null;
                     draw("tanya.png", question, 480);
+                    var choices = Descendants(question).OfType<Wpf.Ui.Controls.Button>().Where(b => b.Content is string).ToList();
+                    Ok(choices.Count == 2 && Equals(choices[0].Content, VmControl.T.DeleteContainers) && !choices[0].IsDefault && !choices[0].IsCancel && Equals(choices[1].Content, VmControl.T.Cancel) && choices[1].IsDefault && choices[1].IsCancel,
+                        "dialog: Enter dan Esc berarti Batal: " + string.Join(", ", choices.Select(b => b.Content)));
+                    var many = new AskWindow(VmControl.T.AskDeleteInWindows(12, "Toko", "a.php, b.php, c.php"), VmControl.T.DeleteInWindows, VmControl.T.SendBackToVm, true);
+                    var long2 = (FrameworkElement)many.Content;
+                    many.Content = null;
+                    draw("tanya-hapus-windows.png", long2, 480);
                     var edit = new ProjectWindow(new ProjectEditViewModel(config, p, app.Dialogs));
                     var form = (FrameworkElement)edit.Content;
                     edit.Content = null;
                     form.DataContext = edit.DataContext;
                     draw("ubah.png", form, 640);
+                    var edited = (ProjectEditViewModel)edit.DataContext;
+                    edited.Ports = "80";
+                    edited.SaveCommand.Execute(null);
+                    for (var opened = System.Diagnostics.Stopwatch.StartNew(); opened.ElapsedMilliseconds < 600;) // sampai animasinya selesai
+                        idle();
+                    draw("ubah-lain.png", form, 640);
+                    Ok(edited.ShowMore && Shown(form).OfType<TextBox>().Any(b => b.Text == "80"), "Ubah proyek: port yang salah langsung terlihat");
                     if (window.Tabs.Items.OfType<TabItem>().Any(t => t.Content is SetupViewModel) || Descendants(body).OfType<SetupPage>().Any())
                         Ok(false, "VM sudah ada: halaman Siapkan tidak dibuat");
                 }
@@ -782,7 +796,16 @@ static partial class Tests
             d.Show();
             await Task.Delay(400);
             var texts = Find<TextBox>(d).Select(b => b.Text).ToList();
-            Ok(d.Title == "Ubah " + p.Name && texts.Contains(p.Name) && texts.Contains(p.VmDir) && texts.Contains(p.WindowsDir), "jendela Ubah terisi");
+            Ok(d.Title == "Ubah " + p.Name && texts.Contains(p.Name) && texts.Contains(p.WindowsDir) && !Find<TextBox>(d).Any(b => b.IsVisible && b.Text == p.VmDir), "jendela Ubah terisi, Pengaturan lain tertutup");
+            edit.ShowMore = true;
+            Ok(await Until(5, () => Find<TextBox>(d).Any(b => b.IsVisible && b.Text == p.VmDir)), "Pengaturan lain memperlihatkan sisanya");
+            Ok(await Until(5, () => d.Top + d.ActualHeight <= SystemParameters.WorkArea.Bottom + 1), "tombol Simpan tetap di dalam layar");
+            var before = Wpf.Ui.Appearance.ApplicationThemeManager.GetAppTheme();
+            Look.Use(Wpf.Ui.Appearance.ApplicationTheme.Dark);
+            await Task.Delay(300);
+            var marks = Descendants(d).OfType<Wpf.Ui.Controls.TitleBarButton>().Where(b => b.IsVisible).Select(b => (b.RenderButtonsForeground as System.Windows.Media.SolidColorBrush)?.Color).ToList();
+            Look.Use(before);
+            Ok(marks.Count > 0 && marks.All(c => c?.R > 200), "tema gelap: tombol tutup jendela terlihat: " + string.Join(", ", marks));
             edit.Name = "";
             await Press(Find<Button>(d).First(b => "Simpan".Equals(b.Content)));
             Ok(edit.Result == null && !string.IsNullOrEmpty(edit.Error), "jendela Ubah menolak nama kosong");

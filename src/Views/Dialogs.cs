@@ -11,7 +11,7 @@ public class Dialogs : IDialogs
     public Window Owner;
     public Action<string, bool> OnNotify;
 
-    public bool Ask(string question) => new AskWindow(question).ShowOver(Owner);
+    public bool Ask(string question, string yes, string no = null, bool danger = false) => new AskWindow(question, yes, no, danger).ShowOver(Owner);
 
     public void Notify(string message, bool good = false) => OnNotify?.Invoke(message, good);
 

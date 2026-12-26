@@ -577,7 +577,7 @@ public partial class ProjectsViewModel : PageViewModel
         var p = Project;
         if (p == null || !app.NeedVm())
             return;
-        if (command == ComposeCommand.Down && !app.Dialogs.Ask(T.AskDeleteContainers(p.Name)))
+        if (command == ComposeCommand.Down && !app.Dialogs.Ask(T.AskDeleteContainers(p.Name), T.DeleteContainers, danger: true))
             return;
         await Compose(p, command);
     }
@@ -598,7 +598,7 @@ public partial class ProjectsViewModel : PageViewModel
         var p = Project;
         if (p == null || !app.NeedVm())
             return;
-        if (force && !app.Dialogs.Ask(p.TwoWay ? T.AskOverwriteKept(p.Name) : T.AskOverwrite(p.Name)))
+        if (force && !app.Dialogs.Ask(p.TwoWay ? T.AskOverwriteKept(p.Name) : T.AskOverwrite(p.Name), T.ReplaceFiles, danger: true))
             return;
         await app.Run(p.Name, ct => app.SyncProject(p, force));
     }
@@ -676,7 +676,7 @@ public partial class ProjectsViewModel : PageViewModel
     void Remove()
     {
         var p = Project;
-        if (p == null || !app.Dialogs.Ask(T.AskRemove(p.Name)))
+        if (p == null || !app.Dialogs.Ask(T.AskRemove(p.Name), T.RemoveIt))
             return;
         app.Sync.Drop(p);
         app.Config.Projects.Remove(p);
@@ -699,7 +699,7 @@ public partial class ProjectsViewModel : PageViewModel
         var c = Container;
         if (c == null || !Shell.SafeName(c.Name) || !app.NeedVm())
             return;
-        if (command == ContainerCommand.Remove && !app.Dialogs.Ask(T.AskDeleteContainer(c.Name)))
+        if (command == ContainerCommand.Remove && !app.Dialogs.Ask(T.AskDeleteContainer(c.Name), T.DeleteContainer, danger: true))
             return;
         await app.Run(DockerService.Script(command, c.Name), ct => app.Docker.Run(command, c.Name, app.LogOutput, ct));
     }

@@ -32,12 +32,13 @@ public class DialogWindow : Ui.FluentWindow
     protected void Body(UIElement body) => root.Children.Add(body);
 
     /// <param name="result">true: dialog disetujui.</param>
-    protected void AddButton(string text, bool result, Ui.ControlAppearance look, bool isDefault)
+    protected Ui.Button AddButton(string text, bool result, Ui.ControlAppearance look, bool isDefault)
     {
         var b = new Ui.Button { Content = text, Appearance = look, IsDefault = isDefault, IsCancel = !result, MinWidth = 96, Margin = new Thickness(8, 0, 0, 0) };
         if (result)
             b.Click += (_, _) => DialogResult = true;
         buttons.Children.Add(b);
+        return b;
     }
 
     /// <summary>Jendela utama yang belum pernah tampil tidak bisa menjadi pemilik dialog.</summary>
@@ -54,17 +55,20 @@ public class DialogWindow : Ui.FluentWindow
     }
 }
 
-/// <summary>Pertanyaan ya atau tidak. Enter dan Esc berarti tidak.</summary>
+/// <summary>Pertanyaan dengan dua tombol. Enter, Esc, dan X berarti tidak.</summary>
 public class AskWindow : DialogWindow
 {
     public string Question { get; }
 
-    public AskWindow(string question) : base(480)
+    public AskWindow(string question, string yes, string no, bool danger) : base(480)
     {
         Question = question;
         var text = new TextBlock { Text = question, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(24, 12, 24, 0) };
         Body(new ScrollViewer { Content = text, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
-        AddButton(T.Yes, true, Ui.ControlAppearance.Secondary, false);
-        AddButton(T.No, false, Ui.ControlAppearance.Primary, true);
+        var act = AddButton(yes, true, Ui.ControlAppearance.Secondary, false);
+        if (danger)
+            act.SetResourceReference(ForegroundProperty, "SystemFillColorCriticalBrush");
+        var safe = AddButton(no ?? T.Cancel, false, Ui.ControlAppearance.Primary, true);
+        Loaded += (_, _) => safe.Focus();
     }
 }

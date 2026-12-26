@@ -66,7 +66,8 @@ public partial class SystemViewModel : PageViewModel
             app.StatusText = T.ServiceProtected;
             return;
         }
-        if (command != UnitCommand.Start && !app.Dialogs.Ask(command == UnitCommand.Stop ? T.AskStopService(name) : T.AskRestartService(name)))
+        bool stop = command == UnitCommand.Stop;
+        if (command != UnitCommand.Start && !app.Dialogs.Ask(stop ? T.AskStopService(name) : T.AskRestartService(name), stop ? T.StopIt : T.Restart))
             return;
         await app.Run("systemctl " + command.ToString().ToLowerInvariant() + " " + name, ct => app.System.Run(command, name, app.LogOutput, ct));
         await Reload();
@@ -78,14 +79,14 @@ public partial class SystemViewModel : PageViewModel
     [RelayCommand(CanExecute = nameof(IsIdle))]
     async Task Upgrade()
     {
-        if (app.Dialogs.Ask(T.AskUpgrade))
+        if (app.Dialogs.Ask(T.AskUpgrade, T.Update))
             await console.Run(SystemService.Upgrade);
     }
 
     [RelayCommand(CanExecute = nameof(IsIdle))]
     async Task Prune()
     {
-        if (app.Dialogs.Ask(T.AskPrune))
+        if (app.Dialogs.Ask(T.AskPrune, T.Delete))
             await console.Run(DockerService.Prune);
     }
 

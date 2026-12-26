@@ -198,14 +198,14 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(IsOn))]
     async Task Stop()
     {
-        if (App.Dialogs.Ask(T.AskTurnOff + App.CommandWarning))
+        if (App.Dialogs.Ask(T.AskTurnOff + App.CommandWarning, T.TurnOff))
             await During(PowerPhase.Stopping, () => PowerOff(T.TurningOffDocker));
     }
 
     [RelayCommand(CanExecute = nameof(IsOn))]
     async Task Restart()
     {
-        if (!App.Dialogs.Ask(T.AskRestartDocker + App.CommandWarning))
+        if (!App.Dialogs.Ask(T.AskRestartDocker + App.CommandWarning, T.TurnOnAgain))
             return;
         await During(PowerPhase.Stopping, async () =>
         {
@@ -222,6 +222,8 @@ public partial class MainViewModel : ObservableObject
         await App.Run(name, async ct => { off = await StopCore(ct); if (!off && !ct.IsCancellationRequested) throw new Exception(T.DockerStillOn); });
         return off;
     }
+
+    internal bool ConfirmForceStop() => App.Dialogs.Ask(T.AskForceStop, T.ForceOff, T.KeepWaiting, true);
 
     async Task<bool> StopCore(CancellationToken ct)
     {
@@ -243,7 +245,7 @@ public partial class MainViewModel : ObservableObject
         App.DisallowCancel(T.PointOfNoReturn);
         if (await App.Qemu.Stop(App.Log))
             return true;
-        if (!App.Dialogs.Ask(T.AskForceStop))
+        if (!ConfirmForceStop())
             return false;
         await App.Qemu.ForceStop();
         return true;
@@ -320,9 +322,9 @@ public partial class MainViewModel : ObservableObject
     /// <summary>false jika pengguna memilih tetap menunggu pekerjaan yang berjalan.</summary>
     public bool Quit()
     {
-        if (App.IsBusy && !App.Dialogs.Ask(T.AskQuitBusy))
+        if (App.IsBusy && !App.Dialogs.Ask(T.AskQuitBusy, T.Quit))
             return false;
-        if (App.ActiveCommands > 0 && !App.Dialogs.Ask(T.AskQuit + App.CommandWarning))
+        if (App.ActiveCommands > 0 && !App.Dialogs.Ask(T.AskQuit + App.CommandWarning, T.Quit))
             return false;
         cli?.Dispose();
         Projects.Log.Stop();

@@ -3,7 +3,10 @@ namespace VmControl;
 /// <summary>Hal yang butuh jendela. Dipisah supaya ViewModel bisa diuji tanpa tampilan.</summary>
 public interface IDialogs
 {
-    bool Ask(string question);
+    /// <param name="yes">Tulisan tombolnya: kata kerja tindakannya.</param>
+    /// <param name="no">Kosong berarti Batal. Enter, Esc, dan X selalu berarti ini.</param>
+    /// <param name="danger">Bisa menghilangkan data.</param>
+    bool Ask(string question, string yes, string no = null, bool danger = false);
     /// <param name="good">Kabar baik, bukan peringatan.</param>
     void Notify(string message, bool good = false);
     /// <summary>null jika dibatalkan.</summary>

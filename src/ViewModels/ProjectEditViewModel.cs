@@ -49,6 +49,10 @@ public partial class ProjectEditViewModel : ObservableObject
     [ObservableProperty] public partial bool TwoWay { get; set; }
     [ObservableProperty] public partial bool AutoStart { get; set; }
     [ObservableProperty] public partial string Error { get; set; }
+    /// <summary>Pengaturan lain terbuka.</summary>
+    [ObservableProperty] public partial bool ShowMore { get; set; }
+    // Yang diisi sendiri dari folder Windows, jadi boleh diganti saat pengguna memakai folder lain.
+    string givenName = "", givenVmDir = "";
 
     /// <summary>Terisi setelah Simpan berhasil.</summary>
     public ProjectConfig Result { get; private set; }
@@ -62,15 +66,18 @@ public partial class ProjectEditViewModel : ObservableObject
             return;
         WindowsDir = dir;
         var name = Path.GetFileName(dir);
-        if (string.IsNullOrEmpty(Name))
-            Name = name;
-        if (string.IsNullOrEmpty(VmDir))
-            VmDir = ProjectFinder.VmDirFor(config.User, name);
+        if (string.IsNullOrEmpty(Name) || Name == givenName)
+            Name = givenName = name;
+        if (string.IsNullOrEmpty(VmDir) || VmDir == givenVmDir)
+            VmDir = givenVmDir = ProjectFinder.VmDirFor(config.User, name);
     }
 
     [RelayCommand]
     void Save()
     {
+        // Isiannya tersembunyi, jadi harus mengikuti folder Windows yang diketik.
+        if (original == null && (Trim(VmDir).Length == 0 || VmDir == givenVmDir) && Path.GetFileName(Trim(WindowsDir).TrimEnd('\\', '/')) is { Length: > 0 } folder)
+            VmDir = givenVmDir = ProjectFinder.VmDirFor(config.User, folder);
         var p = original == null ? new ProjectConfig() : original.Clone();
         p.Name = Trim(Name);
         p.WindowsDir = Trim(WindowsDir);
@@ -92,7 +99,11 @@ public partial class ProjectEditViewModel : ObservableObject
         if (Error == null && others.Any(x => ProjectFinder.Overlaps(x.VmDir, p.VmDir)))
             Error = T.VmFolderOverlaps;
         if (Error != null)
+        {
+            // Yang salah ada di isian tersembunyi: perlihatkan.
+            ShowMore |= Error != T.NameRequired && Error != T.NameTaken && Error != T.WindowsFolderMissing(p.WindowsDir);
             return;
+        }
         Result = p;
         Saved?.Invoke();
     }

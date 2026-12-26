@@ -158,12 +158,12 @@ public partial class SettingsViewModel : PageViewModel
 
     [RelayCommand(CanExecute = nameof(IsIdle))]
     Task RestoreSnapshot() =>
-        RunSelected("-a", T.RestoringSnapshot, T.AskRestoreSnapshot);
+        RunSelected("-a", T.RestoringSnapshot, T.AskRestoreSnapshot, T.Restore);
 
     [RelayCommand(CanExecute = nameof(IsIdle))]
-    Task DeleteSnapshot() => RunSelected("-d", T.DeletingSnapshot, T.AskDeleteSnapshot);
+    Task DeleteSnapshot() => RunSelected("-d", T.DeletingSnapshot, T.AskDeleteSnapshot, T.Delete);
 
-    async Task RunSelected(string flag, string title, Func<string, string> question)
+    async Task RunSelected(string flag, string title, Func<string, string> question, string yes)
     {
         var name = SelectedSnapshot;
         if (string.IsNullOrEmpty(name))
@@ -171,7 +171,7 @@ public partial class SettingsViewModel : PageViewModel
             app.StatusText = T.PickSnapshot;
             return;
         }
-        if (app.Dialogs.Ask(question(name)))
+        if (app.Dialogs.Ask(question(name), yes, danger: true))
             await RunSnapshot(flag, title, name);
     }
 

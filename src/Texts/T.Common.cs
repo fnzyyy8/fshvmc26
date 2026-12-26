@@ -15,12 +15,21 @@ public static partial class T
     public static string Cancel => Lang.Text();
     public static string Copy => Lang.Text();
     public static string Delete => Lang.Text();
-    public static string Yes => Lang.Text();
-    public static string No => Lang.Text();
     public static string Run => Lang.Text();
     public static string VmNotReady => Lang.Text();
     public static string WaitForJob => Lang.Text();
     public static string AndMore(string names, int count) => Lang.Text([names, count]);
     public static string Error(string message) => Lang.Text([message]);
     public static string ConfigEmpty(string path) => Lang.Text([path]);
+    public static string ForceOff => Lang.Text();
+    public static string KeepWaiting => Lang.Text();
+    public static string ReplaceFiles => Lang.Text();
+    public static string RemoveIt => Lang.Text();
+    public static string DeleteContainer => Lang.Text();
+    public static string DeleteInWindows => Lang.Text();
+    public static string SendBackToVm => Lang.Text();
+    public static string Quit => Lang.Text();
+    public static string StopIt => Lang.Text();
+    public static string Update => Lang.Text();
+    public static string MoreSettings => Lang.Text();
 }

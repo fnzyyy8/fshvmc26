@@ -48,7 +48,7 @@ Rencana dan kemajuannya ada di [docs/peta-jalan.md](docs/peta-jalan.md).
 2. Tekan **Jalankan**. Port di bagian `ports:` file Compose dibuka otomatis di `localhost`, tanpa diisi manual. Port hanya bisa diakses dari laptop ini, selama VM Control berjalan (boleh tersembunyi di system tray).
 3. Tiap proyek harus memakai port yang berbeda jika dijalankan bersamaan.
 
-**Alamat aplikasi** dan **Port tambahan** di jendela Ubah boleh kosong. Alamat berguna jika halaman pertamanya bukan `/`, atau jika Anda ingin diberi tahu saat aplikasinya tidak bisa dibuka. Hanya port TCP yang dibuka, paling banyak 40 sekaligus.
+**Alamat aplikasi** dan **Port tambahan** ada di **Ubah proyek** > **Pengaturan lain**, dan boleh kosong. Alamat berguna jika halaman pertamanya bukan `/`, atau jika Anda ingin diberi tahu saat aplikasinya tidak bisa dibuka. Hanya port TCP yang dibuka, paling banyak 40 sekaligus.
 
 ## Perintah docker di terminal Windows
 
@@ -88,7 +88,7 @@ Yang belum bisa:
 
 ### Dua arah (uji coba)
 
-Nyalakan per proyek lewat **⋯** > **Ubah proyek**, pilihan **Ambil juga perubahan dari VM ke folder Windows**. Bawaannya mati, dan aturan satu arah di atas tetap berlaku untuk proyek lain.
+Nyalakan per proyek lewat **⋯** > **Ubah proyek** > **Pengaturan lain**, pilihan **Ambil juga perubahan dari VM ke folder Windows**. Bawaannya mati, dan aturan satu arah di atas tetap berlaku untuk proyek lain.
 
 - File yang dibuat, diubah, atau dihapus container ikut berubah di Windows, dan sudah ada saat perintah dockernya selesai.
 - Jika file yang sama berubah di dua sisi, satu versi dipakai dan versi lainnya disimpan di folder cadangan. Buka lewat **⋯** > **Buka folder cadangan**. Isinya dihapus setelah 14 hari.

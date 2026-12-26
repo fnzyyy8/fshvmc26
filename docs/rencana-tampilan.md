@@ -10,7 +10,7 @@
 
 **Spec:** [rancangan-tampilan.md](rancangan-tampilan.md), disetujui 26 Desember 2026.
 
-Status per 26 Desember 2026: Task 1 sampai 11 (dua bahasa, menu, status, penguncian, halaman Proyek, dan halaman Siapkan) selesai di branch lokal `tampilan-dua-bahasa`, belum dipasang. Task 12 dan seterusnya belum dimulai.
+Status per 26 Desember 2026: Task 1 sampai 12 (dua bahasa, menu, status, penguncian, halaman Proyek, halaman Siapkan, dialog, dan Ubah proyek) selesai di branch lokal `tampilan-dua-bahasa`, belum dipasang. Task 13 dan seterusnya belum dimulai.
 
 | Kelompok | Task | Langkah di rancangan |
 | --- | --- | --- |
@@ -347,7 +347,7 @@ public partial class SetupViewModel : PageViewModel
 
 **Interfaces — Produces:** `bool IDialogs.Ask(string question, string yes, string no = null, bool danger = false)`; `no` kosong berarti **Batal**. `ProjectEditViewModel.ShowMore` (bool).
 
-- [ ] **Step 1: Tes yang gagal** memeriksa teks tombol tiap pertanyaan:
+- [x] **Step 1: Tes yang gagal** memeriksa teks tombol tiap pertanyaan:
 
 | Pertanyaan | `yes` | `no` | `danger` |
 | --- | --- | --- | --- |
@@ -362,8 +362,14 @@ public partial class SetupViewModel : PageViewModel
 | Keluar saat ada pekerjaan | Keluar | Batal | tidak |
 
 Pertanyaan lain yang ditemukan memakai kata kerja tindakannya. Enter, Esc, dan X selalu berarti `no`. Kalimat pertama pertanyaan menyebut yang akan terjadi, kalimat kedua menyebut yang hilang dan yang tetap ada.
-- [ ] **Step 2: Tes yang gagal:** `ShowMore` false untuk proyek baru; true jika simpan gagal karena isian di **Pengaturan lain**, supaya kesalahannya terlihat. Mengubah nama saja tidak mengubah isian tersembunyi.
-- [ ] **Step 3:** Implementasikan dengan `Expander`. Unit, Gambar, dan Aplikasi lulus. Commit: `Perjelas tombol dialog dan ringkas Ubah proyek`
+- [x] **Step 2: Tes yang gagal:** `ShowMore` false untuk proyek baru; true jika simpan gagal karena isian di **Pengaturan lain**, supaya kesalahannya terlihat. Mengubah nama saja tidak mengubah isian tersembunyi.
+- [x] **Step 3:** Implementasikan dengan `Expander`. Unit, Gambar, dan Aplikasi lulus. Commit: `Perjelas tombol dialog dan ringkas Ubah proyek`
+
+Yang diputuskan saat mengerjakan:
+
+- Pertanyaan lain: **Hentikan** atau **Restart** untuk layanan, **Perbarui** untuk paket Ubuntu, dan **Hapus** untuk cache build. Keempatnya tidak merah.
+- Folder VM kini tersembunyi, jadi untuk proyek baru isinya mengikuti folder Windows, baik dipilih maupun diketik, selama belum diubah sendiri oleh pengguna.
+- Jika **Pengaturan lain** dibuka di dekat tepi bawah layar, jendelanya naik supaya **Simpan** tetap terlihat.
 
 ### Task 13: Setelan
 

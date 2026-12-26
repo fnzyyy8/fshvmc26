@@ -20,6 +20,9 @@
     </DockPanel>
     <TextBlock Text="{v:Text Name}"/>
     <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" Margin="0,3,0,8"/>
+    <CheckBox IsChecked="{Binding AutoStart}" Content="{v:Text AutoStart}"/>
+    <Expander x:Name="More" Header="{v:Text MoreSettings}" IsExpanded="{Binding ShowMore}" Margin="0,8,0,8">
+    <StackPanel>
     <TextBlock Text="{v:Text VmFolder}"/>
     <TextBox Text="{Binding VmDir, UpdateSourceTrigger=PropertyChanged}" Margin="0,3,0,8"/>
     <TextBlock Text="{v:Text ComposeFilesLabel}"/>
@@ -35,7 +38,8 @@
     <CheckBox IsChecked="{Binding UseGitIgnore}" Content="{v:Text UseGitIgnore}"/>
     <CheckBox IsChecked="{Binding AutoSync}" Content="{v:Text AutoSync}"/>
     <CheckBox IsChecked="{Binding TwoWay}" Content="{v:Text TwoWay}"/>
-    <CheckBox IsChecked="{Binding AutoStart}" Content="{v:Text AutoStart}"/>
+    </StackPanel>
+    </Expander>
   </StackPanel>
   </ScrollViewer>
   </DockPanel>

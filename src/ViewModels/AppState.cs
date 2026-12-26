@@ -479,7 +479,7 @@ public partial class AppState : ObservableObject
             reviewTold = files;
             return;
         }
-        Sync.Answer(p, files, Dialogs.Ask(T.AskDeleteInWindows(files.Count, p.Name, string.Join(", ", files.Take(3)))));
+        Sync.Answer(p, files, Dialogs.Ask(T.AskDeleteInWindows(files.Count, p.Name, string.Join(", ", files.Take(3))), T.DeleteInWindows, T.SendBackToVm, true));
     }
     IReadOnlyList<string> reviewTold;
 
