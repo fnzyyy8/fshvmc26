@@ -7,9 +7,12 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Automation.Peers;
+using System.Windows.Automation.Provider;
 using System.Windows.Controls;
 using System.Windows.Interop;
 using VmControl;
+using Page = VmControl.Page;
 
 /// <summary>Tombol yang mengubah sesuatu atau membuka program lain.</summary>
 static partial class Tests
@@ -19,10 +22,12 @@ static partial class Tests
         // ---------- kotak konfirmasi ----------
 
         /// <summary>Menekan tombol, lalu menjawab kotak konfirmasinya. Mengembalikan pertanyaannya, atau "" jika tidak ditanya.</summary>
-        async Task<string> PressAndAnswer(Button button, bool yes)
+        Task<string> PressAndAnswer(Button button, bool yes) => Answer(() => Press(button), yes);
+
+        async Task<string> Answer(Func<Task> press, bool yes)
         {
             Func<AskWindow> dialog = () => w.OwnedWindows.OfType<AskWindow>().FirstOrDefault(x => x.IsLoaded);
-            await Press(button);
+            await press();
             if (!await Until(5, () => dialog() != null))
                 return "";
             var box = dialog();
@@ -32,7 +37,7 @@ static partial class Tests
             return box.Question;
         }
 
-        async Task<string> Confirm(int page, string label, bool yes)
+        async Task<string> Confirm(Page page, string label, bool yes)
         {
             await Task.Delay(300);
             var question = await PressAndAnswer(ButtonOn(page, label), yes);
@@ -64,11 +69,11 @@ static partial class Tests
             Ok(await Until(30, () => log.Lines.Count > 1), "log termuat sebelum disalin");
             try
             {
-                await Press(ButtonOn(0, "Salin"));
+                await Press(ButtonOn(Page.Projects, "Salin"));
                 Ok(Clipboard.GetText() == string.Join("\r\n", log.Lines.Select(l => l.Text)), "Salin tanpa pilihan: semua baris");
                 list.SelectedItems.Clear();
                 list.SelectedItems.Add(log.Lines[0]);
-                await Press(ButtonOn(0, "Salin"));
+                await Press(ButtonOn(Page.Projects, "Salin"));
                 Ok(Clipboard.GetText() == log.Lines[0].Text, "Salin baris yang dipilih saja");
             }
             finally
@@ -85,16 +90,16 @@ static partial class Tests
             Func<string, bool> exists = key => main.Projects.Rows.Any(r => r.Key == key);
             main.Projects.SelectKey("c:" + trial);
             await CopyLog();
-            var asked = await Confirm(0, "Hapus", false);
+            var asked = await Confirm(Page.Projects, "Hapus", false);
             Ok(asked.StartsWith("Hapus container " + trial) && exists("c:" + trial), "Hapus container, dijawab Tidak: tetap ada");
-            await Confirm(0, "Hapus", true);
+            await Confirm(Page.Projects, "Hapus", true);
             Ok(!exists("c:" + trial) && app.StatusText.EndsWith("selesai"), "Hapus container, dijawab Ya: " + app.StatusText);
 
             var project = app.Config.Projects.First(p => p.Name == trial);
             main.Projects.SelectKey(NavRow.KeyOf(project));
-            await Confirm(0, "Hapus container", false);
+            await Confirm(Page.Projects, "Hapus container", false);
             Ok(app.ContainersOf(project).Count == 1, "Hapus container proyek, dijawab Tidak: tetap ada");
-            await Confirm(0, "Hapus container", true);
+            await Confirm(Page.Projects, "Hapus container", true);
             Ok(app.ContainersOf(project).Count == 0 && exists("p:" + trial), "Hapus container proyek, dijawab Ya: container hilang, proyek tetap");
         }
 
@@ -103,7 +108,7 @@ static partial class Tests
         /// <summary>Membuka jendela Tambah/Ubah lewat tombolnya, mengisinya, lalu menekan tombol penutup.</summary>
         async Task Edit(string open, string close, params string[] values)
         {
-            await Press(ButtonOn(0, open));
+            await Press(ButtonOn(Page.Projects, open));
             Func<ProjectWindow> window = () => Application.Current.Windows.OfType<ProjectWindow>().FirstOrDefault(d => d.IsLoaded);
             Ok(await Until(5, () => window() != null), open + " membuka jendela");
             var d = window();
@@ -125,9 +130,9 @@ static partial class Tests
             Ok(saved() != null && saved().Url.EndsWith("18799") && main.Projects.SelectedKey == "p:" + name, "Tambah lalu Simpan: tersimpan dan terpilih");
             await Edit("Ubah", "Simpan", "Url", "http://127.0.0.1:18798");
             Ok(saved().Url.EndsWith("18798"), "Ubah lalu Simpan: perubahan tersimpan");
-            await Confirm(0, "Lepas dari daftar", false);
+            await Confirm(Page.Projects, "Lepas dari daftar", false);
             Ok(saved() != null, "Lepas dari daftar, dijawab Tidak: tetap ada");
-            await Confirm(0, "Lepas dari daftar", true);
+            await Confirm(Page.Projects, "Lepas dari daftar", true);
             Ok(saved() == null && main.Projects.Rows.All(r => r.Key != "p:" + name), "Lepas dari daftar, dijawab Ya: hilang dari daftar");
         }
 
@@ -147,7 +152,7 @@ static partial class Tests
         }
 
         /// <summary>Menekan tombol terminal, memastikan sesinya muncul di VM, lalu menutup sesi itu saja.</summary>
-        async Task Terminal(int page, string label, string expected)
+        async Task Terminal(Page page, string label, string expected)
         {
             var before = await Terminals();
             var windows = SshWindows();
@@ -167,16 +172,16 @@ static partial class Tests
 
         async Task AllTerminals()
         {
-            await Open(0);
+            await Open(Page.Projects);
             main.Projects.SelectKey("c:" + trial);
             await Task.Delay(300);
-            await Terminal(0, "Shell", "docker exec -it " + trial);
+            await Terminal(Page.Projects, "Shell", "docker exec -it " + trial);
             main.Projects.SelectKey("p:" + trial);
             await Task.Delay(300);
-            await Terminal(0, "Terminal", "bash -l");
-            await Open(1);
-            await Terminal(1, "Terminal VM", "-bash");
-            await Terminal(1, "Terminal root", "root");
+            await Terminal(Page.Projects, "Terminal", "bash -l");
+            await Open(Page.Vm);
+            await Terminal(Page.Vm, "Terminal VM", "-bash");
+            await Terminal(Page.Vm, "Terminal root", "root");
         }
 
         // ---------- halaman Sistem ----------
@@ -184,38 +189,38 @@ static partial class Tests
         /// <summary>Memakai layanan sementara yang hanya hidup sampai VM dimatikan.</summary>
         async Task ServiceButtons()
         {
-            await Open(3);
+            await Open(Page.System);
             var page = main.System;
-            await Press(ButtonOn(3, "Muat ulang daftar"));
+            await Press(ButtonOn(Page.System, "Muat ulang daftar"));
             Ok(await Until(20, () => page.Services.Any(s => s.Name == trial)), "Muat ulang daftar menemukan layanan baru");
             Func<Task<string>> pid = async () => (await app.Ssh.Run("systemctl show -p MainPID --value " + trial, 30)).Out.Trim();
             Action select = () => page.Selected = page.Services.FirstOrDefault(s => s.Name == trial);
             select();
             var first = await pid();
-            await Confirm(3, "Stop", false);
+            await Confirm(Page.System, "Stop", false);
             Ok(await pid() == first, "layanan, Stop dijawab Tidak: tetap berjalan");
-            await Confirm(3, "Stop", true);
+            await Confirm(Page.System, "Stop", true);
             await Until(20, () => page.Selected != null && page.Selected.State.StartsWith("inactive"));
             Ok(await pid() == "0" && page.Selected?.State.StartsWith("inactive") == true, "layanan, Stop dijawab Ya: berhenti");
-            await PressAndWait(3, "Start");
+            await PressAndWait(Page.System, "Start");
             var second = await pid();
             Ok(second != "0" && await Until(20, () => page.Selected != null && page.Selected.State.StartsWith("active")), "layanan, Start: berjalan lagi");
-            await Confirm(3, "Restart", true);
+            await Confirm(Page.System, "Restart", true);
             var third = await pid();
             Ok(third != "0" && third != second, "layanan, Restart: proses diganti");
             await Until(20, () => page.Selected != null);
-            await PressAndWait(3, "Lihat log");
-            Ok(w.Tabs.SelectedIndex == 2 && main.Console.Output.Text.Contains("Started " + trial), "Lihat log tampil di Konsol");
+            await PressAndWait(Page.System, "Lihat log");
+            Ok(main.SelectedPage == Page.Console && main.Console.Output.Text.Contains("Started " + trial), "Lihat log tampil di Konsol");
 
-            await Open(3);
-            await PressAndWait(3, "Rincian disk");
+            await Open(Page.System);
+            await PressAndWait(Page.System, "Rincian disk");
             Ok(main.Console.Output.Text.Contains("Build Cache"), "Rincian disk tampil di Konsol");
             foreach (var label in new[] { "Perbarui paket Ubuntu", "Bersihkan cache Docker" })
             {
-                await Open(3);
-                var question = await Confirm(3, label, false);
+                await Open(Page.System);
+                var question = await Confirm(Page.System, label, false);
                 Ok(question.EndsWith("?") || question.Contains("tidak disentuh") || question.Contains("restart"), label + " bertanya dulu");
-                Ok(w.Tabs.SelectedIndex == 3 && !app.IsBusy, label + ", dijawab Tidak: tidak ada yang dijalankan");
+                Ok(main.SelectedPage == Page.System && !app.IsBusy, label + ", dijawab Tidak: tidak ada yang dijalankan");
             }
         }
 
@@ -223,9 +228,9 @@ static partial class Tests
 
         async Task SnapshotWhileRunning()
         {
-            await Open(4);
+            await Open(Page.Settings);
             main.Settings.SnapshotName = "uji";
-            await PressAndWait(4, "Buat snapshot");
+            await PressAndWait(Page.Settings, "Buat snapshot");
             Ok(app.StatusText.Contains("Matikan VM dulu"), "snapshot ditolak saat VM menyala");
         }
 
@@ -234,7 +239,7 @@ static partial class Tests
             try
             {
                 await Until(40, () => app.Loaded);
-                await Open(4);
+                await Open(Page.Settings);
                 var s = main.Settings;
                 var disk = app.Qemu.Disk;
                 Func<string, Task<CmdResult>> img = a => ProcessRunner.Exec(app.Qemu.QemuImg, a, 60000, null, System.Threading.CancellationToken.None);
@@ -242,20 +247,20 @@ static partial class Tests
                 string old = Path.Combine(dir, "lama.raw"), fresh = Path.Combine(dir, "baru.raw");
 
                 s.SnapshotName = "sebelum";
-                await PressAndWait(4, "Buat snapshot");
+                await PressAndWait(Page.Settings, "Buat snapshot");
                 Ok(await Until(10, () => s.Snapshots.Contains("sebelum")), "Buat snapshot: " + app.StatusText);
                 Ok((await img("convert -n -f raw -O qcow2 \"" + fresh + "\" \"" + disk + "\"")).Ok && await holds(fresh), "isi disk uji diganti");
                 s.SelectedSnapshot = "sebelum";
-                await Confirm(4, "Kembalikan", false);
+                await Confirm(Page.Settings, "Kembalikan", false);
                 Ok(await holds(fresh), "Kembalikan, dijawab Tidak: disk tetap");
                 s.SelectedSnapshot = "sebelum";
-                await Confirm(4, "Kembalikan", true);
+                await Confirm(Page.Settings, "Kembalikan", true);
                 Ok(await holds(old), "Kembalikan, dijawab Ya: isi disk kembali seperti semula");
                 s.SelectedSnapshot = "sebelum";
-                await Confirm(4, "Hapus", false);
+                await Confirm(Page.Settings, "Hapus", false);
                 Ok(s.Snapshots.Contains("sebelum"), "Hapus snapshot, dijawab Tidak: tetap ada");
                 s.SelectedSnapshot = "sebelum";
-                await Confirm(4, "Hapus", true);
+                await Confirm(Page.Settings, "Hapus", true);
                 Ok(await Until(10, () => s.Snapshots.Count == 0) && await holds(old), "Hapus snapshot, dijawab Ya: hilang, isi disk tetap");
             }
             catch (Exception e) { Ok(false, "uji snapshot berhenti: " + e); }
@@ -270,13 +275,13 @@ static partial class Tests
             {
                 await Until(40, () => app.Loaded && app.Status.DockerOk);
                 Ok(await Until(60, () => main.Projects.Rows.Any(r => r.Links.Count > 0)), "tombol port tampil");
-                var link = Find<Button>(Page(0)).First(b => b.IsVisible && ("" + b.Content).StartsWith(":"));
+                var link = Find<Button>(Body(Page.Projects)).First(b => b.IsVisible && ("" + b.Content).StartsWith(":"));
                 await Press(link);
                 Ok(app.Activity.Text.Contains("Membuka " + link.CommandParameter), "tombol port " + link.Content + " membuka " + link.CommandParameter);
-                await Open(1);
-                await Press(ButtonOn(1, "Portainer"));
+                await Open(Page.Vm);
+                await Press(ButtonOn(Page.Vm, "Portainer"));
                 var before = Process.GetProcessesByName("mstsc").Select(p => p.Id).ToHashSet();
-                await Press(ButtonOn(1, "Desktop Ubuntu"));
+                await Press(ButtonOn(Page.Vm, "Desktop Ubuntu"));
                 Func<Process> rdp = () => Process.GetProcessesByName("mstsc").FirstOrDefault(p => !before.Contains(p.Id));
                 Ok(await Until(10, () => rdp() != null), "Desktop Ubuntu membuka Remote Desktop");
                 await Task.Delay(3000);
@@ -296,30 +301,39 @@ static partial class Tests
             {
                 Ok(await Until(40, () => app.Loaded && app.Status.DockerOk), "status VM terbaca");
                 var running = app.Config.Projects.Where(p => app.ContainersOf(p).Any(c => c.Running)).ToList();
-                Ok(running.All(p => p.AutoStart), "semua proyek yang berjalan akan dijalankan lagi oleh Start");
+                Ok(running.All(p => p.AutoStart), "semua proyek yang berjalan akan dijalankan lagi saat Docker dinyalakan");
                 if (running.Any(p => !p.AutoStart))
                     return;
                 int vm = Pid();
 
-                var asked = await PressAndAnswer(w.BtnStop, false);
-                Ok(asked.StartsWith("Hentikan proyek") && !app.IsBusy && Pid() == vm, "Stop, dijawab Tidak: VM tetap menyala");
+                var asked = await Answer(() => Choose(w.ItemTurnOff), false);
+                Ok(asked.StartsWith("Matikan Docker?") && !app.IsBusy && Pid() == vm, "Stop, dijawab Tidak: VM tetap menyala");
                 var t = Stopwatch.StartNew();
-                await PressAndAnswer(w.BtnStop, true);
+                await Answer(() => Choose(w.ItemTurnOff), true);
                 Ok(app.IsBusy && w.BtnCancel.IsVisible, "Stop: proses berjalan dan bisa dibatalkan");
-                Ok(await Until(240, () => app.StatusText.StartsWith("Mematikan VM, tidak bisa")) && !w.BtnCancel.IsVisible, "Batalkan hilang setelah perintah mati dikirim");
-                Ok(await Until(240, () => !app.IsBusy) && Pid() == 0 && main.Headline == "VM mati", "Stop: " + app.StatusText + ", " + (int)t.Elapsed.TotalSeconds + " dtk");
+                Ok(await Until(240, () => app.StatusText.StartsWith("Mematikan Docker, tidak bisa")) && !w.BtnCancel.IsVisible, "Batalkan hilang setelah perintah mati dikirim");
+                Ok(await Until(240, () => !app.IsBusy) && Pid() == 0 && main.Head.State == DockerState.Off, "Stop: " + app.StatusText + ", " + (int)t.Elapsed.TotalSeconds + " dtk");
                 await Shot("power-off.png");
 
-                await StartAndCheck(running, "Start", () => Press(w.BtnStart));
+                await StartAndCheck(running, "Nyalakan", () => Press(w.BtnHead));
                 vm = Pid();
-                asked = await PressAndAnswer(w.BtnRestart, false);
-                Ok(asked.StartsWith("Restart seluruh VM") && !app.IsBusy && Pid() == vm, "Restart, dijawab Tidak: VM tetap menyala");
-                await StartAndCheck(running, "Restart", () => PressAndAnswer(w.BtnRestart, true));
+                asked = await Answer(() => Choose(w.ItemRestart), false);
+                Ok(asked.StartsWith("Nyalakan ulang Docker?") && !app.IsBusy && Pid() == vm, "Restart, dijawab Tidak: VM tetap menyala");
+                await StartAndCheck(running, "Restart", () => Answer(() => Choose(w.ItemRestart), true));
                 Ok(Pid() != vm, "Restart: VM benar-benar dinyalakan ulang");
                 Ok(!app.Activity.Text.Contains("Kesalahan:"), "tidak ada kesalahan yang tercatat di Aktivitas");
             }
             catch (Exception e) { Ok(false, "uji daya berhenti: " + e); }
             finally { await Finish(); }
+        }
+
+        /// <summary>Membuka menu Docker, lalu memilih isinya.</summary>
+        async Task Choose(MenuItem item)
+        {
+            await Press(w.BtnMore);
+            ((IInvokeProvider)new MenuItemAutomationPeer(item)).Invoke();
+            w.BtnMore.ContextMenu.IsOpen = false;
+            await Task.Delay(300);
         }
 
         int Pid() { using (var p = app.Qemu.FindProcess()) return p == null ? 0 : p.Id; }
@@ -328,8 +342,8 @@ static partial class Tests
         {
             var t = Stopwatch.StartNew();
             await press();
-            // Restart adalah dua pekerjaan berurutan, jadi tunggu pekerjaan Start-nya yang selesai.
-            Ok(await Until(900, () => !app.IsBusy && app.StatusText.StartsWith("Start: ")) && app.StatusText == "Start: selesai", label + ": " + app.StatusText + ", " + (int)t.Elapsed.TotalSeconds + " dtk");
+            // Restart adalah dua pekerjaan berurutan, jadi tunggu pekerjaan menyalakannya yang selesai.
+            Ok(await Until(900, () => !app.IsBusy && app.StatusText.StartsWith("Menyalakan Docker: ")) && app.StatusText == "Menyalakan Docker: selesai", label + ": " + app.StatusText + ", " + (int)t.Elapsed.TotalSeconds + " dtk");
             Ok(app.Status.DockerOk && projects.All(p => app.ContainersOf(p).All(c => c.Running)), label + ": semua container proyek berjalan");
             foreach (var p in projects.Where(p => !string.IsNullOrEmpty(p.Url)))
                 Ok(await Until(600, () => app.Status.Urls.TryGetValue(p.Name, out bool ok) && ok), label + ": " + p.Name + " bisa dibuka setelah " + (int)t.Elapsed.TotalSeconds + " dtk");

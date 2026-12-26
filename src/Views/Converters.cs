@@ -33,6 +33,27 @@ public class LogBrush : IValueConverter
     public object ConvertBack(object value, Type type, object parameter, CultureInfo culture) => throw new NotSupportedException();
 }
 
+/// <summary>Urutan Page sama dengan urutan halaman di Tabs.</summary>
+public class PageIndex : IValueConverter
+{
+    public object Convert(object value, Type type, object parameter, CultureInfo culture) => (int)(Page)value;
+    public object ConvertBack(object value, Type type, object parameter, CultureInfo culture) => (int)value < 0 ? Binding.DoNothing : (Page)(int)value;
+}
+
+/// <summary>Tombol menu yang halamannya (parameter) sedang dipilih.</summary>
+public class IsPage : IValueConverter
+{
+    public object Convert(object value, Type type, object parameter, CultureInfo culture) => Equals(value, parameter);
+    public object ConvertBack(object value, Type type, object parameter, CultureInfo culture) => value is true ? parameter : Binding.DoNothing;
+}
+
+/// <summary>Disembunyikan jika teksnya kosong.</summary>
+public class ShowText : IValueConverter
+{
+    public object Convert(object value, Type type, object parameter, CultureInfo culture) => string.IsNullOrEmpty(value as string) ? System.Windows.Visibility.Collapsed : System.Windows.Visibility.Visible;
+    public object ConvertBack(object value, Type type, object parameter, CultureInfo culture) => throw new NotSupportedException();
+}
+
 public class HasText : IValueConverter
 {
     public object Convert(object value, Type type, object parameter, CultureInfo culture) => !string.IsNullOrEmpty(value as string);

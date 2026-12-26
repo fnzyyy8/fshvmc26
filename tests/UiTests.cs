@@ -14,6 +14,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using VmControl;
+using Page = VmControl.Page;
 
 static partial class Tests
 {
@@ -92,8 +93,8 @@ static partial class Tests
     /// <summary>Tulisan tombol yang tidak muat, atau tombol yang keluar dari sisi kanan gambar.</summary>
     static IEnumerable<string> Cut(FrameworkElement page)
     {
-        foreach (var b in Descendants(page).OfType<Wpf.Ui.Controls.Button>().Where(b => b.ActualWidth > 0))
-            foreach (var t in Descendants(b).OfType<TextBlock>().Where(t => t.ActualWidth > 0 && t.Text.Any(char.IsLetter)))
+        foreach (var b in Shown(page).OfType<Wpf.Ui.Controls.Button>().Where(b => b.ActualWidth > 0))
+            foreach (var t in Shown(b).OfType<TextBlock>().Where(t => t.ActualWidth > 0 && t.Text.Any(char.IsLetter)))
             {
                 var full = new TextBlock { Text = t.Text, FontFamily = t.FontFamily, FontSize = t.FontSize, FontWeight = t.FontWeight, FontStretch = t.FontStretch };
                 full.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
@@ -116,18 +117,24 @@ static partial class Tests
             PresentationTraceSources.DataBindingSource.Switch.Level = SourceLevels.Error;
             var theme = "";
             var cut = new List<string>();
+            var dark = new List<string>();
             Action<string, FrameworkElement, double> draw = (name, page, width) =>
             {
                 // Warna tulisan dan latar biasanya berasal dari jendelanya.
                 var x = new Border { Child = page, Padding = new Thickness(16) };
                 x.SetResourceReference(Border.BackgroundProperty, "SolidBackgroundFillColorBaseBrush");
                 x.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "TextFillColorPrimaryBrush");
+                foreach (var e in Descendants(x).OfType<UIElement>()) // yang berubah selama lepas dari jendela belum diukur ulang
+                    e.InvalidateMeasure();
                 x.Measure(new Size(width, double.PositiveInfinity));
                 x.Arrange(new Rect(0, 0, width, Math.Max(60, x.DesiredSize.Height)));
                 x.UpdateLayout();
                 x.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle); // lebar kolom tabel dihitung setelah tata letak pertama
                 x.UpdateLayout();
                 cut.AddRange(Cut(x).Select(t => theme + name + ": " + t));
+                if (theme.Contains("gelap"))
+                    dark.AddRange(Descendants(x).OfType<TextBlock>().Where(t => t.IsVisible || t.ActualWidth > 0).Where(t => t.Text.Any(char.IsLetterOrDigit) && t.Foreground is SolidColorBrush b && b.Color.R + b.Color.G + b.Color.B < 200 && b.Color.A > 100 && !Above(t).OfType<Button>().Any())
+                        .Select(t => theme + name + ": " + t.Text));
                 var visual = new DrawingVisual();
                 using (var c = visual.RenderOpen())
                 {
@@ -143,6 +150,8 @@ static partial class Tests
                 x.Child = null;
             };
             var config = AppConfig.Load(Path.Combine(dir, "gambar.json"));
+            config.SshPort = 1; // pekerjaan contoh di bawah tidak boleh menyentuh VM sungguhan
+            config.QemuDir = dir;
             config.Projects.Clear();
             var p = new ProjectConfig { Name = "Toko", WindowsDir = dir, VmDir = "/home/dev/toko", TwoWay = true };
             config.Projects.Add(p);
@@ -177,11 +186,11 @@ static partial class Tests
                 main.App.ShowStatus(S(new ContainerInfo { Name = "toko-web", Image = "nginx", State = "running", Status = "Up 2 hours", WorkingDir = p.VmDir }, new ContainerInfo { Name = "toko-db", Image = "mysql:8", State = "exited", Status = "Exited (1) 5 minutes ago", WorkingDir = p.VmDir }));
                 main.Settings.Load().GetAwaiter();
                 Action idle = () => window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
-                Func<string> header = () => (string)((TabItem)tabs.Items[0]).Header;
-                tabs.SelectedIndex = 4;
+                Func<string> header = () => (string)window.Menu.Children.OfType<RadioButton>().First().Content;
+                main.SelectedPage = Page.Settings;
                 theme = "";
                 draw("dipakai.png", body, 1180);
-                var combo = (ComboBox)((FrameworkElement)((TabItem)tabs.Items[4]).Content).FindName("LanguageBox");
+                var combo = (ComboBox)((FrameworkElement)((TabItem)tabs.Items[(int)Page.Settings]).Content).FindName("LanguageBox");
                 var before = header();
                 combo.SelectedItem = LanguageChoice.All[1];
                 idle();
@@ -202,13 +211,33 @@ static partial class Tests
                     foreach (var (width, height) in new[] { (1180, 760), (980, 560) })
                     {
                         body.Height = height - 32;
-                        for (int i = 0; i < tabs.Items.Count; i++)
+                        main.SelectedPage = Page.Vm;
+                        main.ToggleAdvancedCommand.Execute(null); // kembali ke Proyek dengan Lanjutan tertutup
+                        foreach (var at in Enum.GetValues<Page>())
                         {
-                            tabs.SelectedIndex = i;
+                            main.SelectedPage = at;
                             idle();
-                            draw(new[] { "proyek", "vm", "konsol", "sistem", "setelan" }[i] + "-" + width + "x" + height + ".png", body, width);
+                            var chosen = Descendants(window.Menu).OfType<RadioButton>().Where(b => b.IsChecked == true).Select(b => b.ToolTip ?? b.Content).ToList();
+                            if (tabs.SelectedIndex != (int)at || chosen.Count != 1)
+                                Ok(false, "menu menandai halaman " + at + ": " + string.Join(", ", chosen));
+                            draw(new[] { "proyek", "setelan", "vm", "konsol", "sistem" }[(int)at] + "-" + width + "x" + height + ".png", body, width);
                         }
                     }
+                    main.SelectedPage = Page.Projects;
+                    var status = main.App.Status;
+                    var end = new TaskCompletionSource();
+                    var job = main.App.Run("Toko", async ct => { main.App.LogOutput("Container toko-web  Starting"); await end.Task; });
+                    main.App.ToggleDetailsCommand.Execute(null);
+                    idle();
+                    draw("sibuk.png", body, 980);
+                    main.App.ToggleDetailsCommand.Execute(null);
+                    end.SetException(new Exception("service \"toko-db\" didn\u0027t complete successfully: exit 1"));
+                    while (!job.IsCompleted)
+                        idle();
+                    main.App.ShowStatus(status);
+                    idle();
+                    draw("gagal.png", body, 980);
+                    main.App.DismissFailureCommand.Execute(null);
                     var ask = new AskWindow(VmControl.T.AskDeleteContainers("Toko"));
                     var question = (FrameworkElement)ask.Content;
                     ask.Content = null;
@@ -220,9 +249,20 @@ static partial class Tests
                     draw("ubah.png", form, 640);
                 }
             }
+            Ok(dark.Count == 0, "tidak ada tulisan gelap di tema gelap" + string.Concat(dark.Distinct().Select(t => "\n        " + t)));
             Ok(cut.Count == 0, "tidak ada tulisan tombol yang terpotong" + string.Concat(cut.Distinct().Select(t => "\n        " + t)));
             Ok(bindings.Text.Length == 0, "jendela dan halaman tergambar, semua binding menemukan datanya " + bindings.Text);
         });
+    }
+
+    /// <summary>Tanpa yang tersembunyi: ukurannya bisa sisa dari saat terakhir tampil.</summary>
+    static IEnumerable<DependencyObject> Shown(DependencyObject d) =>
+        Descendants(d).Where(x => Above(x).Prepend(x).OfType<UIElement>().All(e => e.Visibility == Visibility.Visible));
+
+    static IEnumerable<DependencyObject> Above(DependencyObject d)
+    {
+        while ((d = VisualTreeHelper.GetParent(d)) != null)
+            yield return d;
     }
 
     /// <summary>Tombol yang membuka browser dan Remote Desktop.</summary>
@@ -330,13 +370,14 @@ static partial class Tests
                 await TrialProject();
                 await TrialContainer();
                 await AllTerminals();
-                await Open(0);
+                await Open(Page.Projects);
                 await RemoveContainers();
                 await SaveProject();
                 await EditWindow();
                 Autostart();
                 await VmPage();
                 await ConsolePage();
+                await DockerMenu();
                 await SystemPage();
                 await ServiceButtons();
                 await SettingsPage();
@@ -383,21 +424,21 @@ static partial class Tests
             await Task.Delay(300);
         }
 
-        UIElement Page(int index) => (UIElement)((TabItem)w.Tabs.Items[index]).Content;
+        UIElement Body(Page page) => (UIElement)((TabItem)w.Tabs.Items[(int)page]).Content;
 
-        /// <summary>Tombol di dalam satu halaman. Tombol daya di atas punya tulisan yang sama, jadi harus dibedakan.</summary>
-        Button ButtonOn(int page, string label) => Find<Button>(Page(page)).First(b => b.IsVisible && label.Equals(b.Content));
+        /// <summary>Tombol di dalam satu halaman. Beberapa halaman punya tombol dengan tulisan yang sama.</summary>
+        Button ButtonOn(Page page, string label) => Find<Button>(Body(page)).First(b => b.IsVisible && label.Equals(b.Content));
 
-        async Task PressAndWait(int page, string label)
+        async Task PressAndWait(Page page, string label)
         {
             await Task.Delay(300);
             await Press(ButtonOn(page, label));
             await Until(60, () => !app.IsBusy);
         }
 
-        async Task Open(int page)
+        async Task Open(Page page)
         {
-            w.Tabs.SelectedIndex = page;
+            main.SelectedPage = page;
             await Task.Delay(300);
         }
 
@@ -500,15 +541,15 @@ static partial class Tests
             Func<int> running = () => app.ContainersOf(project).Count(c => c.Running);
             main.Projects.SelectKey(NavRow.KeyOf(project));
             main.Projects.SelectedTab = ProjectsViewModel.LogTab;
-            await PressAndWait(0, "Jalankan");
+            await PressAndWait(Page.Projects, "Jalankan");
             Ok(running() == 1, "proyek, Jalankan: " + app.StatusText);
-            await PressAndWait(0, "Stop");
+            await PressAndWait(Page.Projects, "Stop");
             Ok(running() == 0, "proyek, Stop: " + app.StatusText);
             await Task.Delay(300);
-            Ok(!ButtonOn(0, "Restart").IsEnabled, "Restart terkunci saat proyek berhenti");
-            await PressAndWait(0, "Build ulang");
+            Ok(!ButtonOn(Page.Projects, "Restart").IsEnabled, "Restart terkunci saat proyek berhenti");
+            await PressAndWait(Page.Projects, "Build ulang");
             Ok(running() == 1, "proyek, Build ulang: " + app.StatusText);
-            await PressAndWait(0, "Restart");
+            await PressAndWait(Page.Projects, "Restart");
             Ok(running() == 1 && app.StatusText.EndsWith("selesai"), "proyek, Restart: " + app.StatusText);
         }
 
@@ -518,11 +559,11 @@ static partial class Tests
             Func<bool> running = () => app.Status.Containers.Any(c => c.Name == trial && c.Running);
             main.Projects.SelectKey("c:" + trial);
             Ok(await Until(30, () => log.Total > 0), "log container sementara");
-            await PressAndWait(0, "Stop");
+            await PressAndWait(Page.Projects, "Stop");
             Ok(!running() && !log.Streaming && log.Total > 0, "container, Stop: log selesai dan tetap tampil");
             foreach (var label in new[] { "Start", "Restart" })
             {
-                await PressAndWait(0, label);
+                await PressAndWait(Page.Projects, label);
                 Ok(running() && await Until(30, () => log.Streaming && log.Total > 0), "container, " + label + ": log tersambung lagi");
             }
         }
@@ -558,7 +599,7 @@ static partial class Tests
 
         async Task VmPage()
         {
-            await Open(1);
+            await Open(Page.Vm);
             main.Vm.SelectedTab = 1;
             Ok(await Until(15, () => main.Vm.SystemLog.Text.Length > 100), "log booting terbaca");
             await Shot("vm-log.png");
@@ -568,32 +609,42 @@ static partial class Tests
 
         async Task ConsolePage()
         {
-            await Open(2);
+            await Open(Page.Console);
             main.Console.Input = "id; uname -r";
             main.Console.AsRoot = true;
-            await PressAndWait(2, "Jalankan");
+            await PressAndWait(Page.Console, "Jalankan");
             Ok(main.Console.Output.Text.Contains("uid=0"), "konsol sebagai root");
             await Shot("console.png");
         }
 
+        /// <summary>Hanya dibuka dan dibaca. Yang benar-benar mematikan VM diuji oleh RunPower.</summary>
+        async Task DockerMenu()
+        {
+            await Press(w.BtnMore);
+            var items = w.BtnMore.ContextMenu.Items.OfType<MenuItem>().Where(i => i.IsVisible).ToList();
+            Ok(w.BtnMore.ContextMenu.IsOpen && string.Join(", ", items.Select(i => i.Header)) == "Matikan, Nyalakan ulang" && items.All(i => i.IsEnabled), "menu Docker saat menyala: " + string.Join(", ", items.Select(i => i.Header)));
+            w.BtnMore.ContextMenu.IsOpen = false;
+            Ok(app.Status.DockerOk && main.Head.State is DockerState.Ready or DockerState.Attention, "judul di atas: " + main.Head);
+        }
+
         async Task SystemPage()
         {
-            await Open(3);
+            await Open(Page.System);
             var page = main.System;
             Ok(await Until(20, () => page.Services != null && page.Services.Count > 5), "daftar layanan");
-            var buttons = Find<Button>(Page(3)).Where(b => b.Content is string).ToList();
+            var buttons = Find<Button>(Body(Page.System)).Where(b => b.Content is string).ToList();
             Ok(buttons.Count == 8 && buttons.All(b => b.IsEnabled), "tombol layanan aktif");
             // Layanan yang dipakai aplikasi ini harus ditolak, jadi aman ditekan.
             page.Selected = page.Services.First(s => s.Name == "ssh");
             if (SystemService.ControlsVm("ssh"))
-                await Press(ButtonOn(3, "Stop"));
+                await Press(ButtonOn(Page.System, "Stop"));
             Ok(!app.IsBusy && app.StatusText.StartsWith("Layanan ini dipakai"), "Stop pada layanan SSH ditolak");
             await Shot("system.png");
         }
 
         async Task SettingsPage()
         {
-            await Open(4);
+            await Open(Page.Settings);
             Ok(main.Settings.Cpus == app.Config.Cpus.ToString() && main.Settings.Memory == app.Config.MemoryMb.ToString(), "setelan terisi");
             await Shot("settings.png");
         }
@@ -603,34 +654,36 @@ static partial class Tests
         async Task Locking()
         {
             var tabs = w.Tabs;
-            await Open(0);
+            await Open(Page.Projects);
             await Task.Delay(1200);
             var job = app.Run("Uji kunci", ct => app.Ssh.Stream("sleep 40", false, 60, app.LogOutput, ct));
             await Task.Delay(5000);
             var window = Find<Button>(w.Bar).ToHashSet(); // kecilkan, besarkan, tutup: milik jendelanya
-            var active = Find<Button>(w).Where(b => Clickable(b) && !window.Contains(b)).Select(b => "" + b.Content)
-                .Concat(tabs.Items.Cast<TabItem>().Where(t => t.IsEnabled).Select(t => "tab " + t.Header));
-            Ok(string.Join(", ", active) == "Batalkan", "selama proses berjalan hanya ini yang aktif: " + string.Join(", ", active));
+            Ok(Find<RadioButton>(w.Menu).All(b => b.IsEnabled), "menu tetap bisa dipakai selama proses berjalan");
+            // Yang mengubah sesuatu terkunci di tiap halaman; membaca, terminal, dan pencarian tetap bisa.
+            var reads = new[] { "Terminal", "Shell", "Terminal VM", "Terminal root", "Portainer", "Desktop Ubuntu", "Salin", "Muat ulang", "Buka folder cadangan" };
             for (int i = 0; i < tabs.Items.Count; i++)
             {
-                // Paksa tiap halaman tampil untuk memastikan isinya ikut terkunci.
-                tabs.SelectedIndex = i;
+                main.SelectedPage = (Page)i;
                 await Task.Delay(150);
-                int n = Find<Control>(Page(i)).Count(c => !(c is ScrollViewer) && !(c is UserControl) && c.IsEnabled);
-                Ok(n == 0, "halaman " + ((TabItem)tabs.Items[i]).Header + " terkunci: " + n + " yang bisa diklik");
+                var open = Find<Wpf.Ui.Controls.Button>(Body((Page)i)).Where(b => Clickable(b) && b.Content is string t && !reads.Contains(t) && !t.Contains(':')).Select(b => b.Content);
+                Ok(!open.Any(), "halaman " + (Page)i + ": yang mengubah sesuatu terkunci " + string.Join(", ", open));
             }
-            await Open(0);
-            Ok(Clickable(w.BtnCancel) && w.BusyPanel.IsVisible, "Batalkan dan progres tampil");
+            await Open(Page.Projects);
+            Ok(Clickable(w.BtnCancel) && Clickable(w.BtnDetails) && !w.BusyPanel.IsVisible, "Batal dan Rincian tampil, keluarannya tertutup");
+            await Press(w.BtnDetails);
+            Ok(w.BusyPanel.IsVisible, "Rincian membuka keluaran");
+            Ok(await Until(10, () => main.Projects.Log.Streaming && main.Projects.Log.Total > 0), "log proyek tetap mengalir selama proses berjalan");
             await Shot("lock.png");
             var start = DateTime.UtcNow;
             var pressing = Press(w.BtnCancel);
             await Task.Delay(50);
-            Ok(!Clickable(w.BtnCancel), "Batalkan tidak bisa ditekan dua kali");
+            Ok(!Clickable(w.BtnCancel), "Batal tidak bisa ditekan dua kali");
             await pressing;
             await job;
             await Task.Delay(100);
             Ok((DateTime.UtcNow - start).TotalSeconds < 25, "pembatalan menghentikan proses");
-            Ok(Clickable(w.BtnStart) && tabs.IsEnabled && !w.BtnCancel.IsVisible && !w.BusyPanel.IsVisible, "semua terbuka lagi setelah dibatalkan");
+            Ok(ButtonOn(Page.Projects, "Tambah").IsEnabled && !w.BtnCancel.IsVisible && !w.BusyPanel.IsVisible, "semua terbuka lagi setelah dibatalkan");
         }
     }
 }

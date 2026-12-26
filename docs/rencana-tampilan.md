@@ -10,7 +10,7 @@
 
 **Spec:** [rancangan-tampilan.md](rancangan-tampilan.md), disetujui 26 Desember 2026.
 
-Status per 26 Desember 2026: Task 1 sampai 6 (dua bahasa) selesai di branch lokal `tampilan-dua-bahasa`, belum dipasang. Task 7 dan seterusnya belum dimulai.
+Status per 26 Desember 2026: Task 1 sampai 8 (dua bahasa, menu, status, dan penguncian) selesai di branch lokal `tampilan-dua-bahasa`, belum dipasang. Task 9 dan seterusnya belum dimulai.
 
 | Kelompok | Task | Langkah di rancangan |
 | --- | --- | --- |
@@ -221,7 +221,7 @@ public enum Page { Projects, Settings, Vm, Console, System } // Setup dan Guide 
 // MainViewModel: StatusHead Head; Page SelectedPage; bool AdvancedOpen; ToggleAdvancedCommand; HeadCommand
 ```
 
-- [ ] **Step 1: Tes yang gagal**, satu untuk tiap baris tabel bagian 4 rancangan:
+- [x] **Step 1: Tes yang gagal**, satu untuk tiap baris tabel bagian 4 rancangan:
 
 | Keadaan | `State` | Judul | `Action` |
 | --- | --- | --- | --- |
@@ -241,9 +241,9 @@ Baris `Stopping` belum ada di rancangan. Ditambahkan supaya judulnya tidak tetap
 
 Container yang sengaja dihentikan bukan masalah. Yang tidak sehat atau berhenti karena error (`Health.Bad`) termasuk `Attention`.
 
-- [ ] **Step 2: Tes menu:** `AdvancedOpen` false saat aplikasi dibuka; `Console.Opened` membuka Lanjutan dan memilih Konsol; menutup Lanjutan saat halamannya sedang dipilih kembali ke Proyek; `Look` memilih proyek yang bermasalah.
-- [ ] **Step 3: Implementasikan.** `TabControl` `Tabs` tetap menampung halaman dengan deretan tab disembunyikan, dan menunya berupa `RadioButton` yang terikat ke `SelectedPage`. Start, Stop, dan Restart pindah ke menu **⋯** (`Matikan` atau `Nyalakan`, `Nyalakan ulang`). Beban CPU menjadi kartu di halaman VM. Tray berisi **Buka VM Control**, **Nyalakan Docker** atau **Matikan Docker**, dan **Keluar (Docker tetap berjalan)**; keterangan ikonnya `Head.Title`. Tombol ⋯ diberi `AutomationProperties.Name`.
-- [ ] **Step 4:** Unit, Gambar, dan Aplikasi lulus. Commit: `Susun ulang menu dan status Docker`
+- [x] **Step 2: Tes menu:** `AdvancedOpen` false saat aplikasi dibuka; `Console.Opened` membuka Lanjutan dan memilih Konsol; menutup Lanjutan saat halamannya sedang dipilih kembali ke Proyek; `Look` memilih proyek yang bermasalah.
+- [x] **Step 3: Implementasikan.** `TabControl` `Tabs` tetap menampung halaman dengan deretan tab disembunyikan, dan menunya berupa `RadioButton` yang terikat ke `SelectedPage`. Start, Stop, dan Restart pindah ke menu **⋯** (`Matikan` atau `Nyalakan`, `Nyalakan ulang`). Beban CPU menjadi kartu di halaman VM. Tray berisi **Buka VM Control**, **Nyalakan Docker** atau **Matikan Docker**, dan **Keluar (Docker tetap berjalan)**; keterangan ikonnya `Head.Title`. Tombol ⋯ diberi `AutomationProperties.Name`.
+- [x] **Step 4:** Unit, Gambar, dan Aplikasi lulus. Commit: `Susun ulang menu dan status Docker`
 
 ### Task 8: Bilah bawah dan penguncian
 
@@ -251,10 +251,10 @@ Container yang sengaja dihentikan bukan masalah. Yang tidak sehat atau berhenti 
 
 **Interfaces — Produces:** `AppState.Failure` (string, kosong jika tidak ada) dan `DismissFailureCommand`; `AppState.ShowDetails` (bool) dan `ToggleDetailsCommand`; `PageViewModel.LockWhileBusy(params IRelayCommand[] commands)`, yang memanggil `NotifyCanExecuteChanged` saat `IsBusy` berubah.
 
-- [ ] **Step 1: Tes yang gagal:** selama satu pekerjaan berjalan, kumpulkan semua `IRelayCommand` semua halaman lewat reflection. Yang boleh aktif hanya yang tidak mengubah apa pun: `OpenLink`, `Toggle`, `Log.Copy`, `LoadLog`, `OpenRecovery`, terminal dan shell (`Terminal`, `RootTerminal`, `OpenShell`), `Portainer`, `RemoteDesktop`, `Cancel`, `ToggleDetails`, `ToggleAdvanced`, `DismissFailure`. `SelectedPage` dan `Projects.SelectKey` tetap bisa diganti, dan log yang dipilih tetap mengalir.
-- [ ] **Step 2: Tes yang gagal:** pekerjaan yang melempar "rusak" membuat `Failure` memuat "rusak". Isinya bertahan setelah ganti halaman dan pengecekan status, lalu kosong setelah `DismissFailure` atau saat pekerjaan berikutnya dimulai. Pembatalan tidak mengisi `Failure`.
-- [ ] **Step 3: Implementasikan.** Hapus `IsEnabled="{Binding App.IsIdle}"` dari `Tabs`. Semua `CanExecute` yang mengubah sesuatu ditambah `app.IsIdle`. Panel keluaran tertutup sampai **Rincian** ditekan.
-- [ ] **Step 4:** Unit dan Aplikasi lulus. Commit: `Biarkan halaman dibaca saat proses berjalan`
+- [x] **Step 1: Tes yang gagal:** selama satu pekerjaan berjalan, kumpulkan semua `IRelayCommand` semua halaman lewat reflection. Yang boleh aktif hanya yang tidak mengubah apa pun: `OpenLink`, `Toggle`, `Log.Copy`, `LoadLog`, `OpenRecovery`, terminal dan shell (`Terminal`, `RootTerminal`, `OpenShell`), `Portainer`, `RemoteDesktop`, `Cancel`, `ToggleDetails`, `ToggleAdvanced`, `DismissFailure`. `SelectedPage` dan `Projects.SelectKey` tetap bisa diganti, dan log yang dipilih tetap mengalir.
+- [x] **Step 2: Tes yang gagal:** pekerjaan yang melempar "rusak" membuat `Failure` memuat "rusak". Isinya bertahan setelah ganti halaman dan pengecekan status, lalu kosong setelah `DismissFailure` atau saat pekerjaan berikutnya dimulai. Pembatalan tidak mengisi `Failure`.
+- [x] **Step 3: Implementasikan.** Hapus `IsEnabled="{Binding App.IsIdle}"` dari `Tabs`. Semua `CanExecute` yang mengubah sesuatu ditambah `app.IsIdle`. Panel keluaran tertutup sampai **Rincian** ditekan.
+- [x] **Step 4:** Unit dan Aplikasi lulus. Commit: `Biarkan halaman dibaca saat proses berjalan`
 
 ---
 

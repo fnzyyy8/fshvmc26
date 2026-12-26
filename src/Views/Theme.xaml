@@ -3,6 +3,9 @@
                     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml" xmlns:s="clr-namespace:System;assembly=System.Runtime">
   <!-- Tambahan di atas gaya WPF UI. Warna selalu DynamicResource, supaya ikut berganti saat tema Windows berubah. -->
   <BooleanToVisibilityConverter x:Key="Show"/>
+  <v:PageIndex x:Key="PageIndex"/>
+  <v:IsPage x:Key="IsPage"/>
+  <v:ShowText x:Key="ShowText"/>
   <v:HealthBrush x:Key="HealthBrush"/>
   <v:LogBrush x:Key="LogBrush"/>
   <v:HasText x:Key="HasText"/>
@@ -130,26 +133,68 @@
       </Setter.Value>
     </Setter>
   </Style>
-  <!-- Menu samping. Tag berisi ikonnya. -->
-  <Style x:Key="NavTab" TargetType="TabItem">
+  <!-- Halaman jendela utama: dipilih lewat menu samping, jadi deretan tabnya disembunyikan. -->
+  <!-- Isi halaman mewarisi warna tulisan dari TabItem-nya. ItemContainerStyle tidak berlaku selama deretan tabnya tersembunyi. -->
+  <Style x:Key="PageItem" TargetType="TabItem">
     <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
+  </Style>
+  <Style x:Key="Pages" TargetType="TabControl">
+    <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="TabControl">
+          <DockPanel KeyboardNavigation.TabNavigation="Local">
+            <TabPanel DockPanel.Dock="Top" IsItemsHost="True" Visibility="Collapsed"/>
+            <ContentPresenter x:Name="PART_SelectedContentHost" ContentSource="SelectedContent" Margin="{TemplateBinding Padding}"/>
+          </DockPanel>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+  <Style x:Key="NavGroup" TargetType="ToggleButton">
+    <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}"/>
     <Setter Property="FocusVisualStyle" Value="{DynamicResource DefaultControlFocusVisualStyle}"/>
     <Setter Property="Template">
       <Setter.Value>
-        <ControlTemplate TargetType="TabItem">
+        <ControlTemplate TargetType="ToggleButton">
           <Border x:Name="b" Margin="8,2" CornerRadius="4" Background="Transparent" MinWidth="140" MinHeight="38">
             <DockPanel>
-              <Border x:Name="mark" Width="3" Height="16" CornerRadius="1.5" Background="Transparent"/>
-              <ui:SymbolIcon Symbol="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" FontSize="18" Margin="10,0,12,0"
-                             VerticalAlignment="Center"/>
-              <ContentPresenter ContentSource="Header" VerticalAlignment="Center"/>
+              <ui:SymbolIcon x:Name="arrow" Symbol="ChevronRight16" FontSize="14" Margin="15,0,14,0" VerticalAlignment="Center"/>
+              <ContentPresenter VerticalAlignment="Center"/>
             </DockPanel>
           </Border>
           <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
               <Setter TargetName="b" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
             </Trigger>
-            <Trigger Property="IsSelected" Value="True">
+            <Trigger Property="IsChecked" Value="True">
+              <Setter TargetName="arrow" Property="Symbol" Value="ChevronDown16"/>
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+  <!-- Menu samping. Tag berisi ikonnya. -->
+  <Style x:Key="NavButton" TargetType="RadioButton">
+    <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
+    <Setter Property="FocusVisualStyle" Value="{DynamicResource DefaultControlFocusVisualStyle}"/>
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="RadioButton">
+          <Border x:Name="b" Margin="8,2" CornerRadius="4" Background="Transparent" MinWidth="140" MinHeight="38">
+            <DockPanel>
+              <Border x:Name="mark" Width="3" Height="16" CornerRadius="1.5" Background="Transparent"/>
+              <ui:SymbolIcon Symbol="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" FontSize="18" Margin="10,0,12,0"
+                             VerticalAlignment="Center"/>
+              <ContentPresenter VerticalAlignment="Center"/>
+            </DockPanel>
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="b" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
+            </Trigger>
+            <Trigger Property="IsChecked" Value="True">
               <Setter TargetName="b" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
               <Setter TargetName="mark" Property="Background" Value="{DynamicResource AccentFillColorDefaultBrush}"/>
             </Trigger>

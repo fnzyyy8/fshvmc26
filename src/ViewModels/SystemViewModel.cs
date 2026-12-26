@@ -10,14 +10,26 @@ namespace VmControl;
 public partial class SystemViewModel : PageViewModel
 {
     readonly ConsoleViewModel console;
-    public SystemViewModel(AppState app, ConsoleViewModel console) : base(app) { this.console = console; }
+    public SystemViewModel(AppState app, ConsoleViewModel console) : base(app)
+    {
+        this.console = console;
+        LockWhileBusy(ReloadCommand, RunUnitCommand, ShowLogCommand, UpgradeCommand, PruneCommand, DiskUsageCommand);
+        app.PropertyChanged += (s, e) => { if (e.PropertyName == nameof(AppState.IsIdle) && app.Status.SshOk) LoadIfEmpty(); };
+    }
 
     [ObservableProperty] public partial List<ServiceRow> Services { get; set; }
     [ObservableProperty] public partial ServiceRow Selected { get; set; }
 
-    protected override void OnSelected() { if (IsSelected && (Services == null || Services.Count == 0)) _ = Reload(); }
+    protected override void OnSelected() => LoadIfEmpty();
 
-    [RelayCommand]
+    /// <summary>Selama Docker masih dinyalakan, daftarnya menunggu dan pesan pekerjaannya tidak ditimpa.</summary>
+    void LoadIfEmpty()
+    {
+        if (IsSelected && (Services == null || Services.Count == 0) && (IsIdle || app.Status.SshOk))
+            _ = Reload();
+    }
+
+    [RelayCommand(CanExecute = nameof(IsIdle))]
     async Task Reload()
     {
         if (!app.NeedVm())
@@ -42,7 +54,7 @@ public partial class SystemViewModel : PageViewModel
         return false;
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(IsIdle))]
     async Task RunUnit(UnitCommand command)
     {
         if (!NeedSelection())
@@ -60,23 +72,23 @@ public partial class SystemViewModel : PageViewModel
         await Reload();
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(IsIdle))]
     async Task ShowLog() { if (NeedSelection()) await console.Run(SystemService.ServiceLog(Selected.Name)); }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(IsIdle))]
     async Task Upgrade()
     {
         if (app.Dialogs.Ask(T.AskUpgrade))
             await console.Run(SystemService.Upgrade);
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(IsIdle))]
     async Task Prune()
     {
         if (app.Dialogs.Ask(T.AskPrune))
             await console.Run(DockerService.Prune);
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(IsIdle))]
     Task DiskUsage() => console.Run(DockerService.DiskUsage);
 }

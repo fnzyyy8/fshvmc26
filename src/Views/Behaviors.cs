@@ -42,6 +42,28 @@ public static class LogText
     }
 }
 
+/// <summary>Tombol yang membuka ContextMenu miliknya saat ditekan.</summary>
+public static class DropDown
+{
+    public static readonly DependencyProperty OnProperty = DependencyProperty.RegisterAttached("On", typeof(bool), typeof(DropDown), new PropertyMetadata(false, OnChanged));
+    public static void SetOn(DependencyObject o, bool v) => o.SetValue(OnProperty, v);
+    public static bool GetOn(DependencyObject o) => (bool)o.GetValue(OnProperty);
+
+    static void OnChanged(DependencyObject o, DependencyPropertyChangedEventArgs e)
+    {
+        if (!(bool)e.NewValue)
+            return;
+        ((ButtonBase)o).Click += (s, a) =>
+        {
+            var button = (ButtonBase)s;
+            button.ContextMenu.PlacementTarget = button;
+            button.ContextMenu.Placement = PlacementMode.Bottom;
+            button.ContextMenu.DataContext = button.DataContext;
+            button.ContextMenu.IsOpen = true;
+        };
+    }
+}
+
 /// <summary>
 /// ListBox yang mengikuti baris terbaru. Menggulir ke atas berarti sedang membaca: berhenti mengikuti sampai kembali ke bawah.
 /// </summary>

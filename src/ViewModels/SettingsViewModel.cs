@@ -25,6 +25,7 @@ public partial class SettingsViewModel : PageViewModel
         this.autostart = autostart;
         this.cli = cli;
         app.Refreshed += RefreshTexts;
+        LockWhileBusy(SaveCommand, CreateSnapshotCommand, RestoreSnapshotCommand, DeleteSnapshotCommand);
     }
 
     // Teks, bukan angka: isian yang salah ketik harus bisa ditampilkan dan dijelaskan.
@@ -102,7 +103,7 @@ public partial class SettingsViewModel : PageViewModel
         catch (Exception e) { app.Log(T.SnapshotsFailed(e.Message)); }
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(IsIdle))]
     void Save()
     {
         if (!int.TryParse(Cpus, out int cpus) || cpus < 1 || cpus > Environment.ProcessorCount)
@@ -138,7 +139,7 @@ public partial class SettingsViewModel : PageViewModel
         }
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(IsIdle))]
     async Task CreateSnapshot()
     {
         var name = (SnapshotName ?? "").Trim();
@@ -155,11 +156,11 @@ public partial class SettingsViewModel : PageViewModel
         await RunSnapshot("-c", T.CreatingSnapshot, name);
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(IsIdle))]
     Task RestoreSnapshot() =>
         RunSelected("-a", T.RestoringSnapshot, T.AskRestoreSnapshot);
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(IsIdle))]
     Task DeleteSnapshot() => RunSelected("-d", T.DeletingSnapshot, T.AskDeleteSnapshot);
 
     async Task RunSelected(string flag, string title, Func<string, string> question)

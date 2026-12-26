@@ -23,6 +23,7 @@ public partial class ProjectsViewModel : PageViewModel
         app.Refreshed += Refresh;
         app.PropertyChanged += (s, e) => { if (e.PropertyName == nameof(AppState.WindowVisible)) LoadDetail(); };
         app.Every(5000, () => { if (Showing(UsageTab)) _ = LoadUsage(); });
+        LockWhileBusy(AddCommand, EditSelectedCommand, RemoveCommand, RunComposeCommand, RunContainerCommand, SyncCommand, CopyDependenciesCommand);
         Refresh();
     }
 
@@ -252,7 +253,7 @@ public partial class ProjectsViewModel : PageViewModel
         HasProject = p != null;
         HasContainer = p == null && SelectedKey != null;
         HasDetail = HasProject || HasContainer;
-        foreach (var command in new IRelayCommand[] { RunComposeCommand, RunContainerCommand, SyncCommand, TerminalCommand, OpenShellCommand })
+        foreach (var command in new IRelayCommand[] { RunComposeCommand, RunContainerCommand, SyncCommand, CopyDependenciesCommand, TerminalCommand, OpenShellCommand })
             command.NotifyCanExecuteChanged();
         // Container menyala lagi setelah restart: sambungkan ulang log-nya.
         if (Showing(LogTab) && !Log.Streaming && ssh && running)
@@ -403,11 +404,13 @@ public partial class ProjectsViewModel : PageViewModel
 
     bool CanCompose(ComposeCommand command)
     {
-        if (!app.Status.SshOk)
+        if (!CanChange())
             return false;
         return command == ComposeCommand.Stop || command == ComposeCommand.Restart ? running : command != ComposeCommand.Down || exists;
     }
     bool VmReady() => app.Status.SshOk;
+    /// <summary>Perintah yang mengubah VM juga menunggu pekerjaan yang berjalan.</summary>
+    bool CanChange() => IsIdle && VmReady();
 
     [RelayCommand(CanExecute = nameof(CanCompose))]
     async Task RunCompose(ComposeCommand command)
@@ -435,7 +438,7 @@ public partial class ProjectsViewModel : PageViewModel
             return;
         await app.Run(p.Name, ct => app.SyncProject(p, force));
     }
-    bool CanSync(bool force) => VmReady();
+    bool CanSync(bool force) => CanChange();
 
     [RelayCommand(CanExecute = nameof(VmReady))]
     void Terminal() { if (Project != null) app.Ssh.OpenTerminalAt(Project.VmDir); }
@@ -452,7 +455,7 @@ public partial class ProjectsViewModel : PageViewModel
             app.StatusText = T.NoRecovery(Project.Name);
     }
 
-    [RelayCommand(CanExecute = nameof(VmReady))]
+    [RelayCommand(CanExecute = nameof(CanChange))]
     async Task CopyDependencies()
     {
         var p = Project;
@@ -476,8 +479,8 @@ public partial class ProjectsViewModel : PageViewModel
         });
     }
 
-    [RelayCommand] void Add() => Edit(null);
-    [RelayCommand] void EditSelected() { if (Project != null) Edit(Project); }
+    [RelayCommand(CanExecute = nameof(IsIdle))] void Add() => Edit(null);
+    [RelayCommand(CanExecute = nameof(IsIdle))] void EditSelected() { if (Project != null) Edit(Project); }
 
     void Edit(ProjectConfig original)
     {
@@ -505,7 +508,7 @@ public partial class ProjectsViewModel : PageViewModel
         LoadDetail();
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(IsIdle))]
     void Remove()
     {
         var p = Project;
@@ -521,7 +524,7 @@ public partial class ProjectsViewModel : PageViewModel
 
     bool CanRunContainer(ContainerCommand command)
     {
-        if (!app.Status.SshOk)
+        if (!CanChange())
             return false;
         return command == ContainerCommand.Start ? exists && !running : command == ContainerCommand.Remove ? exists : running;
     }

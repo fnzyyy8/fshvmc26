@@ -5,52 +5,108 @@
     <ui:TitleBar x:Name="Bar" DockPanel.Dock="Top" Title="VM Control"/>
     <Border DockPanel.Dock="Top" Padding="20,6,20,14">
       <DockPanel>
-        <StackPanel IsEnabled="{Binding App.IsIdle}" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-          <ui:Button x:Name="BtnStart" Command="{Binding StartCommand}" Style="{DynamicResource Primary}" Icon="{ui:SymbolIcon Play24}" Content="{v:Text Start}"/>
-          <ui:Button x:Name="BtnStop" Command="{Binding StopCommand}" Icon="{ui:SymbolIcon Stop24}" Content="{v:Text Stop}"/>
-          <ui:Button x:Name="BtnRestart" Command="{Binding RestartCommand}" Margin="0" Icon="{ui:SymbolIcon ArrowClockwise24}" Content="{v:Text Restart}"/>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+          <ui:Button x:Name="BtnHead" Command="{Binding RunHeadCommand}" Content="{Binding HeadText}" Visibility="{Binding HasHeadAction, Converter={StaticResource Show}}">
+            <ui:Button.Style>
+              <Style TargetType="ui:Button" BasedOn="{StaticResource Primary}">
+                <Style.Triggers>
+                  <DataTrigger Binding="{Binding Head.State}" Value="Attention">
+                    <Setter Property="Appearance" Value="Secondary"/>
+                  </DataTrigger>
+                </Style.Triggers>
+              </Style>
+            </ui:Button.Style>
+          </ui:Button>
+          <ui:Button x:Name="BtnMore" v:DropDown.On="True" Margin="0" Icon="{ui:SymbolIcon MoreHorizontal24}" ToolTip="{v:Text DockerMenu}" AutomationProperties.Name="{v:Text DockerMenu}">
+            <ui:Button.ContextMenu>
+              <ContextMenu>
+                <MenuItem x:Name="ItemTurnOn" Header="{v:Text TurnOn}" Command="{Binding StartCommand}">
+                  <MenuItem.Style>
+                    <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+                      <Style.Triggers>
+                        <DataTrigger Binding="{Binding CanTurnOff}" Value="True">
+                          <Setter Property="Visibility" Value="Collapsed"/>
+                        </DataTrigger>
+                      </Style.Triggers>
+                    </Style>
+                  </MenuItem.Style>
+                </MenuItem>
+                <MenuItem x:Name="ItemTurnOff" Header="{v:Text TurnOff}" Command="{Binding StopCommand}" Visibility="{Binding CanTurnOff, Converter={StaticResource Show}}"/>
+                <MenuItem x:Name="ItemRestart" Header="{v:Text TurnOnAgain}" Command="{Binding RestartCommand}"/>
+              </ContextMenu>
+            </ui:Button.ContextMenu>
+          </ui:Button>
         </StackPanel>
-        <Ellipse Width="14" Height="14" Fill="{Binding Health, Converter={StaticResource HealthBrush}}" Margin="0,0,12,0"/>
+        <Ellipse Width="14" Height="14" Fill="{Binding Head.Health, Converter={StaticResource HealthBrush}}" Margin="0,0,12,0"/>
         <StackPanel>
-          <TextBlock Text="{Binding Headline}" FontSize="20" FontWeight="SemiBold"/>
-          <TextBlock Text="{Binding Subtitle}" Style="{DynamicResource Hint}"/>
+          <TextBlock Text="{Binding Head.Title}" FontSize="20" FontWeight="SemiBold"/>
+          <TextBlock Text="{Binding Head.Detail}" TextTrimming="CharacterEllipsis" Style="{DynamicResource Hint}"/>
         </StackPanel>
       </DockPanel>
     </Border>
     <Border DockPanel.Dock="Bottom" Background="{DynamicResource LayerFillColorDefaultBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="0,1,0,0"
             Padding="20,8">
-      <DockPanel>
-        <ui:Button x:Name="BtnCancel" DockPanel.Dock="Right" Padding="10,2" Margin="8,0,0,0" Command="{Binding App.CancelCommand}"
-                Visibility="{Binding App.CanCancel, Converter={StaticResource Show}}" Content="{v:Text CancelJob}"/>
-        <ProgressBar DockPanel.Dock="Right" Width="120" Height="6" IsIndeterminate="True"
-                     Visibility="{Binding App.IsBusy, Converter={StaticResource Show}}"/>
-        <TextBlock DockPanel.Dock="Right" Style="{DynamicResource Hint}" VerticalAlignment="Center" Margin="12,0"
-                   Visibility="{Binding App.IsBusy, Converter={StaticResource Show}}" Text="{v:Text LockedHint}"/>
-        <TextBlock Text="{Binding App.StatusText}" ToolTip="{Binding App.StatusDetail}" TextTrimming="CharacterEllipsis"
-                   VerticalAlignment="Center"/>
-      </DockPanel>
+      <StackPanel>
+        <DockPanel x:Name="FailureRow" Visibility="{Binding App.Failure, Converter={StaticResource ShowText}}">
+          <ui:Button DockPanel.Dock="Right" Padding="10,2" Margin="8,0,0,0" Command="{Binding App.DismissFailureCommand}" Content="{v:Text DismissFailure}"/>
+          <ui:Button DockPanel.Dock="Right" Padding="10,2" Margin="12,0,0,0" Command="{Binding App.ToggleDetailsCommand}"
+                  Visibility="{Binding App.HasDetails, Converter={StaticResource Show}}" Content="{v:Text JobDetails}"/>
+          <TextBlock Text="{Binding App.Failure}" ToolTip="{Binding App.Failure}" Foreground="{DynamicResource SystemFillColorCriticalBrush}" TextWrapping="Wrap"
+                     TextTrimming="CharacterEllipsis" MaxHeight="60" VerticalAlignment="Center"/>
+        </DockPanel>
+        <DockPanel Visibility="{Binding App.BarText, Converter={StaticResource ShowText}}">
+          <ui:Button x:Name="BtnCancel" DockPanel.Dock="Right" Padding="10,2" Margin="8,0,0,0" Command="{Binding App.CancelCommand}"
+                  Visibility="{Binding App.CanCancel, Converter={StaticResource Show}}" Content="{v:Text CancelJob}"/>
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Visibility="{Binding App.IsBusy, Converter={StaticResource Show}}">
+            <ProgressBar Width="120" Height="6" IsIndeterminate="True" Margin="12,0"/>
+            <ui:Button x:Name="BtnDetails" Padding="10,2" Margin="0" Command="{Binding App.ToggleDetailsCommand}"
+                    Visibility="{Binding App.HasDetails, Converter={StaticResource Show}}" Content="{v:Text JobDetails}"/>
+          </StackPanel>
+          <TextBlock Text="{Binding App.BarText}" ToolTip="{Binding App.StatusDetail}" TextTrimming="CharacterEllipsis"
+                     VerticalAlignment="Center"/>
+        </DockPanel>
+      </StackPanel>
     </Border>
     <Border x:Name="BusyPanel" DockPanel.Dock="Bottom" Height="190"
-            Visibility="{Binding App.ShowJobLog, Converter={StaticResource Show}}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+            Visibility="{Binding App.DetailsVisible, Converter={StaticResource Show}}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
             BorderThickness="0,1,0,0" Padding="12">
       <TextBox v:LogText.Source="{Binding App.JobLog}" Style="{DynamicResource Log}"/>
     </Border>
-    <TabControl x:Name="Tabs" IsEnabled="{Binding App.IsIdle}" SelectedIndex="{Binding SelectedPage}" TabStripPlacement="Left"
+    <ScrollViewer DockPanel.Dock="Left" VerticalScrollBarVisibility="Auto" Focusable="False">
+      <StackPanel x:Name="Menu">
+        <RadioButton Style="{DynamicResource NavButton}" Content="{v:Text Projects}" Tag="{x:Static ui:SymbolRegular.Box24}"
+                     IsChecked="{Binding SelectedPage, Converter={StaticResource IsPage}, ConverterParameter={x:Static v:Page.Projects}}"/>
+        <RadioButton Style="{DynamicResource NavButton}" Content="{v:Text Settings}" Tag="{x:Static ui:SymbolRegular.Settings24}"
+                     IsChecked="{Binding SelectedPage, Converter={StaticResource IsPage}, ConverterParameter={x:Static v:Page.Settings}}"/>
+        <ToggleButton x:Name="BtnAdvanced" Style="{DynamicResource NavGroup}" Margin="0,8,0,0" Content="{v:Text Advanced}" Command="{Binding ToggleAdvancedCommand}"
+                      IsChecked="{Binding AdvancedOpen, Mode=OneWay}"/>
+        <StackPanel Visibility="{Binding AdvancedOpen, Converter={StaticResource Show}}">
+          <RadioButton Style="{DynamicResource NavButton}" Content="{v:Text Vm}" Tag="{x:Static ui:SymbolRegular.Desktop24}"
+                       IsChecked="{Binding SelectedPage, Converter={StaticResource IsPage}, ConverterParameter={x:Static v:Page.Vm}}"/>
+          <RadioButton Style="{DynamicResource NavButton}" Content="{v:Text Console}" Tag="{x:Static ui:SymbolRegular.WindowConsole20}"
+                       IsChecked="{Binding SelectedPage, Converter={StaticResource IsPage}, ConverterParameter={x:Static v:Page.Console}}"/>
+          <RadioButton Style="{DynamicResource NavButton}" Content="{v:Text System}" Tag="{x:Static ui:SymbolRegular.Server24}"
+                       IsChecked="{Binding SelectedPage, Converter={StaticResource IsPage}, ConverterParameter={x:Static v:Page.System}}"/>
+        </StackPanel>
+      </StackPanel>
+    </ScrollViewer>
+    <!-- Urutannya sama dengan enum Page. -->
+    <TabControl x:Name="Tabs" SelectedIndex="{Binding SelectedPage, Converter={StaticResource PageIndex}}" Style="{DynamicResource Pages}"
                 Padding="8,0,20,16">
-      <TabItem Header="{v:Text Projects}" Tag="{x:Static ui:SymbolRegular.Box24}" Style="{DynamicResource NavTab}">
+      <TabItem Style="{DynamicResource PageItem}">
         <v:ProjectsPage DataContext="{Binding Projects}"/>
       </TabItem>
-      <TabItem Header="{v:Text Vm}" Tag="{x:Static ui:SymbolRegular.Desktop24}" Style="{DynamicResource NavTab}">
+      <TabItem Style="{DynamicResource PageItem}">
+        <v:SettingsPage DataContext="{Binding Settings}"/>
+      </TabItem>
+      <TabItem Style="{DynamicResource PageItem}">
         <v:VmPage DataContext="{Binding Vm}"/>
       </TabItem>
-      <TabItem Header="{v:Text Console}" Tag="{x:Static ui:SymbolRegular.WindowConsole20}" Style="{DynamicResource NavTab}">
+      <TabItem Style="{DynamicResource PageItem}">
         <v:ConsolePage DataContext="{Binding Console}"/>
       </TabItem>
-      <TabItem Header="{v:Text System}" Tag="{x:Static ui:SymbolRegular.Server24}" Style="{DynamicResource NavTab}">
+      <TabItem Style="{DynamicResource PageItem}">
         <v:SystemPage DataContext="{Binding System}"/>
-      </TabItem>
-      <TabItem Header="{v:Text Settings}" Tag="{x:Static ui:SymbolRegular.Settings24}" Style="{DynamicResource NavTab}">
-        <v:SettingsPage DataContext="{Binding Settings}"/>
       </TabItem>
     </TabControl>
   </DockPanel>

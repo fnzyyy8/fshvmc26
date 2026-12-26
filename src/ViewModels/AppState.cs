@@ -14,7 +14,7 @@ public enum PowerPhase { None, Starting, Stopping }
 
 /// <summary>
 /// Keadaan yang dipakai bersama semua halaman: status VM, log aktivitas, dan pekerjaan yang sedang berjalan.
-/// Hanya satu pekerjaan dalam satu waktu; selama IsBusy, semua tombol terkunci kecuali Batalkan.
+/// Hanya satu pekerjaan dalam satu waktu; selama IsBusy, perintah yang mengubah sesuatu terkunci, sedangkan halaman tetap bisa dibaca.
 /// </summary>
 public partial class AppState : ObservableObject
 {
@@ -52,6 +52,7 @@ public partial class AppState : ObservableObject
         status = new StatusService(config, Ssh, Qemu);
         events = new DockerEvents(Ssh, ContainersChanged);
         StatusText = T.Ready;
+        Failure = "";
         Lang.Changed += LanguageChanged;
     }
 
@@ -211,7 +212,18 @@ public partial class AppState : ObservableObject
 
     int changing;
     /// <summary>Diisi selama VM dinyalakan atau dimatikan.</summary>
-    public PowerPhase Power { get; set; }
+    public PowerPhase Power
+    {
+        get => power;
+        set
+        {
+            if (power == value)
+                return;
+            power = value;
+            RaiseRefreshed(); // judul di atas menyebut Docker sedang dinyalakan atau dimatikan
+        }
+    }
+    PowerPhase power;
     /// <summary>Perintah terminal yang sedang berjalan.</summary>
     public int ActiveCommands { get; private set; }
 
@@ -262,7 +274,7 @@ public partial class AppState : ObservableObject
                 Power = PowerPhase.Starting;
                 try
                 {
-                    await Run(on ? T.WaitingForVm : T.TurningOnVm, c => Qemu.Start(Log, c));
+                    await Run(on ? T.WaitingForVm : T.TurningOnDocker, c => Qemu.Start(Log, c));
                 }
                 finally { Power = PowerPhase.None; }
                 if (!Status.SshOk)
@@ -300,13 +312,45 @@ public partial class AppState : ObservableObject
 
     // ---------- pekerjaan ----------
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsIdle))] public partial bool IsBusy { get; private set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsIdle), nameof(BarText), nameof(HasDetails), nameof(DetailsVisible))] public partial bool IsBusy { get; private set; }
     public bool IsIdle => !IsBusy;
-    /// <summary>Tombol Batalkan ditampilkan.</summary>
+
+    /// <summary>Tombolnya membaca ulang CanExecute saat pekerjaan dimulai dan selesai. CanExecute-nya sendiri yang memeriksa IsIdle.</summary>
+    public void LockWhileBusy(params IRelayCommand[] commands) => PropertyChanged += (s, e) =>
+    {
+        if (e.PropertyName != nameof(IsIdle))
+            return;
+        foreach (var command in commands)
+            command.NotifyCanExecuteChanged();
+    };
+
+    /// <summary>Tombol Batal ditampilkan.</summary>
     [ObservableProperty] public partial bool CanCancel { get; private set; }
-    /// <summary>Panel progres di bawah ditampilkan.</summary>
-    [ObservableProperty] public partial bool ShowJobLog { get; private set; }
-    [ObservableProperty] public partial string StatusText { get; set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(BarText))] public partial string StatusText { get; set; }
+    /// <summary>Tulisan di bilah bawah. Pesan lain, misalnya baris disalin, tidak menghilangkan nama pekerjaannya.</summary>
+    public string BarText => !IsBusy && Failure.Length > 0 && StatusText == FirstLine(Failure) ? "" : !IsBusy || StatusText == jobText ? StatusText : jobText + "  ·  " + StatusText;
+    string jobText = "";
+
+    /// <summary>Pesan kegagalan terakhir. Tetap ada sampai ditutup atau pekerjaan berikutnya dimulai. Kosong jika tidak ada.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasDetails), nameof(DetailsVisible), nameof(BarText))] public partial string Failure { get; private set; }
+    static string FirstLine(string text) => text.Split('\n')[0];
+
+    [RelayCommand]
+    void DismissFailure()
+    {
+        if (StatusText == FirstLine(Failure))
+            StatusText = T.Ready;
+        Failure = "";
+    }
+
+    /// <summary>Pilihan pengguna: keluaran pekerjaan ditampilkan.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(DetailsVisible))] public partial bool ShowDetails { get; private set; }
+    [RelayCommand] void ToggleDetails() => ShowDetails = !ShowDetails;
+    /// <summary>Ada keluaran untuk dibuka. Keluaran perintah Konsol sudah tampil di halamannya sendiri.</summary>
+    public bool HasDetails => !inConsole && (IsBusy || Failure.Length > 0);
+    public bool DetailsVisible => ShowDetails && HasDetails;
+    bool inConsole;
+
     [ObservableProperty] public partial string StatusDetail { get; private set; }
 
     /// <summary>Menjalankan satu pekerjaan, menampilkan progres dan kesalahannya.</summary>
@@ -317,13 +361,14 @@ public partial class AppState : ObservableObject
             Log(T.WaitForJob);
             return;
         }
+        inConsole = console;
+        Failure = "";
+        SayJob(T.JobRunning(name));
         IsBusy = true;
         cancel = new CancellationTokenSource();
         CanCancel = cancellable;
         CancelCommand.NotifyCanExecuteChanged();
         JobLog.Set("");
-        ShowJobLog = !console;
-        StatusText = T.JobRunning(name);
         string end = T.JobDone(name);
         try
         {
@@ -331,9 +376,16 @@ public partial class AppState : ObservableObject
             if (cancel.IsCancellationRequested)
                 end = T.JobCancelled(name);
         }
+        catch (Exception e) when (cancel.IsCancellationRequested)
+        {
+            end = T.JobCancelled(name);
+            if (e is not OperationCanceledException)
+                Log(e.Message);
+        }
         catch (Exception e)
         {
             end = T.JobFailed(name, e.Message);
+            Failure = end;
             if (!WindowVisible)
                 Notify(end);
         }
@@ -344,8 +396,7 @@ public partial class AppState : ObservableObject
         catch (Exception e) { Log(T.StatusFailed(e.Message)); }
         IsBusy = false;
         CanCancel = false;
-        ShowJobLog = false;
-        StatusText = end.Split('\n')[0];
+        StatusText = FirstLine(end);
         StatusDetail = end;
         Log(end);
     }
@@ -353,7 +404,7 @@ public partial class AppState : ObservableObject
     [RelayCommand(CanExecute = nameof(NotCancelled))]
     void Cancel()
     {
-        StatusText = T.Cancelling; // sebelum Cancel(), karena pekerjaannya bisa langsung selesai di situ
+        SayJob(T.Cancelling); // sebelum Cancel(), karena pekerjaannya bisa langsung selesai di situ
         cancel.Cancel();
         CancelCommand.NotifyCanExecuteChanged();
     }
@@ -363,6 +414,12 @@ public partial class AppState : ObservableObject
     public void DisallowCancel(string text)
     {
         CanCancel = false;
+        SayJob(text);
+    }
+
+    void SayJob(string text)
+    {
+        jobText = text;
         StatusText = text;
     }
 

@@ -13,6 +13,7 @@ public partial class ConsoleViewModel : PageViewModel
     {
         app.Refreshed += RefreshDirectories;
         RefreshDirectories();
+        LockWhileBusy(RunInputCommand);
     }
 
     [ObservableProperty] public partial List<string> Directories { get; set; }
@@ -34,7 +35,7 @@ public partial class ConsoleViewModel : PageViewModel
         Directory = items.Contains(keep) ? keep : items[0];
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(IsIdle))]
     async Task RunInput()
     {
         var text = (Input ?? "").Trim();

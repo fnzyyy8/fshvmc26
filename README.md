@@ -8,10 +8,14 @@ Berjalan sebagai akun Windows biasa. Akses root hanya berlaku di dalam VM.
 | Menu | Isi |
 | --- | --- |
 | Proyek | Daftar proyek dan container-nya. Pilih salah satu untuk melihat Log, Info, dan Pemakaian (CPU, RAM) serta tombol kendalinya |
-| VM | Status VM, terminal, aktivitas, log booting dan log Ubuntu. Tombol Portainer dan desktop Ubuntu hanya ada jika VM-nya memilikinya |
-| Konsol | Jalankan perintah di VM, bisa sebagai root |
-| Sistem | Layanan Ubuntu, pembaruan paket, dan pembersihan cache Docker |
 | Setelan | CPU, RAM, bahasa, notifikasi, akses Docker, dan snapshot disk |
+| Lanjutan, VM | Status VM, beban CPU, terminal, aktivitas, log booting dan log Ubuntu. Tombol Portainer dan desktop Ubuntu hanya ada jika VM-nya memilikinya |
+| Lanjutan, Konsol | Jalankan perintah di VM, bisa sebagai root |
+| Lanjutan, Sistem | Layanan Ubuntu, pembaruan paket, dan pembersihan cache Docker |
+
+**Lanjutan** tertutup setiap kali aplikasi dibuka.
+
+Keadaan Docker selalu tampil di atas, dengan satu tombol jika ada yang perlu dilakukan: **Nyalakan**, **Lihat**, atau **Nyalakan ulang**. Menu **⋯** di sebelahnya berisi **Matikan** dan **Nyalakan ulang**.
 
 Di halaman Proyek:
 
@@ -94,8 +98,8 @@ Nyalakan per proyek lewat **Ubah**, pilihan **Ambil juga perubahan dari VM ke fo
 ## Perlu diketahui
 
 - Nyalakan VM lewat VM Control, bukan `Ubuntu VM.bat`. Penerus port QEMU yang dipakai skrip itu menolak sebagian koneksi bersamaan, sehingga halaman web bisa gagal dimuat.
-- Selama ada proses berjalan (Start, Stop, build, perintah), semua tombol dan halaman terkunci kecuali **Batalkan**. Progresnya tampil di panel bawah.
-- Tombol X hanya menyembunyikan aplikasi ke system tray. Untuk keluar, klik kanan ikonnya. VM tetap berjalan.
+- Selama ada proses berjalan, halaman, log, dan terminal tetap bisa dibuka. Yang terkunci hanya tombol yang mengubah sesuatu. **Rincian** di bilah bawah membuka keluarannya, dan **Batal** menghentikannya. Pesan gagal tetap terlihat sampai ditutup atau proses berikutnya dimulai.
+- Tombol X hanya menyembunyikan aplikasi ke system tray. Untuk keluar, klik kanan ikonnya. Docker tetap berjalan.
 - Akses Docker di `127.0.0.1:2375` tidak memakai password: program apa pun di laptop ini bisa memakainya. Matikan di Setelan jika tidak perlu.
 - Pengaturan dan log ada di `%LOCALAPPDATA%\VMControl`.
 
@@ -115,7 +119,7 @@ Butuh .NET 10 SDK (versinya dikunci di `global.json`). Tanpa admin, SDK dipasang
 .\build.ps1 -TestVm  # ditambah tes ke VM yang sedang menyala
 .\build.ps1 -TestUi  # membuka aplikasi dan menekan tombolnya, sekitar 4 menit
 .\build.ps1 -TestLinks  # tombol yang membuka browser dan Remote Desktop
-.\build.ps1 -TestPower  # Stop, Start, dan Restart VM: semua proyek berhenti sekitar 12 menit
+.\build.ps1 -TestPower  # Matikan, Nyalakan, dan Nyalakan ulang Docker: semua proyek berhenti sekitar 12 menit
 .\build.ps1 -Format  # merapikan kode sesuai .editorconfig
 .\assets\make-icon.ps1  # menggambar ulang logo, lalu jalankan build.ps1
 ```
@@ -166,7 +170,7 @@ Folder `siap` harus belum ada, dan boleh dihapus setelah selesai.
 | Pertanyaan Ya atau Tidak dan jendela pilihan | `Views/DialogWindow.cs` |
 | Yang terjadi saat tombol ditekan | `ViewModels/<Halaman>ViewModel.cs` |
 | Perintah yang dikirim ke VM | `Services/` |
-| Penguncian tombol, Batalkan, log aktivitas | `ViewModels/AppState.cs` |
+| Penguncian tombol, Batal, Rincian, pesan gagal, log aktivitas | `ViewModels/AppState.cs` |
 
 Contoh menambah tombol di halaman Sistem:
 

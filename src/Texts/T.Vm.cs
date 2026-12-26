@@ -38,4 +38,5 @@ public static partial class T
     public static string AskUpgrade => Lang.Text();
     public static string AskPrune => Lang.Text();
     public static string CommandJob => Lang.Text();
+    public static string CpuLoad => Lang.Text();
 }

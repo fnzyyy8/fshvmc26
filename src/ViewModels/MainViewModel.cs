@@ -8,6 +8,9 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace VmControl;
 
+/// <summary>Urutannya sama dengan isi Tabs di MainWindow.</summary>
+public enum Page { Projects, Settings, Vm, Console, System }
+
 /// <summary>Jendela utama: judul status, tombol daya, menu, dan pemantauan berkala.</summary>
 public partial class MainViewModel : ObservableObject
 {
@@ -33,70 +36,75 @@ public partial class MainViewModel : ObservableObject
         System = new SystemViewModel(app, Console);
         installer = new CliInstaller(app.Config.DataDir);
         Settings = new SettingsViewModel(app, autostart, installer);
-        pages = new PageViewModel[] { Projects, Vm, Console, System, Settings }; // urutan sama dengan menu
+        pages = new PageViewModel[] { Projects, Settings, Vm, Console, System }; // urutan sama dengan Page
         pages[0].Select(true);
-        Console.Opened += () => SelectedPage = Array.IndexOf(pages, Console);
+        Console.Opened += () => SelectedPage = Page.Console;
         app.Refreshed += Refresh;
+        app.LockWhileBusy(StartCommand, StopCommand, RestartCommand, RunHeadCommand);
         Refresh();
     }
 
-    [ObservableProperty] public partial string Headline { get; set; }
-    [ObservableProperty] public partial string Subtitle { get; set; }
-    [ObservableProperty] public partial Health Health { get; set; }
-    [ObservableProperty] public partial int SelectedPage { get; set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasHeadAction))] public partial StatusHead Head { get; private set; }
+    public bool HasHeadAction => Head.Action != HeadAction.None;
+    public string HeadText => Head.Action switch { HeadAction.TurnOn => T.TurnOn, HeadAction.Restart => T.TurnOnAgain, HeadAction.Look => T.Look, _ => "" };
+    /// <summary>Menu berisi Matikan. Jika tidak, berisi Nyalakan.</summary>
+    [ObservableProperty] public partial bool CanTurnOff { get; private set; }
 
-    partial void OnSelectedPageChanged(int oldValue, int newValue)
+    // ---------- menu ----------
+
+    [ObservableProperty] public partial Page SelectedPage { get; set; }
+    /// <summary>Selalu tertutup saat aplikasi dibuka; tidak diingat.</summary>
+    [ObservableProperty] public partial bool AdvancedOpen { get; private set; }
+
+    static bool IsAdvanced(Page page) => page is Page.Vm or Page.Console or Page.System;
+
+    partial void OnSelectedPageChanged(Page oldValue, Page newValue)
     {
-        if (oldValue >= 0)
-            pages[oldValue].Select(false);
-        if (newValue >= 0)
-            pages[newValue].Select(true);
+        pages[(int)oldValue].Select(false);
+        pages[(int)newValue].Select(true);
+        if (IsAdvanced(newValue))
+            AdvancedOpen = true;
+    }
+
+    [RelayCommand]
+    void ToggleAdvanced()
+    {
+        AdvancedOpen = !AdvancedOpen;
+        if (!AdvancedOpen && IsAdvanced(SelectedPage))
+            SelectedPage = Page.Projects;
     }
 
     void Refresh()
     {
-        var s = App.Status;
-        bool loaded = App.Loaded;
-        bool bad = s.VmRunning && (!s.SshOk || !s.DockerOk || s.Containers.Any(c => c.Unhealthy) || s.Urls.Any(u => !u.Value && !s.Starting.Contains(u.Key)));
-        Health = !loaded || !s.VmRunning ? Health.Off : s.Panic ? Health.Bad : bad ? Health.Warn : Health.Ok;
-        if (!loaded)
-        {
-            Headline = T.CheckingVm;
-            Subtitle = "";
-        }
-        else if (!s.VmRunning)
-        {
-            Headline = T.VmOff;
-            Subtitle = T.VmOffHint;
-        }
-        else if (s.Panic)
-        {
-            Headline = T.VmCrashed;
-            Subtitle = T.VmCrashedHint;
-        }
-        else if (!s.SshOk && App.WasOk)
-        {
-            Headline = T.VmLost;
-            Subtitle = T.VmLostHint;
-        }
-        else if (!s.SshOk)
-        {
-            Headline = T.VmBooting;
-            Subtitle = T.VmBootingHint;
-        }
-        else
-        {
-            Headline = !s.DockerOk ? T.DockerTrouble : bad ? T.NeedsAttention : T.AllGood;
-            Subtitle = T.Totals(s.Containers.Count(c => c.Running), s.Containers.Count, s.Load);
-        }
-        StartCommand.NotifyCanExecuteChanged();
-        StopCommand.NotifyCanExecuteChanged();
-        RestartCommand.NotifyCanExecuteChanged();
+        Head = StatusHead.Of(App.Status, App.Loaded, App.WasOk, App.Power, App.Config.Projects);
+        CanTurnOff = App.Loaded && App.Status.VmRunning;
+        OnPropertyChanged(nameof(HeadText)); // bahasa bisa berganti tanpa mengubah tombolnya
+        foreach (var command in new IRelayCommand[] { StartCommand, StopCommand, RestartCommand, RunHeadCommand })
+            command.NotifyCanExecuteChanged();
     }
 
     // ---------- daya ----------
 
-    bool Ready() => App.Loaded;
+    bool Ready() => App.IsIdle && App.Loaded;
+    bool IsOn() => Ready() && App.Status.VmRunning;
+
+    bool CanHead() => Head.Action switch { HeadAction.None => false, HeadAction.Restart => IsOn(), _ => Ready() };
+
+    /// <summary>Tombol di samping judul.</summary>
+    [RelayCommand(CanExecute = nameof(CanHead))]
+    Task RunHead()
+    {
+        if (Head.Action == HeadAction.TurnOn)
+            return Start();
+        if (Head.Action == HeadAction.Restart)
+            return Restart();
+        if (Head.Action == HeadAction.Look)
+        {
+            SelectedPage = Page.Projects;
+            Projects.SelectKey(Head.LookKey);
+        }
+        return Task.CompletedTask;
+    }
 
     [RelayCommand(CanExecute = nameof(Ready))]
     Task Start() => During(PowerPhase.Starting, StartCore);
@@ -114,7 +122,7 @@ public partial class MainViewModel : ObservableObject
 
     async Task StartCore()
     {
-        await App.Run(T.Start, async ct =>
+        await App.Run(T.TurningOnDocker, async ct =>
         {
             await App.Qemu.Start(App.Log, ct);
             if (ct.IsCancellationRequested)
@@ -140,21 +148,21 @@ public partial class MainViewModel : ObservableObject
         });
     }
 
-    [RelayCommand(CanExecute = nameof(Ready))]
+    [RelayCommand(CanExecute = nameof(IsOn))]
     async Task Stop()
     {
-        if (App.Dialogs.Ask(T.AskStopVm + App.CommandWarning))
-            await During(PowerPhase.Stopping, () => PowerOff(T.Stop));
+        if (App.Dialogs.Ask(T.AskTurnOff + App.CommandWarning))
+            await During(PowerPhase.Stopping, () => PowerOff(T.TurningOffDocker));
     }
 
-    [RelayCommand(CanExecute = nameof(Ready))]
+    [RelayCommand(CanExecute = nameof(IsOn))]
     async Task Restart()
     {
-        if (!App.Dialogs.Ask(T.AskRestartVm + App.CommandWarning))
+        if (!App.Dialogs.Ask(T.AskRestartDocker + App.CommandWarning))
             return;
         await During(PowerPhase.Stopping, async () =>
         {
-            if (!await PowerOff(T.TurningOffVm))
+            if (!await PowerOff(T.TurningOffDocker))
                 return;
             App.Power = PowerPhase.Starting;
             await StartCore();
@@ -164,7 +172,7 @@ public partial class MainViewModel : ObservableObject
     async Task<bool> PowerOff(string name)
     {
         bool off = false;
-        await App.Run(name, async ct => { off = await StopCore(ct); if (!off && !ct.IsCancellationRequested) throw new Exception(T.VmStillOn); });
+        await App.Run(name, async ct => { off = await StopCore(ct); if (!off && !ct.IsCancellationRequested) throw new Exception(T.DockerStillOn); });
         return off;
     }
 

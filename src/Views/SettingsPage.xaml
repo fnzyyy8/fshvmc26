@@ -23,7 +23,7 @@
         <TextBlock Style="{DynamicResource H}" Text="{v:Text Application}"/>
       <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
         <TextBlock VerticalAlignment="Center" Width="90" Text="{v:Text LanguageLabel}"/>
-        <ComboBox x:Name="LanguageBox" ItemsSource="{Binding Languages}" SelectedItem="{Binding Language}" DisplayMemberPath="Name" Width="160"/>
+        <ComboBox x:Name="LanguageBox" ItemsSource="{Binding Languages}" SelectedItem="{Binding Language}" IsEnabled="{Binding IsIdle}" DisplayMemberPath="Name" Width="160"/>
       </StackPanel>
       <CheckBox IsChecked="{Binding Notify}" Content="{v:Text NotifyLabel}"/>
       <CheckBox IsChecked="{Binding DockerTunnel}" Content="{v:Text DockerTunnelLabel}"/>

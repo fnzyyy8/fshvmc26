@@ -51,6 +51,7 @@ public partial class VmViewModel : PageViewModel
         Tiles = new List<Tile> {
             new Tile("VM", s.VmRunning ? s.Panic ? T.Crashed : T.On : T.Off, s.VmRunning ? s.Panic ? Health.Bad : Health.Ok : Health.Off),
             new Tile("Docker", s.DockerOk ? T.Active : s.SshOk ? T.Trouble : "-", s.DockerOk ? Health.Ok : s.SshOk ? Health.Bad : Health.Off),
+            new Tile(T.CpuLoad, string.IsNullOrEmpty(s.Load) ? "-" : s.Load, Health.Off),
             new Tile("RAM", s.SshOk ? Gb(s.MemUsed) + " / " + Gb(s.MemTotal) + " GB" : "-", Level(s.MemUsed, s.MemTotal)),
             new Tile("Disk", s.SshOk ? Gb(s.DiskUsed) + " / " + Gb(s.DiskTotal) + " GB" : "-", Level(s.DiskUsed, s.DiskTotal)) };
     }

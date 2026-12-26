@@ -365,7 +365,7 @@ static partial class Tests
     {
         var done = new TaskCompletionSource();
         var job = app.Run("Uji", async ct => { using (ct.Register(() => done.TrySetResult())) await done.Task; });
-        Ok(app.IsBusy && !app.IsIdle && app.CanCancel && app.ShowJobLog, "pekerjaan mengunci tombol dan menampilkan Batalkan");
+        Ok(app.IsBusy && !app.IsIdle && app.CanCancel && app.HasDetails, "pekerjaan mengunci tombol, menampilkan Batal dan Rincian");
         bool second = false;
         await app.Run("Kedua", ct => { second = true; return Task.CompletedTask; });
         Ok(!second && app.IsBusy, "pekerjaan kedua ditolak");

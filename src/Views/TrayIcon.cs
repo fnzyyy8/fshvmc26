@@ -14,22 +14,31 @@ public class TrayIcon : IDisposable
         // Windows memilih sendiri ukuran yang pas dari app.ico.
         using (var s = Program.Logo())
             icon.Icon = new System.Drawing.Icon(s, WF.SystemInformation.SmallIconSize);
-        icon.Text = "VM Control";
+        Action title = () => icon.Text = main.Head.Title;
+        title();
+        main.PropertyChanged += (s, e) => { if (e.PropertyName == nameof(MainViewModel.Head)) title(); };
         icon.Visible = true;
         var m = new WF.ContextMenuStrip();
         var open = m.Items.Add("", null, (s, e) => window.Open());
-        var start = m.Items.Add("", null, (s, e) => main.StartCommand.Execute(null));
-        var stop = m.Items.Add("", null, (s, e) => { window.Open(); main.StopCommand.Execute(null); });
+        var power = m.Items.Add("", null, (s, e) =>
+        {
+            if (!main.CanTurnOff)
+            {
+                main.StartCommand.Execute(null);
+                return;
+            }
+            window.Open(); // pertanyaannya muncul di atas jendela
+            main.StopCommand.Execute(null);
+        });
         var exit = m.Items.Add("", null, (s, e) => quit());
         // Ditulis tiap kali dibuka, jadi selalu memakai bahasa yang dipilih.
         m.Opening += (s, e) =>
         {
             open.Text = T.OpenVmControl;
-            start.Text = T.Start;
-            stop.Text = T.Stop;
-            exit.Text = T.QuitKeepVm;
-            foreach (var i in new[] { start, stop, exit })
-                i.Enabled = !main.App.IsBusy && window.OwnedWindows.Count == 0;
+            power.Text = main.CanTurnOff ? T.TurnOffDocker : T.TurnOnDocker;
+            exit.Text = T.QuitKeepDocker;
+            exit.Enabled = !main.App.IsBusy && window.OwnedWindows.Count == 0;
+            power.Enabled = exit.Enabled && main.App.Loaded;
         };
         icon.ContextMenuStrip = m;
         icon.DoubleClick += (s, e) => window.Open();
