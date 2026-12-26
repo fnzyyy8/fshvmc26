@@ -149,7 +149,7 @@ static partial class Tests
     }
 
     /// <summary>Yang boleh dipakai selama pekerjaan berjalan: tidak ada yang mengubah VM, Docker, file, atau setelan.</summary>
-    static readonly string[] AlwaysAllowed = { "OpenLink", "Toggle", "Copy", "LoadLog", "OpenRecovery", "Terminal", "RootTerminal", "OpenShell", "Portainer", "RemoteDesktop", "Cancel", "ToggleDetails", "ToggleAdvanced", "DismissFailure" };
+    static readonly string[] AlwaysAllowed = { "OpenLink", "Toggle", "Copy", "LoadLog", "OpenRecovery", "Terminal", "RootTerminal", "OpenShell", "Portainer", "RemoteDesktop", "Cancel", "ToggleDetails", "ToggleAdvanced", "DismissFailure", "TogglePortProblems", "CopyStart" };
 
     static List<(string Name, IRelayCommand Command)> AllCommands(params object[] owners) =>
         owners.SelectMany(o => o.GetType().GetProperties().Where(p => typeof(IRelayCommand).IsAssignableFrom(p.PropertyType))
@@ -195,7 +195,7 @@ static partial class Tests
         Ok(silent.Count == 0, "tombol langsung tahu bahwa pekerjaan dimulai " + string.Join(", ", silent));
         var busy = usable();
         Ok(busy.All(allowed), "selama pekerjaan berjalan, yang mengubah sesuatu terkunci: " + string.Join(", ", busy.Where(n => !allowed(n))));
-        var lost = AlwaysAllowed.Except(new[] { "DismissFailure" }).Where(a => busy.All(n => n.Split('.')[1] != a)).ToList();
+        var lost = AlwaysAllowed.Except(new[] { "DismissFailure", "TogglePortProblems", "CopyStart" }).Where(a => busy.All(n => n.Split('.')[1] != a)).ToList();
         Ok(lost.Count == 0, "yang hanya membaca tetap bisa dipakai " + string.Join(", ", lost));
         Ok(!main.Settings.IsIdle, "pilihan bahasa ikut terkunci");
 

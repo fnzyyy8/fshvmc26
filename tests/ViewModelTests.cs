@@ -136,7 +136,7 @@ static partial class Tests
         using var reg = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\VMControlTes-bahasa");
         try
         {
-            var projects = new ProjectsViewModel(app);
+            var projects = new ProjectsViewModel(app, ReadOnlyCli(app));
             var settings = new SettingsViewModel(app, new Autostart(Path.Combine(app.Config.DataDir, "uji.lnk")), new CliInstaller(Path.Combine(app.Config.DataDir, "bin2"), reg, () => null));
             projects.SelectKey("p:Blog");
             projects.SelectedTab = ProjectsViewModel.InfoTab;
@@ -183,7 +183,7 @@ static partial class Tests
         using var reg = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\VMControlTes-bahasa");
         try
         {
-            var projects = new ProjectsViewModel(app);
+            var projects = new ProjectsViewModel(app, ReadOnlyCli(app));
             var vm = new VmViewModel(app);
             var settings = new SettingsViewModel(app, new Autostart(Path.Combine(app.Config.DataDir, "uji.lnk")), new CliInstaller(Path.Combine(app.Config.DataDir, "bin2"), reg, () => null));
             app.ShowStatus(S(In("toko", "toko-web", "running"), In("toko", "toko-db", "exited"), In("lain", "portainer", "running")));
@@ -218,7 +218,7 @@ static partial class Tests
 
     static void Projects(AppState app, FakeDialogs ui)
     {
-        var p = new ProjectsViewModel(app); // halaman belum dipilih, jadi tidak membuka koneksi log
+        var p = new ProjectsViewModel(app, ReadOnlyCli(app)); // halaman belum dipilih, jadi tidak membuka koneksi log
         app.ShowStatus(S(In("toko", "toko-web", "running"), In("toko", "toko-db", "running"), In("blog", "blog-web", "exited"), In("lain", "portainer", "running")));
         Func<string> keys = () => string.Join(" ", p.Rows.Select(r => r.Key));
         Ok(keys() == "p:Toko c:toko-db c:toko-web p:Blog c:blog-web g: c:portainer", "daftar proyek dan container: " + keys());
@@ -283,7 +283,7 @@ static partial class Tests
 
         vm.Put("node_modules/a/i.js", "x");
         app.ShowStatus(S());
-        var page = new ProjectsViewModel(app);
+        var page = new ProjectsViewModel(app, ReadOnlyCli(app));
         page.SelectKey(NavRow.KeyOf(p));
         ui.Picks = null;
         await page.CopyDependenciesCommand.ExecuteAsync(null);
@@ -307,7 +307,7 @@ static partial class Tests
         using var other = new FakeServer(FakeServer.Says("HTTP/1.1 200 OK\r\n\r\n"));
         var api = new ProjectConfig { Name = "Api", VmDir = "/home/dev/api", AutoSync = false };
         app.Config.Projects.Add(api);
-        var p = new ProjectsViewModel(app);
+        var p = new ProjectsViewModel(app, ReadOnlyCli(app));
         var s = S(Publishing("api", "api-web", (web.Port, 80)), Publishing("api", "api-db", (other.Port, 3306)));
         app.ShowStatus(s);
         app.ShowPorts(new List<PortState> { new PortState(web.Port, true, null), new PortState(other.Port, true, null) });

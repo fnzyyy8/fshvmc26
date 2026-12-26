@@ -10,7 +10,7 @@
 
 **Spec:** [rancangan-tampilan.md](rancangan-tampilan.md), disetujui 26 Desember 2026.
 
-Status per 26 Desember 2026: Task 1 sampai 8 (dua bahasa, menu, status, dan penguncian) selesai di branch lokal `tampilan-dua-bahasa`, belum dipasang. Task 9 dan seterusnya belum dimulai.
+Status per 26 Desember 2026: Task 1 sampai 10 (dua bahasa, menu, status, penguncian, dan halaman Proyek) selesai di branch lokal `tampilan-dua-bahasa`, belum dipasang. Task 11 dan seterusnya belum dimulai.
 
 | Kelompok | Task | Langkah di rancangan |
 | --- | --- | --- |
@@ -275,7 +275,7 @@ public record ProjectButtons(MainAction Main, bool Open, bool Stop, bool Restart
 // ProjectsViewModel: ProjectButtons Buttons; List<WebLink> OpenLinks; RunMainCommand
 ```
 
-- [ ] **Step 1: Tes yang gagal:**
+- [x] **Step 1: Tes yang gagal:**
 
 ```csharp
 Ok(ProjectButtons.For(false, 4, 0, 0) == new ProjectButtons(MainAction.TurnOnAndRun, false, false, false), "Docker mati");
@@ -286,10 +286,10 @@ Ok(ProjectButtons.For(true, 4, 4, 2) == new ProjectButtons(MainAction.Open, fals
 Ok(ProjectButtons.For(true, 2, 2, 0) == new ProjectButtons(MainAction.None, false, true, true), "berjalan tanpa alamat web");
 ```
 
-- [ ] **Step 2: Tes yang gagal:** `TurnOnAndRun` memanggil `AppState.EnsureVm` lalu `Up`, sekali masing-masing, dan tidak menjalankan proyek lain yang bertanda jalankan otomatis. Jika menyalakan gagal, `Up` tidak dipanggil dan `Failure` terisi. `EnsureVm` dipanggil sebelum `App.Run`, karena ia menjalankan `App.Run` sendiri.
-- [ ] **Step 3: Tes `gambar`:** menu ⋯ proyek memuat tepat sembilan perintah dalam tiga kelompok sesuai bagian 5 rancangan. Tiga yang berisiko ada di kelompok terakhir dengan gaya merah: **Ganti file di VM dengan versi Windows**, **Hapus container**, **Lepas dari daftar**.
-- [ ] **Step 4: Implementasikan.** Satu alamat web memakai tombol **Buka localhost:PORT**; lebih dari satu memakai `ui:DropDownButton`. Container memakai Start atau Stop sesuai keadaan, Restart, Shell, dan **Hapus** di menu ⋯. Tooltip tombol redup tampil lewat `ToolTipService.ShowOnDisabled`.
-- [ ] **Step 5:** Unit, Gambar, dan Aplikasi lulus. Commit: `Tampilkan tombol proyek sesuai keadaannya`
+- [x] **Step 2: Tes yang gagal:** `TurnOnAndRun` memanggil `AppState.EnsureVm` lalu `Up`, sekali masing-masing, dan tidak menjalankan proyek lain yang bertanda jalankan otomatis. Jika menyalakan gagal, `Up` tidak dipanggil dan `Failure` terisi. `EnsureVm` dipanggil sebelum `App.Run`, karena ia menjalankan `App.Run` sendiri.
+- [x] **Step 3: Tes `gambar`:** menu ⋯ proyek memuat tepat sembilan perintah dalam tiga kelompok sesuai bagian 5 rancangan. Tiga yang berisiko ada di kelompok terakhir dengan gaya merah: **Ganti file di VM dengan versi Windows**, **Hapus container**, **Lepas dari daftar**.
+- [x] **Step 4: Implementasikan.** Satu alamat web memakai tombol **Buka localhost:PORT**; lebih dari satu memakai `ui:DropDownButton`. Container memakai Start atau Stop sesuai keadaan, Restart, Shell, dan **Hapus** di menu ⋯. Tooltip tombol redup tampil lewat `ToolTipService.ShowOnDisabled`.
+- [x] **Step 5:** Unit, Gambar, dan Aplikasi lulus. Commit: `Tampilkan tombol proyek sesuai keadaannya`
 
 ### Task 10: Ringkasan port dan daftar kosong
 
@@ -297,9 +297,9 @@ Ok(ProjectButtons.For(true, 2, 2, 0) == new ProjectButtons(MainAction.None, fals
 
 **Interfaces — Produces:** `ProjectsViewModel.PortSummary` (string), `ShowPortProblems` (bool), `TogglePortProblemsCommand`, `CopyStartCommand`, `EnableDockerCommand`, `DockerCommandOff` (bool). Konstruktor menjadi `ProjectsViewModel(AppState app, CliInstaller cli)`.
 
-- [ ] **Step 1: Tes yang gagal:** 0 masalah → `PortSummary` kosong; 1 masalah → kalimat masalahnya; 2 masalah → "2 port tidak bisa dibuka", dan rinciannya tampil setelah `TogglePortProblems`. Memilih proyek lain menutup rinciannya. Port tanpa alamat web tetap berupa teks yang bisa disalin.
-- [ ] **Step 2: Tes yang gagal:** tanpa proyek dan tanpa container, daftar kosong memuat `docker compose up -d` dengan **Salin**. Jika perintah `docker` belum aktif, yang tampil **Aktifkan perintah docker**; menekannya mengisi `cli.Enabled` dan mengganti isinya. Pencarian tanpa hasil tetap memakai pesan yang sekarang.
-- [ ] **Step 3:** Implementasikan. Unit, Gambar, dan Aplikasi lulus. Commit: `Ringkas masalah port dan bantu proyek pertama`
+- [x] **Step 1: Tes yang gagal:** 0 masalah → `PortSummary` kosong; 1 masalah → kalimat masalahnya; 2 masalah → "2 port tidak bisa dibuka", dan rinciannya tampil setelah `TogglePortProblems`. Memilih proyek lain menutup rinciannya. Port tanpa alamat web tetap berupa teks yang bisa disalin.
+- [x] **Step 2: Tes yang gagal:** tanpa proyek dan tanpa container, daftar kosong memuat `docker compose up -d` dengan **Salin**. Jika perintah `docker` belum aktif, yang tampil **Aktifkan perintah docker**; menekannya mengisi `cli.Enabled` dan mengganti isinya. Pencarian tanpa hasil tetap memakai pesan yang sekarang.
+- [x] **Step 3:** Implementasikan. Unit, Gambar, dan Aplikasi lulus. Commit: `Ringkas masalah port dan bantu proyek pertama`
 
 ---
 

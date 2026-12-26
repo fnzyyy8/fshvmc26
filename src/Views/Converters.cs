@@ -54,12 +54,6 @@ public class ShowText : IValueConverter
     public object ConvertBack(object value, Type type, object parameter, CultureInfo culture) => throw new NotSupportedException();
 }
 
-public class HasText : IValueConverter
-{
-    public object Convert(object value, Type type, object parameter, CultureInfo culture) => !string.IsNullOrEmpty(value as string);
-    public object ConvertBack(object value, Type type, object parameter, CultureInfo culture) => throw new NotSupportedException();
-}
-
 static class Frozen
 {
     public static Brush Brush(string color)

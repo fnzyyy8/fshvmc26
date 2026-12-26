@@ -12,7 +12,23 @@
           <ui:Button Command="{Binding AddCommand}" DockPanel.Dock="Right" Margin="8,0,0,0" Icon="{ui:SymbolIcon Add24}" Content="{v:Text Add}"/>
           <ui:TextBox Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="{v:Text SearchHint}" Icon="{ui:SymbolIcon Search24}" ToolTip="{v:Text SearchTip}"/>
         </DockPanel>
-        <TextBlock Text="{Binding EmptyText}" DockPanel.Dock="Top" Style="{DynamicResource Hint}" Margin="4,0"/>
+        <TextBlock Text="{Binding EmptyText}" DockPanel.Dock="Top" Style="{DynamicResource Hint}" Margin="4,0"
+                   Visibility="{Binding EmptyText, Converter={StaticResource ShowText}}"/>
+        <StackPanel x:Name="FirstProject" DockPanel.Dock="Top" Margin="4,4,4,0" Visibility="{Binding NoProjectsYet, Converter={StaticResource Show}}">
+          <TextBlock Text="{v:Text NoProjects}" FontWeight="SemiBold" Margin="0,0,0,6"/>
+          <StackPanel Visibility="{Binding DockerCommandOff, Converter={StaticResource Show}}">
+            <TextBlock Text="{v:Text FirstProjectEnable}" Style="{DynamicResource Hint}" Margin="0,0,0,8"/>
+            <ui:Button Command="{Binding EnableDockerCommand}" ToolTip="{Binding IdleTip}" Style="{DynamicResource Primary}" Content="{v:Text EnableDocker}"/>
+          </StackPanel>
+          <StackPanel Visibility="{Binding ShowStartLine, Converter={StaticResource Show}}">
+            <TextBlock Text="{v:Text FirstProjectStart}" Style="{DynamicResource Hint}" Margin="0,0,0,8"/>
+            <DockPanel>
+              <ui:Button Command="{Binding CopyStartCommand}" DockPanel.Dock="Right" Margin="8,0,0,0" Content="{v:Text Copy}"/>
+              <TextBox Text="{Binding StartLine, Mode=OneWay}" Style="{DynamicResource Plain}" FontFamily="Consolas" VerticalAlignment="Center"/>
+            </DockPanel>
+          </StackPanel>
+          <TextBlock Text="{v:Text FirstProjectAdd}" Style="{DynamicResource Hint}" Margin="0,10,0,0"/>
+        </StackPanel>
         <ListBox x:Name="Nav" ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}" PreviewKeyDown="OnNavKey"
                  Style="{DynamicResource PlainList}" ItemContainerStyle="{DynamicResource NavItem}">
           <ListBox.ItemTemplate>
@@ -162,6 +178,21 @@
           </ui:Button.ContextMenu>
         </ui:Button>
       </WrapPanel>
+      <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8" Visibility="{Binding PortSummary, Converter={StaticResource ShowText}}">
+        <ui:Button Command="{Binding TogglePortProblemsCommand}" DockPanel.Dock="Right" VerticalAlignment="Top" Margin="8,0,0,0" Content="{Binding PortToggleText}"
+                   Visibility="{Binding HasPortDetails, Converter={StaticResource Show}}"/>
+        <TextBlock x:Name="PortTrouble" Text="{Binding PortSummary}" Style="{DynamicResource Trouble}" VerticalAlignment="Center"/>
+      </DockPanel>
+      <!-- Tingginya dibatasi, supaya log tidak terdorong keluar layar. -->
+      <ScrollViewer DockPanel.Dock="Top" MaxHeight="140" VerticalScrollBarVisibility="Auto" Focusable="False" Visibility="{Binding ShowPortProblems, Converter={StaticResource Show}}">
+        <ItemsControl ItemsSource="{Binding PortProblems}" Focusable="False">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <TextBox Text="{Binding Mode=OneWay}" Style="{DynamicResource Plain}" Margin="12,0,0,6"/>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
       <ItemsControl ItemsSource="{Binding ShownPorts}" DockPanel.Dock="Top" Focusable="False">
         <ItemsControl.ItemsPanel>
           <ItemsPanelTemplate>
@@ -176,17 +207,11 @@
                       Style="{DynamicResource Primary}" Padding="8,2" Margin="0"/>
               <TextBox x:Name="Plain" Text="{Binding Text, Mode=OneWay}" Style="{DynamicResource Plain}" VerticalAlignment="Center" Visibility="Collapsed"
                        ToolTip="{v:Text NotWebTip}"/>
-              <TextBlock x:Name="Trouble" Text="{Binding Problem}" Foreground="{DynamicResource SystemFillColorCriticalBrush}" TextWrapping="Wrap" MaxWidth="700"
-                         Visibility="Collapsed"/>
             </Grid>
             <DataTemplate.Triggers>
               <DataTrigger Binding="{Binding Url}" Value="{x:Null}">
                 <Setter TargetName="Open" Property="Visibility" Value="Collapsed"/>
                 <Setter TargetName="Plain" Property="Visibility" Value="Visible"/>
-              </DataTrigger>
-              <DataTrigger Binding="{Binding Problem, Converter={StaticResource HasText}}" Value="True">
-                <Setter TargetName="Plain" Property="Visibility" Value="Collapsed"/>
-                <Setter TargetName="Trouble" Property="Visibility" Value="Visible"/>
               </DataTrigger>
             </DataTemplate.Triggers>
           </DataTemplate>

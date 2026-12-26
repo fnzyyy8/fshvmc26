@@ -112,4 +112,12 @@ public static partial class T
     public static string ContainerStoppedTip => Lang.Text();
     public static string DockerNotReadyShort => Lang.Text();
     public static string DockerNotReady => Lang.Text();
+    public static string FirstProjectStart => Lang.Text();
+    public static string FirstProjectAdd => Lang.Text();
+    public static string FirstProjectEnable => Lang.Text();
+    public static string EnableDocker => Lang.Text();
+    public static string DockerEnabled => Lang.Text();
+    public static string CommandCopied => Lang.Text();
+    public static string PortsBlocked(int count) => Lang.Text([count]);
+    public static string HideDetails => Lang.Text();
 }

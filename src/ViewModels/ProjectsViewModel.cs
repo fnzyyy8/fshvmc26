@@ -16,19 +16,22 @@ public partial class ProjectsViewModel : PageViewModel
     public const int LogTab = 0, InfoTab = 1, UsageTab = 2;
     readonly HashSet<string> collapsed = new HashSet<string>();
     bool infoLoading, usageLoading;
+    readonly CliInstaller cli;
 
-    public ProjectsViewModel(AppState app) : base(app)
+    public ProjectsViewModel(AppState app, CliInstaller cli) : base(app)
     {
+        this.cli = cli;
         Search = "";
         Buttons = ProjectButtons.For(true, 0, 0, 0);
         OpenLinks = new List<WebLink>();
+        PortProblems = new List<string>();
         EnsureVm = app.EnsureVm;
         Up = app.Up;
         Log = new LogViewModel(app);
         app.Refreshed += Refresh;
         app.PropertyChanged += (s, e) => { if (e.PropertyName == nameof(AppState.WindowVisible)) LoadDetail(); if (e.PropertyName == nameof(AppState.IsIdle)) RefreshTips(); };
         app.Every(5000, () => { if (Showing(UsageTab)) _ = LoadUsage(); });
-        LockWhileBusy(RunMainCommand, AddCommand, EditSelectedCommand, RemoveCommand, RunComposeCommand, RunContainerCommand, SyncCommand, CopyDependenciesCommand);
+        LockWhileBusy(RunMainCommand, AddCommand, EditSelectedCommand, RemoveCommand, RunComposeCommand, RunContainerCommand, SyncCommand, CopyDependenciesCommand, EnableDockerCommand);
         Refresh();
     }
 
@@ -38,6 +41,31 @@ public partial class ProjectsViewModel : PageViewModel
     [ObservableProperty] public partial string Search { get; set; }
     [ObservableProperty] public partial string EmptyText { get; set; }
     [ObservableProperty] public partial NavRow SelectedRow { get; set; }
+
+    // ---------- belum ada proyek ----------
+
+    /// <summary>Tidak ada proyek dan tidak ada container: daftarnya diganti bantuan untuk memulai.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowStartLine))] public partial bool NoProjectsYet { get; private set; }
+    /// <summary>Perintah docker belum bisa dipakai di terminal Windows. Hanya diperiksa saat belum ada proyek.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowStartLine))] public partial bool DockerCommandOff { get; private set; }
+    public bool ShowStartLine => NoProjectsYet && !DockerCommandOff;
+    public string StartLine => "docker compose up -d";
+
+    [RelayCommand]
+    void CopyStart() => app.StatusText = app.Dialogs.Copy(StartLine) ? T.CommandCopied : T.ClipboardBusy;
+
+    [RelayCommand(CanExecute = nameof(IsIdle))]
+    void EnableDocker()
+    {
+        try
+        {
+            cli.Enabled = true;
+            var other = cli.FindOther();
+            app.StatusText = other == null ? T.DockerEnabled : T.OtherDocker(other);
+        }
+        catch (Exception e) { app.StatusText = T.CommandInstallFailed(e.Message); }
+        Refresh();
+    }
 
     /// <summary>"p:nama proyek" atau "c:nama container". Tetap diingat saat barisnya dilipat atau tersaring.</summary>
     public string SelectedKey { get; private set; }
@@ -55,7 +83,9 @@ public partial class ProjectsViewModel : PageViewModel
         Merge(BuildRows());
         var projects = app.Config.Projects;
         var q = Search.Trim();
-        EmptyText = Rows.Count > 0 ? "" : q.Length > 0 ? T.NoMatch(q) : T.NoProjects;
+        EmptyText = Rows.Count == 0 && q.Length > 0 ? T.NoMatch(q) : "";
+        NoProjectsYet = app.Loaded && Rows.Count == 0 && q.Length == 0;
+        DockerCommandOff = NoProjectsYet && !cli.Enabled;
         // Pilihan awal, atau pilihan yang sudah tidak ada.
         bool isContainer = SelectedKey != null && SelectedKey.StartsWith("c:");
         bool gone = isContainer ? app.Status.SshOk && Container == null : Project == null;
@@ -199,6 +229,7 @@ public partial class ProjectsViewModel : PageViewModel
         if (key == SelectedKey)
             return;
         SelectedKey = key;
+        ShowPortProblems = false;
         SelectedRow = Rows.FirstOrDefault(r => r.Key == key);
         RefreshDetail();
         LoadDetail();
@@ -216,6 +247,15 @@ public partial class ProjectsViewModel : PageViewModel
     [ObservableProperty] public partial List<PortRow> Ports { get; set; }
     /// <summary>Port yang tampil di bawah tombol.</summary>
     [ObservableProperty] public partial List<PortRow> ShownPorts { get; set; }
+    /// <summary>Tiap kalimat menyebut port, penyebab, dan sarannya.</summary>
+    [ObservableProperty] public partial List<string> PortProblems { get; private set; }
+    /// <summary>Kosong jika semua port terbuka.</summary>
+    public string PortSummary => PortProblems.Count == 0 ? "" : PortProblems.Count == 1 ? PortProblems[0] : T.PortsBlocked(PortProblems.Count);
+    /// <summary>Ringkasannya punya rincian yang bisa dibuka.</summary>
+    public bool HasPortDetails => PortProblems.Count > 1;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(PortToggleText))] public partial bool ShowPortProblems { get; private set; }
+    public string PortToggleText => ShowPortProblems ? T.HideDetails : T.Look;
+    [RelayCommand] void TogglePortProblems() => ShowPortProblems = HasPortDetails && !ShowPortProblems;
     [ObservableProperty] public partial int SelectedTab { get; set; }
 
     public LogViewModel Log { get; }
@@ -258,9 +298,15 @@ public partial class ProjectsViewModel : PageViewModel
         if (Ports == null || !Ports.SequenceEqual(ports))
             Ports = ports;
         // Alamat web proyek sudah punya tombol Buka.
-        var shown = p == null ? ports : ports.Where(x => x.Url == null).ToList();
+        var shown = p == null ? ports.ToList() : ports.Where(x => x.Url == null).ToList();
+        shown.RemoveAll(x => x.Problem != null); // sudah disebut di ringkasannya
         if (ShownPorts == null || !ShownPorts.SequenceEqual(shown))
             ShownPorts = shown;
+        var problems = ports.Where(x => x.Problem != null).Select(x => x.Problem).Distinct().ToList();
+        if (!PortProblems.SequenceEqual(problems))
+            PortProblems = problems;
+        if (PortProblems.Count < 2)
+            ShowPortProblems = false;
         var links = p == null ? new List<WebLink>() : ports.Where(x => x.Url != null).Select(x => new WebLink(x.Text, x.Url)).ToList();
         if (!OpenLinks.SequenceEqual(links))
             OpenLinks = links;
@@ -456,7 +502,7 @@ public partial class ProjectsViewModel : PageViewModel
 
     void RefreshTips()
     {
-        foreach (var name in new[] { nameof(MainText), nameof(OpenText), nameof(ShowMain), nameof(ShowOpen), nameof(ShowOpenMenu), nameof(ShowStart), nameof(ShowStop), nameof(IdleTip), nameof(TerminalTip), nameof(ReadyTip), nameof(DownTip), nameof(MainTip), nameof(DependenciesTip), nameof(ShellTip), nameof(ContainerRestartTip) })
+        foreach (var name in new[] { nameof(MainText), nameof(OpenText), nameof(ShowMain), nameof(ShowOpen), nameof(ShowOpenMenu), nameof(ShowStart), nameof(ShowStop), nameof(IdleTip), nameof(TerminalTip), nameof(ReadyTip), nameof(DownTip), nameof(MainTip), nameof(DependenciesTip), nameof(ShellTip), nameof(ContainerRestartTip), nameof(PortSummary), nameof(HasPortDetails), nameof(PortToggleText) })
             OnPropertyChanged(name);
     }
 

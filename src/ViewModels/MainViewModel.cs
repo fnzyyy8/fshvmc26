@@ -30,11 +30,11 @@ public partial class MainViewModel : ObservableObject
     public MainViewModel(AppState app, Autostart autostart)
     {
         App = app;
-        Projects = new ProjectsViewModel(app);
+        installer = new CliInstaller(app.Config.DataDir);
+        Projects = new ProjectsViewModel(app, installer);
         Vm = new VmViewModel(app);
         Console = new ConsoleViewModel(app);
         System = new SystemViewModel(app, Console);
-        installer = new CliInstaller(app.Config.DataDir);
         Settings = new SettingsViewModel(app, autostart, installer);
         pages = new PageViewModel[] { Projects, Settings, Vm, Console, System }; // urutan sama dengan Page
         pages[0].Select(true);

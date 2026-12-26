@@ -156,7 +156,7 @@ static partial class Tests
             var p = new ProjectConfig { Name = "Toko", WindowsDir = dir, VmDir = "/home/dev/toko", TwoWay = true };
             config.Projects.Add(p);
             var app = new AppState(config, new FakeDialogs());
-            var page = new ProjectsViewModel(app);
+            var page = new ProjectsViewModel(app, ReadOnlyCli(app));
             page.SelectKey(NavRow.KeyOf(p));
             draw("halaman-vm.png", new VmPage { DataContext = new VmViewModel(app) }, 1000);
             config.Extras = false;
@@ -274,8 +274,27 @@ static partial class Tests
         main.Projects.SelectKey("c:toko-web");
         draw("container.png");
         main.Projects.SelectKey("p:Toko");
+        PortState bad(int port, string by) => new PortState(port, false, VmControl.T.PortTaken(port, by));
+        var web = In("toko", "toko-web", "running");
+        web.Ports = "0.0.0.0:8000->80/tcp";
+        var db = In("toko", "toko-db", "running");
+        db.Ports = "0.0.0.0:3307->3306/tcp, 0.0.0.0:6379->6379/tcp, 0.0.0.0:5432->5432/tcp";
+        p.Ports = "";
+        main.App.ShowPorts(new List<PortState> { bad(3307, "mysqld") });
+        main.App.ShowStatus(S(web, db));
+        draw("satu-port.png");
+        main.App.ShowPorts(new List<PortState> { bad(3307, "mysqld"), bad(6379, "redis-server") });
+        main.App.ShowStatus(main.App.Status);
+        draw("dua-port.png");
+        main.Projects.TogglePortProblemsCommand.Execute(null);
+        draw("dua-port-rinci.png");
+        main.App.ShowPorts(new List<PortState>());
         main.App.ShowStatus(new VmStatus());
         draw("docker-mati.png");
+        main.App.Config.Projects.Remove(p);
+        main.App.ShowStatus(new VmStatus());
+        draw("kosong.png");
+        main.App.Config.Projects.Add(p);
         p.Url = p.Ports = "";
         main.App.ShowStatus(status);
     }
@@ -581,9 +600,8 @@ static partial class Tests
             page.SelectKey(NavRow.KeyOf(project));
             Ok(await Until(30, () => log.Lines.Count > 5), "log gabungan proyek: " + log.Lines.Count + " baris");
             // Port bisa sedang dipegang VM Control milik pengguna; maka yang tampil penjelasannya.
-            Func<PortRow, bool> drawn = p => p.Problem != null ? Find<TextBlock>(w).Any(x => x.IsVisible && x.Text == p.Problem)
-                : p.Url != null ? Find<Button>(w).Any(x => x.IsVisible && Equals(x.Content, p.Text)) : Find<TextBox>(w).Any(x => x.IsVisible && x.Text == p.Text);
-            Ok(page.Ports.Count > 0 && await Until(10, () => page.ShownPorts.All(drawn)) && (page.OpenLinks.Count == 0 || Find<Button>(Body(Page.Projects)).Any(b => b.IsVisible && b.Content is string t && t.StartsWith("Buka"))), "port proyek tampil: " + string.Join(", ", page.Ports.Select(p => p.Problem ?? p.Url ?? p.Text)));
+            Func<PortRow, bool> drawn = p => p.Url != null ? Find<Button>(w).Any(x => x.IsVisible && Equals(x.Content, p.Text)) : Find<TextBox>(w).Any(x => x.IsVisible && x.Text == p.Text);
+            Ok(page.Ports.Count > 0 && await Until(10, () => page.ShownPorts.All(drawn)) && (page.PortSummary == "" || Find<TextBlock>(w).Any(x => x.IsVisible && x.Text == page.PortSummary)) && (page.OpenLinks.Count == 0 || Find<Button>(Body(Page.Projects)).Any(b => b.IsVisible && b.Content is string t && t.StartsWith("Buka"))), "port proyek tampil: " + string.Join(", ", page.Ports.Select(p => p.Problem ?? p.Url ?? p.Text)));
             await Shot("project-log.png");
 
             var container = containers.First(c => c.Running);
@@ -602,7 +620,7 @@ static partial class Tests
             if (web != null)
             {
                 page.SelectKey(NavRow.KeyOf(web));
-                Ok(await Until(10, () => page.Ports.Any(p => p.Url != null) && page.Ports.All(drawn)), "tombol port web: " + string.Join(", ", page.Ports.Select(p => p.Url ?? p.Text)));
+                Ok(await Until(10, () => page.Ports.Any(p => p.Url != null) && page.ShownPorts.All(drawn)), "tombol port web: " + string.Join(", ", page.Ports.Select(p => p.Url ?? p.Text)));
                 await Shot("port-button.png");
             }
 

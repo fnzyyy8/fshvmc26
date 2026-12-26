@@ -128,7 +128,7 @@
   "DeletedInVmNotice": "{0:N0} {0:?file|files} of project {1} {0:?was|were} deleted in the VM. Open VM Control to decide whether to delete the Windows {0:?version|versions} too.",
   "AskDeleteInWindows": "{0:N0} {0:?file|files} of project {1} {0:?was|were} deleted in the VM, for example {2}.\n\nDelete {0:?it|them} in Windows too? The {0:?file is|files are} moved to the recovery folder and kept for 14 days.\nChoose No to send {0:?it|them} back to the VM.",
   "NoMatch": "Nothing matches \"{0}\".",
-  "NoProjects": "No projects yet. Press Add to choose a project folder.",
+  "NoProjects": "No projects yet.",
   "Others": "Other",
   "Opening": "Opening {0}",
   "NotCreated": "Not created yet. Press Run to set it up.",
@@ -458,5 +458,13 @@
   "NoContainersTip": "There are no containers yet.",
   "ContainerStoppedTip": "The container isn't running.",
   "DockerNotReadyShort": "Docker isn't ready",
-  "DockerNotReady": "Docker isn't ready."
+  "DockerNotReady": "Docker isn't ready.",
+  "FirstProjectStart": "Open a terminal in the project folder and run:",
+  "FirstProjectAdd": "Or press Add to choose the folder.",
+  "FirstProjectEnable": "You can run projects straight from a Windows terminal once the docker command is enabled.",
+  "EnableDocker": "Enable the docker command",
+  "DockerEnabled": "The docker command is enabled. Open a new terminal so it is recognized.",
+  "CommandCopied": "Command copied.",
+  "PortsBlocked": "{0} {0:?port|ports} can't be opened",
+  "HideDetails": "Hide"
 }

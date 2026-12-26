@@ -128,7 +128,7 @@
   "DeletedInVmNotice": "{0:N0} file proyek {1} dihapus di VM. Buka VM Control untuk memutuskan apakah versi Windows ikut dihapus.",
   "AskDeleteInWindows": "{0:N0} file proyek {1} dihapus di VM, misalnya {2}.\n\nHapus juga di Windows? Filenya dipindahkan ke folder cadangan dan disimpan 14 hari.\nPilih Tidak untuk mengirimnya kembali ke VM.",
   "NoMatch": "Tidak ada yang cocok dengan \"{0}\".",
-  "NoProjects": "Belum ada proyek. Tekan Tambah untuk memilih folder proyek.",
+  "NoProjects": "Belum ada proyek.",
   "Others": "Lainnya",
   "Opening": "Membuka {0}",
   "NotCreated": "Belum dibuat. Tekan Jalankan untuk menyiapkannya.",
@@ -458,5 +458,13 @@
   "NoContainersTip": "Belum ada container.",
   "ContainerStoppedTip": "Container belum berjalan.",
   "DockerNotReadyShort": "Docker belum siap",
-  "DockerNotReady": "Docker belum siap."
+  "DockerNotReady": "Docker belum siap.",
+  "FirstProjectStart": "Buka terminal di folder proyek dan jalankan:",
+  "FirstProjectAdd": "Atau tekan Tambah untuk memilih foldernya.",
+  "FirstProjectEnable": "Proyek bisa dijalankan langsung dari terminal Windows setelah perintah docker aktif.",
+  "EnableDocker": "Aktifkan perintah docker",
+  "DockerEnabled": "Perintah docker sudah aktif. Buka terminal baru supaya dikenali.",
+  "CommandCopied": "Perintah disalin.",
+  "PortsBlocked": "{0} port tidak bisa dibuka",
+  "HideDetails": "Tutup"
 }

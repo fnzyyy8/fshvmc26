@@ -8,7 +8,6 @@
   <v:ShowText x:Key="ShowText"/>
   <v:HealthBrush x:Key="HealthBrush"/>
   <v:LogBrush x:Key="LogBrush"/>
-  <v:HasText x:Key="HasText"/>
   <s:Boolean x:Key="True">True</s:Boolean>
   <s:Boolean x:Key="False">False</s:Boolean>
   <Style x:Key="Secondary" TargetType="ui:Button" BasedOn="{StaticResource DefaultUiButtonStyle}">
