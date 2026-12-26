@@ -142,6 +142,7 @@ Butuh .NET 10 SDK (versinya dikunci di `global.json`). Tanpa admin, SDK dipasang
 | `tests/CliTests.cs`, `tests/Cli*Tests.cs`, `tests/DockerExeTests.cs` | Tes perintah docker. `CliLiveTests.cs` berjalan ke VM |
 | `tests/Sync*Tests.cs`, `tests/TwoWay*Tests.cs`, `tests/RandomSyncTests.cs` | Tes sinkronisasi, termasuk urutan acak |
 | `tests/Setup*Tests.cs`, `tests/NewVmTests.cs` | Tes penyiapan VM. `SetupLiveTests.cs` dan `NewVmTests.cs` menyalakan VM uji sendiri |
+| `tests/AccessTests.cs` | Nama untuk pembaca layar, kontras tulisan, dan urutan Tab |
 | `tests/UiTests.cs` | Membuka aplikasi sungguhan, menekan tombolnya, dan menyimpan gambar ke `artifacts/ui` |
 | `tests/UiActionTests.cs` | Tombol yang mengubah sesuatu, terminal, snapshot, dan daya VM |
 | `.editorconfig` | Aturan format kode |

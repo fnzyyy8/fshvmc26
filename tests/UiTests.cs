@@ -122,6 +122,9 @@ static partial class Tests
             var theme = "";
             var cut = new List<string>();
             var dark = new List<string>();
+            var nameless = new List<string>();
+            var faint = new List<string>();
+            int read = 0;
             Action<string, FrameworkElement, double> draw = (name, page, width) =>
             {
                 // Warna tulisan dan latar biasanya berasal dari jendelanya.
@@ -136,6 +139,8 @@ static partial class Tests
                 x.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle); // lebar kolom tabel dihitung setelah tata letak pertama
                 x.UpdateLayout();
                 cut.AddRange(Cut(x).Select(t => theme + name + ": " + t));
+                nameless.AddRange(Nameless(x).Concat(Unread(x)));
+                faint.AddRange(Faint(x, () => read++).Select(t => t + " (" + theme + name + ")"));
                 if (theme.Contains("gelap"))
                     dark.AddRange(Descendants(x).OfType<TextBlock>().Where(t => t.IsVisible || t.ActualWidth > 0).Where(t => t.Text.Any(char.IsLetterOrDigit) && t.Foreground is SolidColorBrush b && b.Color.R + b.Color.G + b.Color.B < 200 && b.Color.A > 100 && !Above(t).OfType<Button>().Any())
                         .Select(t => theme + name + ": " + t.Text));
@@ -184,6 +189,7 @@ static partial class Tests
                 var main = new MainViewModel(new AppState(config, new FakeDialogs()), new Autostart(Path.Combine(dir, "uji.lnk")));
                 var window = new MainWindow(main);
                 Look.Use(look); // jendelanya sendiri mengikuti Windows
+                ThemeContrast(color.TrimEnd('-'));
                 var body = (FrameworkElement)window.Content;
                 window.Content = null;
                 body.DataContext = main;
@@ -310,6 +316,10 @@ static partial class Tests
                     theme = Lang.Code(language) + "-" + (look == Wpf.Ui.Appearance.ApplicationTheme.Dark ? "gelap-" : "terang-");
                     SetupPictures(dir, look, draw);
                 }
+            TabOrder(config, true, (Page.Projects, VmControl.T.Run), (Page.Settings, VmControl.T.Save), (Page.Vm, VmControl.T.VmTerminal), (Page.Console, VmControl.T.Run), (Page.System, VmControl.T.ReloadList), (Page.Guide, VmControl.T.Copy));
+            TabOrder(EmptyLaptop(Path.Combine(dir, "kosong-" + Guid.NewGuid().ToString("N").Substring(0, 8))), false, (Page.Setup, VmControl.T.SetUp), (Page.Guide, VmControl.T.Copy));
+            Ok(nameless.Count == 0, "semua tombol tanpa tulisan dan isi daftar punya nama untuk pembaca layar" + string.Concat(nameless.Distinct().Select(t => "\n        " + t)));
+            Ok(faint.Count == 0 && read > 1000, "kontras " + read + " tulisan minimal 4,5 : 1" + string.Concat(faint.GroupBy(t => t.Split(" di ")[0] + t.Split(": ")[0][^9..]).Select(g => "\n        " + g.Count() + "x " + g.First())));
             Ok(dark.Count == 0, "tidak ada tulisan gelap di tema gelap" + string.Concat(dark.Distinct().Select(t => "\n        " + t)));
             Ok(cut.Count == 0, "tidak ada tulisan tombol yang terpotong" + string.Concat(cut.Distinct().Select(t => "\n        " + t)));
             Ok(bindings.Text.Length == 0, "jendela dan halaman tergambar, semua binding menemukan datanya " + bindings.Text);

@@ -257,6 +257,7 @@
     </Setter>
   </Style>
   <Style x:Key="LogItem" TargetType="ListBoxItem">
+    <Setter Property="AutomationProperties.Name" Value="{Binding Text}"/>
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="ListBoxItem">

@@ -30,7 +30,21 @@
           <TextBlock Text="{v:Text FirstProjectAdd}" Style="{DynamicResource Hint}" Margin="0,10,0,0"/>
         </StackPanel>
         <ListBox x:Name="Nav" ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}" PreviewKeyDown="OnNavKey"
-                 Style="{DynamicResource PlainList}" ItemContainerStyle="{DynamicResource NavItem}">
+                 Style="{DynamicResource PlainList}">
+        <ListBox.ItemContainerStyle>
+          <Style TargetType="ListBoxItem" BasedOn="{StaticResource NavItem}">
+            <!-- Tanpa nama, pembaca layar membacakan nama kelasnya. -->
+            <Setter Property="AutomationProperties.Name">
+              <Setter.Value>
+                <MultiBinding StringFormat="{}{0} {1}">
+                  <Binding Path="Text"/>
+                  <Binding Path="Count"/>
+                </MultiBinding>
+              </Setter.Value>
+            </Setter>
+            <Setter Property="AutomationProperties.HelpText" Value="{Binding Problem, TargetNullValue=''}"/>
+          </Style>
+        </ListBox.ItemContainerStyle>
           <ListBox.ItemTemplate>
             <DataTemplate>
               <DockPanel>
@@ -43,7 +57,7 @@
                     </Style.Triggers>
                   </Style>
                 </DockPanel.Style>
-                <Button DockPanel.Dock="Left" Style="{DynamicResource ArrowButton}" Content="{Binding Arrow}"
+                <Button DockPanel.Dock="Left" Style="{DynamicResource ArrowButton}" Content="{Binding Arrow}" AutomationProperties.Name="{v:Text ToggleContainers}"
                         CommandParameter="{Binding}"
                         Command="{Binding DataContext.ToggleCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
                         FontSize="9" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>

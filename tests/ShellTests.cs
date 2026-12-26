@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.Input;
 using VmControl;
@@ -11,6 +13,7 @@ static partial class Tests
 {
     static async Task ShellSuite()
     {
+        AllReachable();
         StatusHeads();
         var dir = Path.Combine(Path.GetTempPath(), "vmcontrol-kerangka-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
@@ -48,6 +51,46 @@ static partial class Tests
             }
             catch (IOException) when (i < 50) { await Task.Delay(100); }
         }
+    }
+
+    /// <summary>
+    /// Setiap perintah punya tombol atau menu, dan setiap tombol menunjuk perintah yang ada. Yang diperiksa pemiliknya juga,
+    /// karena beberapa halaman punya perintah bernama sama.
+    /// </summary>
+    static void AllReachable()
+    {
+        var starts = new Dictionary<string, Type>
+        {
+            ["MainWindow"] = typeof(MainViewModel), ["ProjectsPage"] = typeof(ProjectsViewModel), ["SettingsPage"] = typeof(SettingsViewModel), ["VmPage"] = typeof(VmViewModel), ["ConsolePage"] = typeof(ConsoleViewModel),
+            ["SystemPage"] = typeof(SystemViewModel), ["GuidePage"] = typeof(GuideViewModel), ["SetupPage"] = typeof(SetupViewModel), ["ProjectWindow"] = typeof(ProjectEditViewModel)
+        };
+        var used = new HashSet<string>();
+        var wrong = new List<string>();
+        var values = new HashSet<string>();
+        foreach (var f in Xaml())
+        {
+            var xaml = Regex.Replace(File.ReadAllText(f), "<!--.*?-->", "", RegexOptions.Singleline);
+            foreach (Match m in Regex.Matches(xaml, @"\{x:Static v:(\w+Command\.\w+)\}"))
+                values.Add(m.Groups[1].Value);
+            foreach (Match m in Regex.Matches(xaml, @"\{Binding (?:Path=)?([\w.]+Command)\b"))
+            {
+                var parts = m.Groups[1].Value.Split('.').Where(x => x != "DataContext").ToArray();
+                var owner = parts.SkipLast(1).Aggregate(starts.GetValueOrDefault(Path.GetFileNameWithoutExtension(f)), (t, x) => t?.GetProperty(x)?.PropertyType);
+                if (owner?.GetProperty(parts[^1]) == null)
+                    wrong.Add(Path.GetFileName(f) + ": " + m.Groups[1].Value);
+                else
+                    used.Add(owner.Name + "." + parts[^1]);
+            }
+        }
+        var all = typeof(MainViewModel).Assembly.GetTypes().SelectMany(t => t.GetProperties(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly))
+            .Where(p => typeof(IRelayCommand).IsAssignableFrom(p.PropertyType)).Select(p => p.DeclaringType.Name + "." + p.Name).ToList();
+        Ok(wrong.Count == 0, "setiap tombol menunjuk perintah yang ada " + string.Join(", ", wrong));
+        var lost = all.Where(c => !used.Contains(c)).ToList();
+        Ok(lost.Count == 0 && all.Count > 45, all.Count + " perintah, semuanya punya tombol atau menu " + string.Join(", ", lost));
+        // Build ulang, Hapus, dan sejenisnya berbagi satu perintah, jadi pilihannya diperiksa satu per satu.
+        var choices = new[] { typeof(ComposeCommand), typeof(ContainerCommand), typeof(UnitCommand) }.SelectMany(t => Enum.GetNames(t).Select(n => t.Name + "." + n));
+        var absent = choices.Where(c => c != "ComposeCommand.Up" && !values.Contains(c)).ToList(); // Up dijalankan RunMain, tombol utama proyek
+        Ok(absent.Count == 0, "semua pilihan proyek, container, dan layanan punya tombol " + string.Join(", ", absent));
     }
 
     static void StatusHeads()

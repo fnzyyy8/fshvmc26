@@ -6,7 +6,12 @@
       <ColumnDefinition/>
     </Grid.ColumnDefinitions>
     <ListBox ItemsSource="{Binding Sections}" SelectedItem="{Binding Selected}" SelectionChanged="ToTop" Style="{DynamicResource PlainList}"
-             ItemContainerStyle="{DynamicResource NavItem}" AutomationProperties.Name="{v:Text GuideMenu}" Margin="0,0,16,0">
+             AutomationProperties.Name="{v:Text GuideMenu}" Margin="0,0,16,0">
+      <ListBox.ItemContainerStyle>
+        <Style TargetType="ListBoxItem" BasedOn="{StaticResource NavItem}">
+          <Setter Property="AutomationProperties.Name" Value="{Binding Title}"/>
+        </Style>
+      </ListBox.ItemContainerStyle>
       <ListBox.ItemTemplate>
         <DataTemplate>
           <TextBlock Text="{Binding Title}" TextWrapping="Wrap" Margin="4,6"/>

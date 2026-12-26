@@ -127,7 +127,10 @@
       <TabItem Style="{DynamicResource PageItem}">
         <v:GuidePage DataContext="{Binding Guide}"/>
       </TabItem>
-      <TabItem Style="{DynamicResource PageItem}" Content="{Binding Setup}" ContentTemplate="{StaticResource SetupContent}"/>
+      <!-- Template tidak dipasang di TabItem: saat pindah halaman, WPF sempat memakainya untuk halaman berikutnya. -->
+      <TabItem Style="{DynamicResource PageItem}">
+        <ContentControl Content="{Binding Setup}" ContentTemplate="{StaticResource SetupContent}" Focusable="False"/>
+      </TabItem>
     </TabControl>
   </DockPanel>
 </ui:FluentWindow>

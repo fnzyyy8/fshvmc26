@@ -549,5 +549,6 @@
   "GuideHelpDisk": "See what uses Docker's space:",
   "GuideHelpPrune": "Then open {0}, {1}, and choose {2}. Only the build cache and unnamed images are deleted. Containers, volumes, and databases are not touched.",
   "GuideHelpFilesTitle": "Files created by a container don't appear in Windows",
-  "GuideHelpFiles": "By default, files are only sent from Windows to the VM. Open the ⋯ menu of that project, choose {0}, open {1}, then select \"{2}\". Skipped folders, for example vendor, are still left out."
+  "GuideHelpFiles": "By default, files are only sent from Windows to the VM. Open the ⋯ menu of that project, choose {0}, open {1}, then select \"{2}\". Skipped folders, for example vendor, are still left out.",
+  "ToggleContainers": "Show or hide containers"
 }

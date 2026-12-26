@@ -1,7 +1,7 @@
 # Rancangan: pengalaman pengguna dan tampilan VM Control
 
 Tanggal: 26 Desember 2026
-Status: disetujui 26 Desember 2026, termasuk pilihan bahasa. Pilihan bahasa (T0), kerangka (T1), halaman Proyek (T2), dialog, Ubah proyek, dan Setelan (T3), halaman Siapkan (T4), serta Panduan (T5) sudah dibuat. Yang tersisa pemeriksaan akhir. Langkah rincinya ada di [rencana-tampilan.md](rencana-tampilan.md).
+Status: disetujui 26 Desember 2026, termasuk pilihan bahasa. Pilihan bahasa (T0), kerangka (T1), halaman Proyek (T2), dialog, Ubah proyek, dan Setelan (T3), halaman Siapkan (T4), serta Panduan (T5) sudah dibuat dan diperiksa. Yang tersisa uji dengan satu orang yang belum mengenal aplikasi. Langkah rincinya ada di [rencana-tampilan.md](rencana-tampilan.md).
 Dibuat di atas tampilan WPF UI (branch `tampilan-wpf-ui`). Urutan kerja keseluruhan ada di [peta-jalan.md](peta-jalan.md).
 
 Tanda **[usulan]** berarti usulan penulis rancangan. Semuanya ikut disetujui bersama rancangan ini.

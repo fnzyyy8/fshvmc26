@@ -120,4 +120,5 @@ public static partial class T
     public static string CommandCopied => Lang.Text();
     public static string PortsBlocked(int count) => Lang.Text([count]);
     public static string HideDetails => Lang.Text();
+    public static string ToggleContainers => Lang.Text();
 }

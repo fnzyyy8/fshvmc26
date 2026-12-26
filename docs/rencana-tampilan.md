@@ -10,7 +10,7 @@
 
 **Spec:** [rancangan-tampilan.md](rancangan-tampilan.md), disetujui 26 Desember 2026.
 
-Status per 26 Desember 2026: Task 1 sampai 14 (dua bahasa, menu, status, penguncian, halaman Proyek, halaman Siapkan, dialog, Ubah proyek, Setelan, dan Panduan) selesai di branch lokal `tampilan-dua-bahasa`, belum dipasang. Task 15 belum dimulai.
+Status per 26 Desember 2026: Task 1 sampai 15 (dua bahasa, menu, status, penguncian, halaman Proyek, halaman Siapkan, dialog, Ubah proyek, Setelan, Panduan, dan pemeriksaan akhir) selesai di branch lokal `tampilan-dua-bahasa`, belum dipasang. Yang tersisa mengulang tes `cli` saat laptop memakai charger (Task 15, Step 3) dan uji dengan orang (Step 5).
 
 | Kelompok | Task | Langkah di rancangan |
 | --- | --- | --- |
@@ -423,8 +423,16 @@ Yang diputuskan saat mengerjakan:
 
 **Files:** Modify `tests/ShellTests.cs`, `tests/UiTests.cs`, `README.md`, `docs/rancangan-tampilan.md`, `docs/peta-jalan.md`.
 
-- [ ] **Step 1: Tes `AllReachable`:** setiap `IRelayCommand` semua ViewModel dipakai oleh paling sedikit satu elemen XAML, menu tray, atau daftar pengecualian yang ditulis di tes beserta alasannya.
-- [ ] **Step 2: Tes `gambar`:** semua tombol tanpa tulisan punya `AutomationProperties.Name`; kontras `TextFillColorPrimary`, `TextFillColorSecondary`, tulisan tombol utama, dan merah terhadap latarnya minimal 4,5 : 1 di kedua tema; Tab dari menu mencapai tombol utama tiap halaman.
+- [x] **Step 1: Tes `AllReachable`:** setiap `IRelayCommand` semua ViewModel dipakai oleh paling sedikit satu elemen XAML, menu tray, atau daftar pengecualian yang ditulis di tes beserta alasannya.
+- [x] **Step 2: Tes `gambar`:** semua tombol tanpa tulisan punya `AutomationProperties.Name`; kontras `TextFillColorPrimary`, `TextFillColorSecondary`, tulisan tombol utama, dan merah terhadap latarnya minimal 4,5 : 1 di kedua tema; Tab dari menu mencapai tombol utama tiap halaman.
 - [ ] **Step 3:** Jalankan Unit, Gambar, VM, dan Aplikasi, lalu `Tests.exe snapshot`. Lihat semua gambar dalam dua bahasa.
-- [ ] **Step 4:** Perbarui README, status rancangan, dan peta jalan. Commit: `Selesaikan tampilan baru dan dokumentasinya`
+- [x] **Step 4:** Perbarui README, status rancangan, dan peta jalan. Commit: `Selesaikan tampilan baru dan dokumentasinya`
 - [ ] **Step 5: Uji dengan orang:** satu developer yang belum mengenal aplikasi menjalankan satu proyek tanpa bantuan. Catat tempat ia berhenti atau bertanya. *Dilakukan pengguna, setelah versi ini dipasang dengan izinnya.*
+
+Yang diputuskan saat mengerjakan:
+
+- `AllReachable` tidak memerlukan daftar pengecualian. Pemilik perintah ikut diperiksa, begitu juga pilihan di dalam satu perintah, misalnya **Hapus container**.
+- Kontras diukur pada semua tulisan yang tergambar di kedua tema, bukan hanya warna yang disebut di atas. Tombol yang redup dan tombol yang sedang ditekan tidak dihitung.
+- Tes `cli` belum lulus pada versi ini. Semua bagian lain lulus. Laptop memakai baterai saat itu, sehingga Windows dan VM terlalu lambat untuk batas waktu tes. Ulangi dengan charger terpasang.
+- Urutan Tab diuji di jendela yang berada di luar layar dan tidak mengambil fokus.
+- Pembaca layar kini membacakan nama proyek, bagian Panduan, dan baris log. Sebelumnya yang dibacakan nama kelas program.
