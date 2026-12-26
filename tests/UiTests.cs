@@ -231,11 +231,22 @@ static partial class Tests
                             var chosen = Descendants(window.Menu).OfType<RadioButton>().Where(b => b.IsChecked == true).Select(b => b.ToolTip ?? b.Content).ToList();
                             if (tabs.SelectedIndex != (int)at || chosen.Count != 1)
                                 Ok(false, "menu menandai halaman " + at + ": " + string.Join(", ", chosen));
-                            draw(new[] { "proyek", "setelan", "vm", "konsol", "sistem" }[(int)at] + "-" + width + "x" + height + ".png", body, width);
+                            draw(new[] { "proyek", "setelan", "vm", "konsol", "sistem", "panduan" }[(int)at] + "-" + width + "x" + height + ".png", body, width);
                             if (at == Page.Projects && width == 1180) // isinya baru ada setelah halamannya digambar
                                 ProjectMenus(main, body, idle, Path.Combine(dir, theme));
                         }
                     }
+                    main.SelectedPage = Page.Guide;
+                    foreach (var section in main.Guide.Sections.ToList())
+                    {
+                        main.Guide.Open(section.Key);
+                        idle();
+                        draw("panduan-" + section.Key + ".png", body, 980);
+                        var copies = Shown(body).OfType<Wpf.Ui.Controls.Button>().Count(b => Equals(b.Content, VmControl.T.Copy) && b.CommandParameter is string);
+                        if (copies != section.Blocks.Count(b => b.Command != null))
+                            Ok(false, "Panduan, " + section.Key + ": tiap perintah punya tombol Salin, " + copies);
+                    }
+                    main.Guide.Open("mulai");
                     main.SelectedPage = Page.Settings;
                     main.Settings.ShowAdvanced = true;
                     draw("setelan-lanjutan.png", body, 1180); // menyusun isinya, supaya bisa digulir
@@ -325,7 +336,7 @@ static partial class Tests
         }
         picture("siapkan-awal.png");
         var menu = Shown(window.Menu).OfType<RadioButton>().Select(b => b.Content).ToList();
-        Ok(menu.Count == 1 && Equals(menu[0], VmControl.T.SetupMenu) && Shown(body).OfType<SetupPage>().Count() == 1, "menu hanya berisi Siapkan: " + string.Join(", ", menu));
+        Ok(menu.SequenceEqual(new object[] { VmControl.T.SetupMenu, VmControl.T.GuideMenu }) && Shown(body).OfType<SetupPage>().Count() == 1, "menu hanya berisi Siapkan dan Panduan: " + string.Join(", ", menu));
         config.Projects.Add(new ProjectConfig { Name = "Toko", WindowsDir = dir, VmDir = "/home/dev/toko" });
         main.App.RaiseRefreshed();
         picture("siapkan-disk-hilang.png");
@@ -400,6 +411,8 @@ static partial class Tests
         main.App.ShowPorts(new List<PortState>());
         main.App.ShowStatus(new VmStatus());
         draw("docker-mati.png");
+        main.App.ShowStatus(new VmStatus { VmRunning = true, SshOk = true });
+        draw("docker-bermasalah.png");
         main.App.Config.Projects.Remove(p);
         main.App.ShowStatus(new VmStatus());
         draw("kosong.png");
@@ -907,7 +920,7 @@ static partial class Tests
             var window = Find<Button>(w.Bar).ToHashSet(); // kecilkan, besarkan, tutup: milik jendelanya
             Ok(Find<RadioButton>(w.Menu).All(b => b.IsEnabled), "menu tetap bisa dipakai selama proses berjalan");
             // Yang mengubah sesuatu terkunci di tiap halaman; membaca, terminal, dan pencarian tetap bisa.
-            var reads = new[] { "Terminal", "Shell", "Terminal VM", "Terminal root", "Portainer", "Desktop Ubuntu", "Salin", "Muat ulang", "Lihat" };
+            var reads = new[] { "Terminal", "Shell", "Terminal VM", "Terminal root", "Portainer", "Desktop Ubuntu", "Salin", "Muat ulang", "Lihat", "Pelajari" };
             Ok(main.Setup == null && !Find<SetupPage>(w).Any(), "VM sudah ada: halaman Siapkan tidak dibuat");
             for (int i = 0; i < (int)Page.Setup; i++)
             {

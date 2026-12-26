@@ -1,0 +1,50 @@
+<UserControl x:Class="VmControl.GuidePage" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:v="clr-namespace:VmControl" xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
+  <Grid>
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="220"/>
+      <ColumnDefinition/>
+    </Grid.ColumnDefinitions>
+    <ListBox ItemsSource="{Binding Sections}" SelectedItem="{Binding Selected}" SelectionChanged="ToTop" Style="{DynamicResource PlainList}"
+             ItemContainerStyle="{DynamicResource NavItem}" AutomationProperties.Name="{v:Text GuideMenu}" Margin="0,0,16,0">
+      <ListBox.ItemTemplate>
+        <DataTemplate>
+          <TextBlock Text="{Binding Title}" TextWrapping="Wrap" Margin="4,6"/>
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+    <ScrollViewer x:Name="Reader" Grid.Column="1" VerticalScrollBarVisibility="Auto">
+      <Grid Margin="0,0,16,0">
+      <!-- Lebarnya sama di semua bagian, sepanjang apa pun kalimatnya. -->
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition MaxWidth="720"/>
+      </Grid.ColumnDefinitions>
+      <StackPanel>
+        <TextBlock Text="{Binding Selected.Title}" FontSize="20" FontWeight="SemiBold" Margin="0,2,0,12"/>
+        <ItemsControl ItemsSource="{Binding Selected.Blocks}" Focusable="False">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <StackPanel>
+                <TextBlock x:Name="say" Text="{Binding Text}" TextWrapping="Wrap" LineHeight="21" Margin="0,0,0,12" Visibility="{Binding Text, Converter={StaticResource ShowText}}"/>
+                <Border Style="{DynamicResource Card}" Padding="12,8" Margin="0,0,0,16" Visibility="{Binding Command, Converter={StaticResource ShowText}}">
+                  <DockPanel>
+                    <ui:Button DockPanel.Dock="Right" Margin="12,0,0,0" Command="{Binding DataContext.CopyCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                            CommandParameter="{Binding Command}" Content="{v:Text Copy}"/>
+                    <TextBox Text="{Binding Command, Mode=OneWay}" Style="{DynamicResource Plain}" FontFamily="Consolas" VerticalAlignment="Center"/>
+                  </DockPanel>
+                </Border>
+              </StackPanel>
+              <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsHeading}" Value="True">
+                  <Setter TargetName="say" Property="FontWeight" Value="SemiBold"/>
+                  <Setter TargetName="say" Property="Margin" Value="0,6,0,4"/>
+                </DataTrigger>
+              </DataTemplate.Triggers>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+      </Grid>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

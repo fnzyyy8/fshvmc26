@@ -8,6 +8,7 @@ Berjalan sebagai akun Windows biasa. Akses root hanya berlaku di dalam VM.
 | Menu | Isi |
 | --- | --- |
 | Proyek | Daftar proyek dan container-nya. Pilih salah satu untuk melihat Log, Info, dan Pemakaian (CPU, RAM) serta tombol kendalinya |
+| Panduan | Cara mulai bekerja, perintah harian, GitHub, yang berbeda di laptop ini, dan masalah umum |
 | Setelan | CPU, RAM, bahasa, notifikasi, akses Docker, dan snapshot disk |
 | Lanjutan, VM | Status VM, beban CPU, terminal, aktivitas, log booting dan log Ubuntu. Tombol Portainer dan desktop Ubuntu hanya ada jika VM-nya memilikinya |
 | Lanjutan, Konsol | Jalankan perintah di VM, bisa sebagai root |
@@ -166,6 +167,7 @@ Folder `siap` harus belum ada, dan boleh dihapus setelah selesai.
 
 | Ingin mengubah | Buka |
 | --- | --- |
+| Isi Panduan | `ViewModels/GuideViewModel.cs` untuk susunan dan perintahnya, `Texts/id.json` dan `Texts/en.json` untuk kalimatnya |
 | Letak atau tulisan tombol | `Views/<Halaman>Page.xaml` |
 | Gaya tombol, kartu, tab, dan tabel di semua halaman | `Views/Theme.xaml` |
 | Warna aksen dan tema terang atau gelap | `Views/Look.cs` |

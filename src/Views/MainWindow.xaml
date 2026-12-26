@@ -12,6 +12,7 @@
     <Border DockPanel.Dock="Top" Padding="20,6,20,14">
       <DockPanel>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+          <ui:Button x:Name="BtnLearn" Command="{Binding LearnCommand}" Content="{v:Text LearnMore}" Visibility="{Binding ShowLearn, Converter={StaticResource Show}}"/>
           <ui:Button x:Name="BtnHead" Command="{Binding RunHeadCommand}" Content="{Binding HeadText}" Visibility="{Binding HasHeadAction, Converter={StaticResource Show}}">
             <ui:Button.Style>
               <Style TargetType="ui:Button" BasedOn="{StaticResource Primary}">
@@ -85,9 +86,11 @@
       <StackPanel x:Name="Menu">
         <RadioButton Style="{DynamicResource NavButton}" Content="{v:Text SetupMenu}" Tag="{x:Static ui:SymbolRegular.ArrowDownload24}" Visibility="{Binding SetupMode, Converter={StaticResource Show}}"
                      IsChecked="{Binding SelectedPage, Converter={StaticResource IsPage}, ConverterParameter={x:Static v:Page.Setup}}"/>
-        <StackPanel Visibility="{Binding NormalMode, Converter={StaticResource Show}}">
-        <RadioButton Style="{DynamicResource NavButton}" Content="{v:Text Projects}" Tag="{x:Static ui:SymbolRegular.Box24}"
+        <RadioButton Style="{DynamicResource NavButton}" Content="{v:Text Projects}" Tag="{x:Static ui:SymbolRegular.Box24}" Visibility="{Binding NormalMode, Converter={StaticResource Show}}"
                      IsChecked="{Binding SelectedPage, Converter={StaticResource IsPage}, ConverterParameter={x:Static v:Page.Projects}}"/>
+        <RadioButton Style="{DynamicResource NavButton}" Content="{v:Text GuideMenu}" Tag="{x:Static ui:SymbolRegular.BookOpen24}"
+                     IsChecked="{Binding SelectedPage, Converter={StaticResource IsPage}, ConverterParameter={x:Static v:Page.Guide}}"/>
+        <StackPanel Visibility="{Binding NormalMode, Converter={StaticResource Show}}">
         <RadioButton Style="{DynamicResource NavButton}" Content="{v:Text Settings}" Tag="{x:Static ui:SymbolRegular.Settings24}"
                      IsChecked="{Binding SelectedPage, Converter={StaticResource IsPage}, ConverterParameter={x:Static v:Page.Settings}}"/>
         <ToggleButton x:Name="BtnAdvanced" Style="{DynamicResource NavGroup}" Margin="0,8,0,0" Content="{v:Text Advanced}" Command="{Binding ToggleAdvancedCommand}"
@@ -120,6 +123,9 @@
       </TabItem>
       <TabItem Style="{DynamicResource PageItem}">
         <v:SystemPage DataContext="{Binding System}"/>
+      </TabItem>
+      <TabItem Style="{DynamicResource PageItem}">
+        <v:GuidePage DataContext="{Binding Guide}"/>
       </TabItem>
       <TabItem Style="{DynamicResource PageItem}" Content="{Binding Setup}" ContentTemplate="{StaticResource SetupContent}"/>
     </TabControl>

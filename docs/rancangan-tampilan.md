@@ -1,7 +1,7 @@
 # Rancangan: pengalaman pengguna dan tampilan VM Control
 
 Tanggal: 26 Desember 2026
-Status: disetujui 26 Desember 2026, termasuk pilihan bahasa. Pilihan bahasa (T0), kerangka (T1), halaman Proyek (T2), dialog, Ubah proyek, dan Setelan (T3), serta halaman Siapkan (T4) sudah dibuat, sisanya belum. Langkah rincinya ada di [rencana-tampilan.md](rencana-tampilan.md).
+Status: disetujui 26 Desember 2026, termasuk pilihan bahasa. Pilihan bahasa (T0), kerangka (T1), halaman Proyek (T2), dialog, Ubah proyek, dan Setelan (T3), halaman Siapkan (T4), serta Panduan (T5) sudah dibuat. Yang tersisa pemeriksaan akhir. Langkah rincinya ada di [rencana-tampilan.md](rencana-tampilan.md).
 Dibuat di atas tampilan WPF UI (branch `tampilan-wpf-ui`). Urutan kerja keseluruhan ada di [peta-jalan.md](peta-jalan.md).
 
 Tanda **[usulan]** berarti usulan penulis rancangan. Semuanya ikut disetujui bersama rancangan ini.
@@ -206,7 +206,7 @@ Hanya tampil jika `SetupService.Needed`. Selama itu, menu hanya berisi **Siapkan
 Catatan pembuatan (26 Desember 2026):
 
 - Pesan dan tombol ada di atas daftar langkah, supaya **Coba lagi** tetap terlihat di jendela terkecil saat rincian terbuka.
-- **Buka Panduan** menyusul bersama halaman Panduan.
+- **Buka Panduan** membuka bagian **Mulai bekerja**. Halaman Siapkan tetap ada di menu sampai **Selesai** ditekan.
 - Jika sudah ada proyek di daftar tetapi disknya tidak ditemukan, halaman ini menyebut folder yang dicari. Begitu foldernya dikembalikan, halamannya tertutup sendiri.
 - Setelah **Batal**, VM yang sudah menyala dibiarkan menyala supaya bisa dilanjutkan.
 
@@ -220,7 +220,7 @@ Bisa dibaca kapan saja, termasuk selama penyiapan. Daftar isi di kiri, isi di ka
 4. **Yang berbeda di laptop ini:** kecepatan, `host.docker.internal`, UDP, folder dependensi, dan alasan Docker Desktop tidak dipakai.
 5. **Masalah umum:** port terpakai, Docker gagal menyala, disk penuh, file tidak muncul.
 
-Isi rinci ditulis di Task 5.2. Pesan error boleh menautkan ke bagian yang sesuai lewat **Pelajari**.
+Isinya ada di `GuideViewModel` dan `src/Texts`. Pesan port yang tidak bisa dibuka dan status **Docker bermasalah** menautkan ke **Masalah umum** lewat **Pelajari**.
 
 ## 8. Setelan
 

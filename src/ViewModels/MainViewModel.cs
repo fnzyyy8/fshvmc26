@@ -10,7 +10,7 @@ using CommunityToolkit.Mvvm.Input;
 namespace VmControl;
 
 /// <summary>Urutannya sama dengan isi Tabs di MainWindow.</summary>
-public enum Page { Projects, Settings, Vm, Console, System, Setup }
+public enum Page { Projects, Settings, Vm, Console, System, Guide, Setup }
 
 /// <summary>Jendela utama: judul status, tombol daya, menu, dan pemantauan berkala.</summary>
 public partial class MainViewModel : ObservableObject
@@ -27,15 +27,16 @@ public partial class MainViewModel : ObservableObject
     public ConsoleViewModel Console { get; }
     public SystemViewModel System { get; }
     public SettingsViewModel Settings { get; }
+    public GuideViewModel Guide { get; }
     /// <summary>null jika VM-nya sudah ada.</summary>
     [ObservableProperty, NotifyPropertyChangedFor(nameof(SetupMode), nameof(NormalMode), nameof(NeedsSetup), nameof(ShowBar))] public partial SetupViewModel Setup { get; private set; }
-    /// <summary>Menu hanya berisi Siapkan.</summary>
+    /// <summary>Menu hanya berisi Siapkan dan Panduan.</summary>
     public bool SetupMode => Setup != null;
     public bool NormalMode => !SetupMode;
     /// <summary>VM belum ada atau setengah jadi, jadi tidak boleh dinyalakan, dimatikan, atau diisi dari luar penyiapan.</summary>
     public bool NeedsSetup => Setup != null && !Setup.IsDone;
     /// <summary>Selama penyiapan, kemajuan dan tombol Batal ada di halamannya.</summary>
-    public bool ShowBar => Setup == null || !Setup.IsRunning;
+    public bool ShowBar => Setup == null || !Setup.IsRunning || SelectedPage != Page.Setup;
 
     public MainViewModel(AppState app, Autostart autostart)
     {
@@ -46,20 +47,24 @@ public partial class MainViewModel : ObservableObject
         Console = new ConsoleViewModel(app);
         System = new SystemViewModel(app, Console);
         Settings = new SettingsViewModel(app, autostart, installer);
+        Guide = new GuideViewModel(app);
         if (SetupService.Needed(app.Config))
             Setup = CreateSetup();
-        pages = new PageViewModel[] { Projects, Settings, Vm, Console, System, Setup }; // urutan sama dengan Page
+        pages = new PageViewModel[] { Projects, Settings, Vm, Console, System, Guide, Setup }; // urutan sama dengan Page
         if (SetupMode)
             SelectedPage = Page.Setup;
         else
             pages[0].Select(true);
         Console.Opened += () => SelectedPage = Page.Console;
+        Projects.LearnAsked += Learn;
         app.Refreshed += Refresh;
         app.LockWhileBusy(StartCommand, StopCommand, RestartCommand, RunHeadCommand);
         Refresh();
     }
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasHeadAction))] public partial StatusHead Head { get; private set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasHeadAction), nameof(ShowLearn))] public partial StatusHead Head { get; private set; }
+    /// <summary>Tautan ke Panduan, hanya saat Docker sendiri yang bermasalah.</summary>
+    public bool ShowLearn => Head.State is DockerState.DockerDown or DockerState.Crashed;
     public bool HasHeadAction => Head.Action != HeadAction.None;
     public string HeadText => Head.Action switch { HeadAction.TurnOn => T.TurnOn, HeadAction.Restart => T.TurnOnAgain, HeadAction.Look => T.Look, _ => "" };
     /// <summary>Menu berisi Matikan. Jika tidak, berisi Nyalakan.</summary>
@@ -73,6 +78,7 @@ public partial class MainViewModel : ObservableObject
         // Di thread lain: menyalin dan memeriksa file besar tidak boleh membekukan jendela.
         var setup = new SetupViewModel(App, (progress, ct) => Task.Run(() => service.Run(progress, ct))) { Settings = Settings };
         setup.Finished += CloseSetup;
+        setup.GuideAsked += () => OpenGuide(GuideViewModel.Start);
         setup.PropertyChanged += (s, e) =>
         {
             if (e.PropertyName != nameof(SetupViewModel.State))
@@ -86,7 +92,8 @@ public partial class MainViewModel : ObservableObject
 
     void CloseSetup()
     {
-        SelectedPage = Page.Projects;
+        if (SelectedPage == Page.Setup) // yang sedang membaca Panduan tidak diganggu
+            SelectedPage = Page.Projects;
         Setup = null;
         Refresh();
     }
@@ -105,7 +112,17 @@ public partial class MainViewModel : ObservableObject
         pages[(int)newValue].Select(true);
         if (IsAdvanced(newValue))
             AdvancedOpen = true;
+        OnPropertyChanged(nameof(ShowBar));
     }
+
+    void OpenGuide(string section)
+    {
+        Guide.Open(section);
+        SelectedPage = Page.Guide;
+    }
+
+    [RelayCommand]
+    void Learn() => OpenGuide(GuideViewModel.Help);
 
     [RelayCommand]
     void ToggleAdvanced()

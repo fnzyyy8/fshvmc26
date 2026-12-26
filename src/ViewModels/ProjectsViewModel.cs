@@ -571,6 +571,12 @@ public partial class ProjectsViewModel : PageViewModel
     /// <summary>Perintah yang mengubah VM juga menunggu pekerjaan yang berjalan.</summary>
     bool CanChange() => IsIdle && VmReady();
 
+    /// <summary>Pelajari di pesan port ditekan.</summary>
+    public event Action LearnAsked;
+
+    [RelayCommand]
+    void Learn() => LearnAsked?.Invoke();
+
     [RelayCommand(CanExecute = nameof(CanCompose))]
     async Task RunCompose(ComposeCommand command)
     {

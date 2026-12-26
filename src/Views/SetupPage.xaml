@@ -26,7 +26,10 @@
               <ui:Button Command="{Binding CopyStartCommand}" DockPanel.Dock="Right" Margin="12,0,0,0" Content="{v:Text Copy}"/>
               <TextBox Text="{Binding StartLine, Mode=OneWay}" Style="{DynamicResource Plain}" FontFamily="Consolas" VerticalAlignment="Center"/>
             </DockPanel>
-            <ui:Button x:Name="BtnFinish" Command="{Binding FinishCommand}" Style="{DynamicResource Primary}" Margin="0,18,0,0" Content="{v:Text Finish}"/>
+            <StackPanel Orientation="Horizontal" Margin="0,18,0,0">
+              <ui:Button x:Name="BtnFinish" Command="{Binding FinishCommand}" Style="{DynamicResource Primary}" Content="{v:Text Finish}"/>
+              <ui:Button Command="{Binding OpenGuideCommand}" Content="{v:Text OpenGuide}"/>
+            </StackPanel>
           </StackPanel>
           <StackPanel Orientation="Horizontal" Margin="0,14,0,0" Visibility="{Binding ShowRun, Converter={StaticResource Show}}">
             <ui:Button x:Name="BtnSetup" Command="{Binding RunCommand}" Style="{DynamicResource Primary}" Content="{Binding RunText}"/>

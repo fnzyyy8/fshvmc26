@@ -86,6 +86,9 @@ public partial class SetupViewModel : PageViewModel
     /// <summary>Selesai ditekan setelah penyiapan berhasil.</summary>
     public event Action Finished;
 
+    /// <summary>Buka Panduan ditekan.</summary>
+    public event Action GuideAsked;
+
     SetupRow Current => Rows.FirstOrDefault(r => r.State is RowState.Now or RowState.Failed or RowState.Paused);
 
     /// <summary>Langkah tempat penyiapan terakhir terputus, atau null jika belum pernah dimulai.</summary>
@@ -216,6 +219,9 @@ public partial class SetupViewModel : PageViewModel
 
     [RelayCommand]
     void CopyStart() => app.StatusText = app.Dialogs.Copy(StartLine) ? T.CommandCopied : T.ClipboardBusy;
+
+    [RelayCommand]
+    void OpenGuide() => GuideAsked?.Invoke();
 
     [RelayCommand]
     void Finish() => Finished?.Invoke();

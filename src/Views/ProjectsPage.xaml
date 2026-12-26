@@ -181,6 +181,7 @@
       <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8" Visibility="{Binding PortSummary, Converter={StaticResource ShowText}}">
         <ui:Button Command="{Binding TogglePortProblemsCommand}" DockPanel.Dock="Right" VerticalAlignment="Top" Margin="8,0,0,0" Content="{Binding PortToggleText}"
                    Visibility="{Binding HasPortDetails, Converter={StaticResource Show}}"/>
+        <ui:Button Command="{Binding LearnCommand}" DockPanel.Dock="Right" VerticalAlignment="Top" Margin="8,0,0,0" Content="{v:Text LearnMore}"/>
         <TextBlock x:Name="PortTrouble" Text="{Binding PortSummary}" Style="{DynamicResource Trouble}" VerticalAlignment="Center"/>
       </DockPanel>
       <!-- Tingginya dibatasi, supaya log tidak terdorong keluar layar. -->

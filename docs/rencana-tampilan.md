@@ -10,7 +10,7 @@
 
 **Spec:** [rancangan-tampilan.md](rancangan-tampilan.md), disetujui 26 Desember 2026.
 
-Status per 26 Desember 2026: Task 1 sampai 13 (dua bahasa, menu, status, penguncian, halaman Proyek, halaman Siapkan, dialog, Ubah proyek, dan Setelan) selesai di branch lokal `tampilan-dua-bahasa`, belum dipasang. Task 14 dan 15 belum dimulai.
+Status per 26 Desember 2026: Task 1 sampai 14 (dua bahasa, menu, status, penguncian, halaman Proyek, halaman Siapkan, dialog, Ubah proyek, Setelan, dan Panduan) selesai di branch lokal `tampilan-dua-bahasa`, belum dipasang. Task 15 belum dimulai.
 
 | Kelompok | Task | Langkah di rancangan |
 | --- | --- | --- |
@@ -398,8 +398,8 @@ Yang diputuskan saat mengerjakan:
 
 **Interfaces — Produces:** `public record GuideBlock(string Text, string Command)` (`Command` null untuk paragraf); `public record GuideSection(string Key, string Title, List<GuideBlock> Blocks)`; `GuideViewModel.Sections`, `Selected`, `Open(string key)`, `CopyCommand`. `Page` ditambah `Guide`.
 
-- [ ] **Step 1: Tes yang gagal:** lima bagian dengan kunci `mulai`, `harian`, `github`, `berbeda`, `masalah`; tiap bagian tidak kosong dalam kedua bahasa; perintahnya sama persis di kedua bahasa; ganti bahasa mempertahankan bagian yang dipilih; halaman bisa dibuka selama penyiapan; tombol **Buka Panduan** di keadaan `Done` halaman Siapkan membuka `mulai`.
-- [ ] **Step 2: Tulis isinya.** Tiap bagian memuat paling sedikit:
+- [x] **Step 1: Tes yang gagal:** lima bagian dengan kunci `mulai`, `harian`, `github`, `berbeda`, `masalah`; tiap bagian tidak kosong dalam kedua bahasa; perintahnya sama persis di kedua bahasa; ganti bahasa mempertahankan bagian yang dipilih; halaman bisa dibuka selama penyiapan; tombol **Buka Panduan** di keadaan `Done` halaman Siapkan membuka `mulai`.
+- [x] **Step 2: Tulis isinya.** Tiap bagian memuat paling sedikit:
 
 | Bagian | Isi | Perintah |
 | --- | --- | --- |
@@ -409,7 +409,15 @@ Yang diputuskan saat mengerjakan:
 | `berbeda` | Lebih lambat, `host.docker.internal` tidak tersedia, UDP tidak didukung, folder dependensi tinggal di VM, alasan Docker Desktop tidak dipakai | |
 | `masalah` | Port terpakai, Docker gagal menyala, disk penuh, file container tidak muncul (nyalakan dua arah lewat Ubah proyek) | `docker system df` |
 
-- [ ] **Step 3:** Implementasikan. Pesan port terpakai dan Docker bermasalah mendapat tautan **Pelajari** ke `masalah`. Unit dan Gambar lulus. Commit: `Tambah halaman Panduan`
+- [x] **Step 3:** Implementasikan. Pesan port terpakai dan Docker bermasalah mendapat tautan **Pelajari** ke `masalah`. Unit dan Gambar lulus. Commit: `Tambah halaman Panduan`
+
+Yang diputuskan saat mengerjakan:
+
+- `GuideBlock` ditambah `IsHeading`, supaya **Yang berbeda di laptop ini** dan **Masalah umum** punya judul kecil.
+- Nama tombol dan halaman di dalam Panduan diambil dari teksnya sendiri, jadi ikut berganti jika namanya diubah.
+- Jika Panduan dibuka selama penyiapan, kemajuan dan tombol **Batal** tampil di bilah bawah. Penyiapan yang selesai tidak menutup Panduan.
+- **Pelajari** di atas hanya tampil saat Docker bermasalah atau berhenti mendadak, bukan saat container proyek yang bermasalah.
+- Panduan juga menyebut bahwa hasil `docker login` tersimpan di dalam VM. Laporan diagnosa belum disebut, karena fiturnya belum ada.
 
 ### Task 15: Pemeriksaan akhir
 
