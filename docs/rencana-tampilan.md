@@ -10,7 +10,7 @@
 
 **Spec:** [rancangan-tampilan.md](rancangan-tampilan.md), disetujui 26 Desember 2026.
 
-Status: menunggu persetujuan. Belum ada kode yang diubah.
+Status per 26 Desember 2026: Task 1 sampai 6 (dua bahasa) selesai di branch lokal `tampilan-dua-bahasa`, belum dipasang. Task 7 dan seterusnya belum dimulai.
 
 | Kelompok | Task | Langkah di rancangan |
 | --- | --- | --- |
@@ -102,7 +102,7 @@ public class ExitCodeException(int code, string message) : Exception(message) { 
 // AppConfig: public string Language { get; set; }  bawaan "id"
 ```
 
-- [ ] **Step 1: Tes yang gagal** (`LanguageBasics`):
+- [x] **Step 1: Tes yang gagal** (`LanguageBasics`):
 
 ```csharp
 Ok(Lang.Parse(null) == Language.Indonesian && Lang.Parse("fr") == Language.Indonesian && Lang.Parse("EN") == Language.English, "kode bahasa yang tidak dikenal berarti Indonesia");
@@ -116,10 +116,10 @@ Ok(Throws(() => Lang.Text(key: "TidakAda")), "kunci yang tidak ada melempar, buk
 
 Tambahkan juga: `Use` dengan bahasa yang sama tidak memicu `Changed`; `CultureInfo.CurrentCulture` tidak berubah setelah `Use`, supaya angka yang dikirim ke VM tidak ikut berubah; dan membaca `T.Ready` dari thread lain selama bahasa berganti tidak pernah melempar. Di `tests/SetupRunTests.cs`, `InVm` yang melempar `ExitCodeException(255, "apa saja")` pada langkah `Install` menghasilkan pesan "VM berhenti di tengah pemasangan Docker", karena QEMU tidak berjalan di tes ini. `ExitCodeException(1, "apa saja")` menghasilkan "Docker belum terpasang di VM".
 
-- [ ] **Step 2: Tes kelengkapan** (`TextsComplete`). Lepo.i18n diam saja jika kunci atau terjemahan tidak ada, jadi tes ini yang menangkapnya. File JSON dibaca langsung dari `src/Texts`:
+- [x] **Step 2: Tes kelengkapan** (`TextsComplete`). Lepo.i18n diam saja jika kunci atau terjemahan tidak ada, jadi tes ini yang menangkapnya. File JSON dibaca langsung dari `src/Texts`:
   - Kunci di `id.json` dan `en.json` sama persis dengan anggota `string` publik `T`; begitu juga `cli.*.json` dengan `CliText` (mulai Task 5). Kunci yang kurang, berlebih, ganda, atau dipakai di kedua kelas dianggap gagal.
   - Tidak ada terjemahan kosong. Nomor isian di kedua bahasa sama, dan jumlahnya sama dengan jumlah parameter anggota `T`.
-- [ ] **Step 3: Implementasikan.** Bentuk tiap kalimat:
+- [x] **Step 3: Implementasikan.** Bentuk tiap kalimat:
 
 ```csharp
 public static string Ready => Lang.Text();
@@ -134,7 +134,7 @@ public static string FilesSent(string project, int count) => Lang.Text([project,
 `Lang` membaca JSON dengan `JsonDocument`, bukan paket `Lepo.i18n.Json`, karena kode yang sama dipakai `docker.exe` yang dipangkas. Isinya didaftarkan lewat `LocalizationBuilder.AddLocalization(CultureInfo, ...)`, lalu diambil dengan `GetLocalizationSet(culture, null)`. Bahasa yang dipakai disimpan di `Lang` sendiri. `SetCulture` dari paket hanya dipanggil sekali saat menyusun, tidak saat berganti.
 
 `SshClient.Stream` melempar `ExitCodeException` dengan kalimat yang sama seperti sekarang; waktu habis tetap `Exception` biasa. `SetupService` memeriksa `Code == 255`. `Program.Open` memanggil `Lang.Use(Lang.Parse(config.Language))` sebelum membuat ViewModel.
-- [ ] **Step 4:** Unit lulus. Commit: `Siapkan dasar dua bahasa`
+- [x] **Step 4:** Unit lulus. Commit: `Siapkan dasar dua bahasa`
 
 ### Task 2: Teks di XAML, dialog, dan tray
 
@@ -142,30 +142,30 @@ public static string FilesSent(string project, int count) => Lang.Text([project,
 
 **Interfaces — Produces:** `{v:Text Nama}` untuk properti `T.Nama` tanpa isian. Kunci yang tidak ada melempar saat halaman dibuat.
 
-- [ ] **Step 1: Tes yang gagal.** `NoLooseText(params string[] folders)` di `LanguageTests.cs`:
+- [x] **Step 1: Tes yang gagal.** `NoLooseText(params string[] folders)` di `LanguageTests.cs`:
   - XAML: atribut `Text`, `Header`, `ToolTip`, `Content`, `PlaceholderText`, `Title`, `Description`, dan isi elemen harus berupa `{...}`, kosong, tanpa huruf, atau salah satu dari `VM Control`, `CPU`, `RAM`, `RAM %`.
   - C#: komentar dibuang, lalu literal yang memuat salah satu kata utuh ini dianggap tertinggal: `yang, tidak, belum, sudah, untuk, dari, dengan, gagal, sedang, selesai, proyek, tekan, buka, pilih, hapus, jalankan, memeriksa, menunggu, periksa, lalu, akan, bisa`.
   - Baris yang memang bukan kalimat untuk pengguna masuk daftar pengecualian di tes, dengan alasannya. Daftarnya harus tetap pendek.
   - Dipanggil dengan `src/Views` di task ini.
-- [ ] **Step 2: Tes `gambar`:** buka jendela utama, `Lang.Use(English)`, lalu judul menu pertama berubah tanpa membuat jendela baru.
-- [ ] **Step 3: Implementasikan.** `TextExtension` mengembalikan `Binding` ke pengindeks satu objek bersama. Pengindeksnya memanggil `Lang.Text(key: ...)`, dan objeknya memicu `PropertyChanged("Item[]")` saat `Lang.Changed`. Menu tray dibuat ulang saat bahasa berganti.
-- [ ] **Step 4:** Unit dan Gambar lulus. Commit: `Pindahkan teks tampilan ke dua bahasa`
+- [x] **Step 2: Tes `gambar`:** buka jendela utama, `Lang.Use(English)`, lalu judul menu pertama berubah tanpa membuat jendela baru.
+- [x] **Step 3: Implementasikan.** `TextExtension` mengembalikan `Binding` ke pengindeks satu objek bersama. Pengindeksnya memanggil `Lang.Text(key: ...)`, dan objeknya memicu `PropertyChanged("Item[]")` saat `Lang.Changed`. Menu tray dibuat ulang saat bahasa berganti.
+- [x] **Step 4:** Unit dan Gambar lulus. Commit: `Pindahkan teks tampilan ke dua bahasa`
 
 ### Task 3: Teks di ViewModel dan Model
 
 **Files:** Modify semua `src/ViewModels/*.cs` dan `src/Models/*.cs` yang memuat kalimat; `src/Texts/T.*.cs`.
 
-- [ ] **Step 1: Tes yang gagal:** tambahkan `src/ViewModels` dan `src/Models` ke `NoLooseText`. Tes baru `SwitchLive`: buat `MainViewModel` dengan status palsu, ganti ke Inggris, lalu `Headline`, `Projects.Subtitle`, `Projects.EmptyText`, `Settings.CpuHint`, dan `App.StatusText` berbahasa Inggris tanpa menunggu pengecekan status.
-- [ ] **Step 2: Implementasikan.** `AppState` mendengarkan `Lang.Changed`: jika tidak sibuk, `StatusText` kembali ke `T.Ready`, lalu `RaiseRefreshed()`. Properti hitungan memanggil `OnPropertyChanged("")`.
-- [ ] **Step 3:** Unit lulus, termasuk semua tes lama tanpa diubah. Commit: `Pindahkan teks halaman ke dua bahasa`
+- [x] **Step 1: Tes yang gagal:** tambahkan `src/ViewModels` dan `src/Models` ke `NoLooseText`. Tes baru `SwitchLive`: buat `MainViewModel` dengan status palsu, ganti ke Inggris, lalu `Headline`, `Projects.Subtitle`, `Projects.EmptyText`, `Settings.CpuHint`, dan `App.StatusText` berbahasa Inggris tanpa menunggu pengecekan status.
+- [x] **Step 2: Implementasikan.** `AppState` mendengarkan `Lang.Changed`: jika tidak sibuk, `StatusText` kembali ke `T.Ready`, lalu `RaiseRefreshed()`. Properti hitungan memanggil `OnPropertyChanged("")`.
+- [x] **Step 3:** Unit lulus, termasuk semua tes lama tanpa diubah. Commit: `Pindahkan teks halaman ke dua bahasa`
 
 ### Task 4: Teks di Services
 
 **Files:** Modify semua `src/Services/*.cs` yang memuat kalimat; create `src/Texts/T.Services.cs`, `T.Sync.cs`, `T.Setup.cs`.
 
-- [ ] **Step 1: Tes yang gagal:** tambahkan `src/Services` ke `NoLooseText`. Tambahkan tes `CommandsUnchanged`: `DockerService.Script`, `DockerService.Arguments`, `QemuService.QemuArgs()`, `CliHost.Script`, dan isi ISO dari `SeedIso` sama persis dalam kedua bahasa.
-- [ ] **Step 2: Implementasikan.** Skrip pemasangan di `SeedIso` mencetak kode (`@@PASANG`, `@@ULANG 2 perintahnya`, `@@SIAP`), lalu `SetupService` mengubahnya menjadi kalimat; dengan begitu ISO tidak bergantung pada bahasa. `const string` yang berisi kalimat menjadi properti. Kalimat yang dipakai sebagai kunci, misalnya pilihan log di `VmViewModel`, diganti enum.
-- [ ] **Step 3:** Unit dan VM lulus. Commit: `Pindahkan teks layanan ke dua bahasa`
+- [x] **Step 1: Tes yang gagal:** tambahkan `src/Services` ke `NoLooseText`. Tambahkan tes `CommandsUnchanged`: `DockerService.Script`, `DockerService.Arguments`, `QemuService.QemuArgs()`, `CliHost.Script`, dan isi ISO dari `SeedIso` sama persis dalam kedua bahasa.
+- [x] **Step 2: Implementasikan.** Skrip pemasangan di `SeedIso` mencetak kode (`@@PASANG`, `@@ULANG 2 perintahnya`, `@@SIAP`), lalu `SetupService` mengubahnya menjadi kalimat; dengan begitu ISO tidak bergantung pada bahasa. `const string` yang berisi kalimat menjadi properti. Kalimat yang dipakai sebagai kunci, misalnya pilihan log di `VmViewModel`, diganti enum.
+- [x] **Step 3:** Unit dan VM lulus. Commit: `Pindahkan teks layanan ke dua bahasa`
 
 ### Task 5: Teks `docker.exe`
 
@@ -173,13 +173,13 @@ public static string FilesSent(string project, int count) => Lang.Text([project,
 
 **Interfaces — Produces:** `public static Language CliText.FromConfig(string path)`; file yang tidak ada, rusak, atau terkunci berarti Indonesia dan tidak pernah melempar.
 
-- [ ] **Step 1: Tes yang gagal** di `DockerExeTests.cs`, dengan `docker.exe` sungguhan dan `VMCONTROL_CONFIG`:
+- [x] **Step 1: Tes yang gagal** di `DockerExeTests.cs`, dengan `docker.exe` sungguhan dan `VMCONTROL_CONFIG`:
   - `"Language": "en"` dan aplikasi tidak ditemukan → stderr memuat `[VM Control] VM Control is not running`.
   - Tanpa isian bahasa → kalimat Indonesia yang sekarang.
   - `docker.exe` hasil publish dibangun tanpa peringatan pemangkasan, dan ukurannya bertambah kurang dari 1 MB.
   - Pertanyaan berbahasa Inggris berakhir `(y/n)`, Indonesia `(y/t)`. `y`, `ya`, dan `yes` diterima di keduanya.
-- [ ] **Step 2: Implementasikan.** Bahasa di `config.json` juga dibaca dengan `JsonDocument`. Tambahkan `cli` ke `NoLooseText`.
-- [ ] **Step 3:** Unit lulus. Commit: `Pakai bahasa pilihan di perintah docker`
+- [x] **Step 2: Implementasikan.** Bahasa di `config.json` juga dibaca dengan `JsonDocument`. Tambahkan `cli` ke `NoLooseText`.
+- [x] **Step 3:** Unit lulus. Commit: `Pakai bahasa pilihan di perintah docker`
 
 ### Task 6: Pilihan bahasa di Setelan
 
@@ -187,7 +187,7 @@ public static string FilesSent(string project, int count) => Lang.Text([project,
 
 **Interfaces — Produces:** `public record LanguageChoice(Language Value, string Name)`; `SettingsViewModel.Languages`; `SettingsViewModel.Language` (`LanguageChoice`), langsung tersimpan saat dipilih. Task 11 memakai keduanya.
 
-- [ ] **Step 1: Tes yang gagal:**
+- [x] **Step 1: Tes yang gagal:**
 
 ```csharp
 settings.Language = settings.Languages.Single(x => x.Name == "English");
@@ -196,9 +196,9 @@ Ok(projects.SelectedKey == key && projects.SelectedTab == tab && projects.Log.Li
 ```
 
 Tambahkan: setelan yang gagal disimpan membuat bahasa kembali ke semula dengan pesan di `StatusText`; pilihan terkunci selama `IsBusy`.
-- [ ] **Step 2: `gambar` dua bahasa:** simpan `<bahasa>-<tema>-<halaman>-<ukuran>.png` untuk 1180 × 760 dan 980 × 560. Tes gagal jika tulisan tombol terpotong: `DesiredSize.Width > ActualWidth + 1` pada `ui:Button` yang terlihat.
-- [ ] **Step 3: Implementasikan**, lalu lihat semua gambar Inggris dan perbaiki terjemahan yang janggal.
-- [ ] **Step 4:** Unit, Gambar, dan Aplikasi lulus. Perbarui README. Commit: `Tambah pilihan bahasa Indonesia dan Inggris`
+- [x] **Step 2: `gambar` dua bahasa:** simpan `<bahasa>-<tema>-<halaman>-<ukuran>.png` untuk 1180 × 760 dan 980 × 560. Tes gagal jika tulisan tombol terpotong: `DesiredSize.Width > ActualWidth + 1` pada `ui:Button` yang terlihat.
+- [x] **Step 3: Implementasikan**, lalu lihat semua gambar Inggris dan perbaiki terjemahan yang janggal.
+- [x] **Step 4:** Unit, Gambar, dan Aplikasi lulus. Perbarui README. Commit: `Tambah pilihan bahasa Indonesia dan Inggris`
 
 ---
 
