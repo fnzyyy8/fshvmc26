@@ -1,7 +1,7 @@
 # Rancangan: pengalaman pengguna dan tampilan VM Control
 
 Tanggal: 26 Desember 2026
-Status: disetujui 26 Desember 2026, termasuk pilihan bahasa. Pilihan bahasa (T0), kerangka (T1), halaman Proyek (T2), halaman Siapkan (T4), serta dialog dan Ubah proyek (bagian dari T3) sudah dibuat, sisanya belum. Langkah rincinya ada di [rencana-tampilan.md](rencana-tampilan.md).
+Status: disetujui 26 Desember 2026, termasuk pilihan bahasa. Pilihan bahasa (T0), kerangka (T1), halaman Proyek (T2), dialog, Ubah proyek, dan Setelan (T3), serta halaman Siapkan (T4) sudah dibuat, sisanya belum. Langkah rincinya ada di [rencana-tampilan.md](rencana-tampilan.md).
 Dibuat di atas tampilan WPF UI (branch `tampilan-wpf-ui`). Urutan kerja keseluruhan ada di [peta-jalan.md](peta-jalan.md).
 
 Tanda **[usulan]** berarti usulan penulis rancangan. Semuanya ikut disetujui bersama rancangan ini.
@@ -231,7 +231,7 @@ Isi rinci ditulis di Task 5.2. Pesan error boleh menautkan ke bagian yang sesuai
 | **Snapshot disk** | Tetap seperti sekarang |
 | **Lanjutan** (tertutup) | Akses Docker di `127.0.0.1:2375`, dengan peringatan bahwa program apa pun di laptop bisa memakainya |
 
-- **[usulan]** Pilihan di Umum langsung tersimpan saat diklik, seperti Setelan Windows. **Simpan** hanya ada di Kapasitas dan Lanjutan.
+- Pilihan di Umum langsung tersimpan saat diklik, seperti Setelan Windows. **Simpan** hanya ada di Kapasitas dan Lanjutan.
 - RAM diisi dalam GB, bukan MB. Nilai yang disimpan tidak berubah satuannya.
 
 ## 9. Lanjutan: VM, Konsol, dan Sistem

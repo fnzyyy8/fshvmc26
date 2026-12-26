@@ -171,6 +171,7 @@ static partial class Tests
         app.ShowStatus(status);
         app.WindowVisible = true;
         main.SelectedPage = Page.Projects;
+        main.System.Selected = new ServiceRow { Name = "cron" }; // tombol layanan menunggu pilihan
         var all = AllCommands(app, main, main.Projects, main.Projects.Log, main.Settings, main.Vm, main.Console, main.System);
         bool allowed(string name) => AlwaysAllowed.Contains(name.Split('.')[1]);
         List<string> usable()
@@ -231,6 +232,7 @@ static partial class Tests
         app.WindowVisible = false;
         log.Stop();
         app.ShowStatus(status);
+        main.System.Selected = new ServiceRow { Name = "cron" }; // daftar layanan baru saja dimuat ulang
         Ok(main.Settings.IsIdle && usable().SequenceEqual(idle), "semua terbuka lagi setelah pekerjaan selesai");
     }
 

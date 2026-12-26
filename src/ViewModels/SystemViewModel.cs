@@ -14,11 +14,20 @@ public partial class SystemViewModel : PageViewModel
     {
         this.console = console;
         LockWhileBusy(ReloadCommand, RunUnitCommand, ShowLogCommand, UpgradeCommand, PruneCommand, DiskUsageCommand);
+        app.Refreshed += () => OnPropertyChanged(nameof(ServiceTip)); // bahasanya bisa berganti
+        app.PropertyChanged += (s, e) =>
+        {
+            if (e.PropertyName == nameof(AppState.IsIdle))
+                OnPropertyChanged(nameof(ServiceTip));
+        };
         app.PropertyChanged += (s, e) => { if (e.PropertyName == nameof(AppState.IsIdle) && app.Status.SshOk) LoadIfEmpty(); };
     }
 
     [ObservableProperty] public partial List<ServiceRow> Services { get; set; }
-    [ObservableProperty] public partial ServiceRow Selected { get; set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ServiceTip)), NotifyCanExecuteChangedFor(nameof(RunUnitCommand), nameof(ShowLogCommand))] public partial ServiceRow Selected { get; set; }
+    /// <summary>Alasan tombol layanan mati. null jika bisa ditekan.</summary>
+    public string ServiceTip => !IsIdle ? T.WaitForJob : Selected == null ? T.PickService : null;
+    bool CanUseService => IsIdle && Selected != null;
 
     protected override void OnSelected() => LoadIfEmpty();
 
@@ -54,7 +63,7 @@ public partial class SystemViewModel : PageViewModel
         return false;
     }
 
-    [RelayCommand(CanExecute = nameof(IsIdle))]
+    [RelayCommand(CanExecute = nameof(CanUseService))]
     async Task RunUnit(UnitCommand command)
     {
         if (!NeedSelection())
@@ -73,7 +82,7 @@ public partial class SystemViewModel : PageViewModel
         await Reload();
     }
 
-    [RelayCommand(CanExecute = nameof(IsIdle))]
+    [RelayCommand(CanExecute = nameof(CanUseService))]
     async Task ShowLog() { if (NeedSelection()) await console.Run(SystemService.ServiceLog(Selected.Name)); }
 
     [RelayCommand(CanExecute = nameof(IsIdle))]

@@ -2,10 +2,10 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:v="clr-namespace:VmControl" xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
   <DockPanel>
     <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,10">
-      <ui:Button CommandParameter="{x:Static v:UnitCommand.Start}" Command="{Binding RunUnitCommand}" Icon="{ui:SymbolIcon Play24}" Content="{v:Text Start}"/>
-      <ui:Button CommandParameter="{x:Static v:UnitCommand.Stop}" Command="{Binding RunUnitCommand}" Icon="{ui:SymbolIcon Stop24}" Content="{v:Text Stop}"/>
-      <ui:Button CommandParameter="{x:Static v:UnitCommand.Restart}" Command="{Binding RunUnitCommand}" Icon="{ui:SymbolIcon ArrowClockwise24}" Content="{v:Text Restart}"/>
-      <ui:Button Command="{Binding ShowLogCommand}" Content="{v:Text ViewLog}"/>
+      <ui:Button CommandParameter="{x:Static v:UnitCommand.Start}" Command="{Binding RunUnitCommand}" ToolTip="{Binding ServiceTip}" Icon="{ui:SymbolIcon Play24}" Content="{v:Text Start}"/>
+      <ui:Button CommandParameter="{x:Static v:UnitCommand.Stop}" Command="{Binding RunUnitCommand}" ToolTip="{Binding ServiceTip}" Icon="{ui:SymbolIcon Stop24}" Content="{v:Text Stop}"/>
+      <ui:Button CommandParameter="{x:Static v:UnitCommand.Restart}" Command="{Binding RunUnitCommand}" ToolTip="{Binding ServiceTip}" Icon="{ui:SymbolIcon ArrowClockwise24}" Content="{v:Text Restart}"/>
+      <ui:Button Command="{Binding ShowLogCommand}" ToolTip="{Binding ServiceTip}" Content="{v:Text ViewLog}"/>
       <ui:Button Command="{Binding ReloadCommand}" Content="{v:Text ReloadList}"/>
     </WrapPanel>
     <WrapPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">

@@ -10,7 +10,7 @@
 
 **Spec:** [rancangan-tampilan.md](rancangan-tampilan.md), disetujui 26 Desember 2026.
 
-Status per 26 Desember 2026: Task 1 sampai 12 (dua bahasa, menu, status, penguncian, halaman Proyek, halaman Siapkan, dialog, dan Ubah proyek) selesai di branch lokal `tampilan-dua-bahasa`, belum dipasang. Task 13 dan seterusnya belum dimulai.
+Status per 26 Desember 2026: Task 1 sampai 13 (dua bahasa, menu, status, penguncian, halaman Proyek, halaman Siapkan, dialog, Ubah proyek, dan Setelan) selesai di branch lokal `tampilan-dua-bahasa`, belum dipasang. Task 14 dan 15 belum dimulai.
 
 | Kelompok | Task | Langkah di rancangan |
 | --- | --- | --- |
@@ -377,10 +377,16 @@ Yang diputuskan saat mengerjakan:
 
 **Interfaces — Produces:** `SettingsViewModel.MemoryGb` (string, menggantikan `Memory`), `SaveCapacityCommand`, `SaveAdvancedCommand`, `ShowAdvanced` (bool, bawaan false).
 
-- [ ] **Step 1: Tes yang gagal:** `Notify`, `OpenAtLogin`, dan `DockerCommand` tersimpan saat diubah, sedangkan `Load()` sendiri tidak menulis apa pun. Jika gagal, pilihannya kembali ke semula dengan pesan. `DockerTunnel` baru berubah setelah `SaveAdvanced`.
-- [ ] **Step 2: Tes yang gagal:** 6144 MB tampil `6`; `6,5` dan `6.5` sama-sama menjadi 6656 MB dalam kedua bahasa; 6000 MB yang tidak disentuh tetap 6000 setelah CPU disimpan; `abc`, `1`, dan nilai di atas batas ditolak dengan menyebut rentangnya dalam GB.
-- [ ] **Step 3: Tes yang gagal:** tombol layanan di halaman Sistem mati sampai satu layanan dipilih.
-- [ ] **Step 4:** Implementasikan. Unit, Gambar, dan Aplikasi lulus. Commit: `Rapikan Setelan`
+- [x] **Step 1: Tes yang gagal:** `Notify`, `OpenAtLogin`, dan `DockerCommand` tersimpan saat diubah, sedangkan `Load()` sendiri tidak menulis apa pun. Jika gagal, pilihannya kembali ke semula dengan pesan. `DockerTunnel` baru berubah setelah `SaveAdvanced`.
+- [x] **Step 2: Tes yang gagal:** 6144 MB tampil `6`; `6,5` dan `6.5` sama-sama menjadi 6656 MB dalam kedua bahasa; 6000 MB yang tidak disentuh tetap 6000 setelah CPU disimpan; `abc`, `1`, dan nilai di atas batas ditolak dengan menyebut rentangnya dalam GB.
+- [x] **Step 3: Tes yang gagal:** tombol layanan di halaman Sistem mati sampai satu layanan dipilih.
+- [x] **Step 4:** Implementasikan. Unit, Gambar, dan Aplikasi lulus. Commit: `Rapikan Setelan`
+
+Yang diputuskan saat mengerjakan:
+
+- Selama ada pekerjaan yang berjalan, pilihan di Umum terkunci, sama seperti bahasa.
+- RAM lama di luar batas tidak menghalangi penggantian CPU, selama RAM-nya tidak diubah.
+- Tombol layanan yang mati menyebut alasannya saat ditunjuk.
 
 ---
 

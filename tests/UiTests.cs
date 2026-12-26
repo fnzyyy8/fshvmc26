@@ -181,7 +181,7 @@ static partial class Tests
             {
                 Look.Use(look);
                 var color = look == Wpf.Ui.Appearance.ApplicationTheme.Dark ? "gelap-" : "terang-";
-                var main = new MainViewModel(new AppState(config, new FakeDialogs()), new Autostart());
+                var main = new MainViewModel(new AppState(config, new FakeDialogs()), new Autostart(Path.Combine(dir, "uji.lnk")));
                 var window = new MainWindow(main);
                 Look.Use(look); // jendelanya sendiri mengikuti Windows
                 var body = (FrameworkElement)window.Content;
@@ -205,6 +205,12 @@ static partial class Tests
                 combo.SelectedItem = LanguageChoice.All[0];
                 idle();
                 Ok(header() == "Projects" && Equals(combo.SelectedItem, LanguageChoice.All[1]), "Setelan: bahasa yang gagal disimpan kembali di layar");
+                main.Settings.Notify = true;
+                idle();
+                var notify = Descendants(body).OfType<CheckBox>().First(b => Equals(b.Content, VmControl.T.NotifyLabel));
+                notify.IsChecked = false;
+                idle();
+                Ok(notify.IsChecked == true && config.Notify, "Setelan: pilihan yang gagal disimpan kembali di layar");
                 config.FilePath = path;
                 main.App.StatusText = VmControl.T.Ready;
                 File.Delete(Path.Combine(dir, "dipakai.png"));
@@ -230,6 +236,17 @@ static partial class Tests
                                 ProjectMenus(main, body, idle, Path.Combine(dir, theme));
                         }
                     }
+                    main.SelectedPage = Page.Settings;
+                    main.Settings.ShowAdvanced = true;
+                    draw("setelan-lanjutan.png", body, 1180); // menyusun isinya, supaya bisa digulir
+                    for (var opened = System.Diagnostics.Stopwatch.StartNew(); opened.ElapsedMilliseconds < 600;) // sampai animasinya selesai
+                        idle();
+                    var scroll = (ScrollViewer)((UserControl)((TabItem)tabs.Items[(int)Page.Settings]).Content).Content;
+                    scroll.ScrollToEnd();
+                    idle();
+                    draw("setelan-lanjutan.png", body, 1180);
+                    scroll.ScrollToHome();
+                    main.Settings.ShowAdvanced = false;
                     main.SelectedPage = Page.Projects;
                     var status = main.App.Status;
                     var end = new TaskCompletionSource();
@@ -293,7 +310,7 @@ static partial class Tests
     {
         var work = Path.Combine(dir, "siapkan-" + Guid.NewGuid().ToString("N").Substring(0, 8));
         var config = EmptyLaptop(work);
-        var main = new MainViewModel(new AppState(config, new FakeDialogs()), new Autostart());
+        var main = new MainViewModel(new AppState(config, new FakeDialogs()), new Autostart(Path.Combine(dir, "uji.lnk")));
         var window = new MainWindow(main);
         Look.Use(look);
         var body = (FrameworkElement)window.Content;
@@ -861,9 +878,10 @@ static partial class Tests
             var page = main.System;
             Ok(await Until(20, () => page.Services != null && page.Services.Count > 5), "daftar layanan");
             var buttons = Find<Button>(Body(Page.System)).Where(b => b.Content is string).ToList();
-            Ok(buttons.Count == 8 && buttons.All(b => b.IsEnabled), "tombol layanan aktif");
+            Ok(buttons.Count == 8 && buttons.Count(b => b.IsEnabled) == 4, "tombol layanan menunggu pilihan");
             // Layanan yang dipakai aplikasi ini harus ditolak, jadi aman ditekan.
             page.Selected = page.Services.First(s => s.Name == "ssh");
+            Ok(await Until(5, () => buttons.All(b => b.IsEnabled)), "tombol layanan aktif setelah dipilih");
             if (SystemService.ControlsVm("ssh"))
                 await Press(ButtonOn(Page.System, "Stop"));
             Ok(!app.IsBusy && app.StatusText.StartsWith("Layanan ini dipakai"), "Stop pada layanan SSH ditolak");
@@ -873,7 +891,7 @@ static partial class Tests
         async Task SettingsPage()
         {
             await Open(Page.Settings);
-            Ok(main.Settings.Cpus == app.Config.Cpus.ToString() && main.Settings.Memory == app.Config.MemoryMb.ToString(), "setelan terisi");
+            Ok(main.Settings.Cpus == app.Config.Cpus.ToString() && main.Settings.MemoryGb == (app.Config.MemoryMb / 1024.0).ToString("0.##", Lang.Culture), "setelan terisi");
             await Shot("settings.png");
         }
 

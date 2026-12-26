@@ -30,7 +30,7 @@ Di halaman Proyek:
 
 ## Bahasa
 
-Pilih **Indonesia** atau **English** di **Setelan** > **Bahasa**. Pilihannya langsung dipakai dan disimpan, tanpa menekan **Simpan pengaturan**. Selama ada pekerjaan yang berjalan, bahasa tidak bisa diganti.
+Pilih **Indonesia** atau **English** di **Setelan** > **Bahasa**. Bahasa dan pilihan lain di bagian **Umum** langsung dipakai dan disimpan. CPU, RAM, dan akses Docker baru tersimpan setelah menekan **Simpan**. Selama ada pekerjaan yang berjalan, semuanya terkunci.
 
 Pesan `[VM Control]` di terminal memakai bahasa yang sama. Keluaran Docker, log, dan nama container tidak diterjemahkan. Catatan yang sudah tertulis tetap dalam bahasa saat ditulis.
 
@@ -102,7 +102,7 @@ Nyalakan per proyek lewat **⋯** > **Ubah proyek** > **Pengaturan lain**, pilih
 - Nyalakan VM lewat VM Control, bukan `Ubuntu VM.bat`. Penerus port QEMU yang dipakai skrip itu menolak sebagian koneksi bersamaan, sehingga halaman web bisa gagal dimuat.
 - Selama ada proses berjalan, halaman, log, dan terminal tetap bisa dibuka. Yang terkunci hanya tombol yang mengubah sesuatu. **Rincian** di bilah bawah membuka keluarannya, dan **Batal** menghentikannya. Pesan gagal tetap terlihat sampai ditutup atau proses berikutnya dimulai.
 - Tombol X hanya menyembunyikan aplikasi ke system tray. Untuk keluar, klik kanan ikonnya. Docker tetap berjalan.
-- Akses Docker di `127.0.0.1:2375` tidak memakai password: program apa pun di laptop ini bisa memakainya. Matikan di Setelan jika tidak perlu.
+- Akses Docker di `127.0.0.1:2375` tidak memakai password: program apa pun di laptop ini bisa memakainya. Matikan di **Setelan** > **Lanjutan** jika tidak perlu.
 - Pengaturan dan log ada di `%LOCALAPPDATA%\VMControl`.
 
 ## Mengubah aplikasi

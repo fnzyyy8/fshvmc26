@@ -4,33 +4,32 @@
     <StackPanel MaxWidth="720" HorizontalAlignment="Left">
       <Border Style="{DynamicResource Card}" Margin="0,0,0,12">
         <StackPanel>
-        <TextBlock Style="{DynamicResource H}" Text="{v:Text VmCapacity}"/>
-      <StackPanel Orientation="Horizontal">
-        <TextBlock VerticalAlignment="Center" Width="90" Text="{v:Text CpuCount}"/>
-        <TextBox Text="{Binding Cpus, UpdateSourceTrigger=PropertyChanged}" Width="80"/>
-        <TextBlock Text="{Binding CpuHint}" Style="{DynamicResource Hint}" Margin="10,0" VerticalAlignment="Center"/>
-      </StackPanel>
-      <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-        <TextBlock VerticalAlignment="Center" Width="90" Text="{v:Text RamMb}"/>
-        <TextBox Text="{Binding Memory, UpdateSourceTrigger=PropertyChanged}" Width="80"/>
-        <TextBlock Text="{Binding MemoryHint}" Style="{DynamicResource Hint}" Margin="10,0" VerticalAlignment="Center"/>
-      </StackPanel>
-      <TextBlock Style="{DynamicResource Hint}" Margin="0,8,0,0" Text="{v:Text CapacityHint}"/>
+          <TextBlock Style="{DynamicResource H}" Text="{v:Text General}"/>
+          <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+            <TextBlock VerticalAlignment="Center" Width="90" Text="{v:Text LanguageLabel}"/>
+            <ComboBox x:Name="LanguageBox" ItemsSource="{Binding Languages}" SelectedItem="{Binding Language}" IsEnabled="{Binding IsIdle}" DisplayMemberPath="Name" Width="160"/>
+          </StackPanel>
+          <CheckBox IsChecked="{Binding OpenAtLogin}" IsEnabled="{Binding IsIdle}" Content="{v:Text OpenAtLoginLabel}"/>
+          <CheckBox IsChecked="{Binding Notify}" IsEnabled="{Binding IsIdle}" Content="{v:Text NotifyLabel}"/>
+          <CheckBox IsChecked="{Binding DockerCommand}" IsEnabled="{Binding IsIdle}" Content="{v:Text DockerCommandLabel}"/>
+          <TextBlock Text="{Binding DockerWarning}" Visibility="{Binding DockerWarning, Converter={StaticResource ShowText}}" Foreground="{DynamicResource SystemFillColorCriticalBrush}" TextWrapping="Wrap" Margin="0,2,0,0"/>
         </StackPanel>
       </Border>
       <Border Style="{DynamicResource Card}" Margin="0,0,0,12">
         <StackPanel>
-        <TextBlock Style="{DynamicResource H}" Text="{v:Text Application}"/>
-      <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-        <TextBlock VerticalAlignment="Center" Width="90" Text="{v:Text LanguageLabel}"/>
-        <ComboBox x:Name="LanguageBox" ItemsSource="{Binding Languages}" SelectedItem="{Binding Language}" IsEnabled="{Binding IsIdle}" DisplayMemberPath="Name" Width="160"/>
-      </StackPanel>
-      <CheckBox IsChecked="{Binding Notify}" Content="{v:Text NotifyLabel}"/>
-      <CheckBox IsChecked="{Binding DockerTunnel}" Content="{v:Text DockerTunnelLabel}"/>
-      <CheckBox IsChecked="{Binding OpenAtLogin}" Content="{v:Text OpenAtLoginLabel}"/>
-      <CheckBox IsChecked="{Binding DockerCommand}" Content="{v:Text DockerCommandLabel}"/>
-      <TextBlock Text="{Binding DockerWarning}" Foreground="{DynamicResource SystemFillColorCriticalBrush}" TextWrapping="Wrap" Margin="0,2,0,0"/>
-      <ui:Button Command="{Binding SaveCommand}" Style="{DynamicResource Primary}" HorizontalAlignment="Left" Margin="0,8,0,0" Content="{v:Text SaveSettings}"/>
+          <TextBlock Style="{DynamicResource H}" Text="{v:Text Capacity}"/>
+          <StackPanel Orientation="Horizontal">
+            <TextBlock VerticalAlignment="Center" Width="90" Text="{v:Text CpuCount}"/>
+            <TextBox Text="{Binding Cpus, UpdateSourceTrigger=PropertyChanged}" Width="80"/>
+            <TextBlock Text="{Binding CpuHint}" Style="{DynamicResource Hint}" Margin="10,0" VerticalAlignment="Center"/>
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+            <TextBlock VerticalAlignment="Center" Width="90" Text="{v:Text RamGb}"/>
+            <TextBox Text="{Binding MemoryGb, UpdateSourceTrigger=PropertyChanged}" Width="80"/>
+            <TextBlock Text="{Binding MemoryHint}" Style="{DynamicResource Hint}" Margin="10,0" VerticalAlignment="Center"/>
+          </StackPanel>
+          <TextBlock Style="{DynamicResource Hint}" Margin="0,8,0,0" Text="{v:Text CapacityHint}"/>
+          <ui:Button Command="{Binding SaveCapacityCommand}" Style="{DynamicResource Primary}" HorizontalAlignment="Left" Margin="0,8,0,0" Content="{v:Text Save}"/>
         </StackPanel>
       </Border>
       <Border Style="{DynamicResource Card}" Margin="0,0,0,12">
@@ -47,6 +46,13 @@
       </WrapPanel>
         </StackPanel>
       </Border>
+      <Expander Header="{v:Text Advanced}" IsExpanded="{Binding ShowAdvanced}" Margin="0,0,0,12">
+        <StackPanel>
+          <CheckBox IsChecked="{Binding DockerTunnel}" IsEnabled="{Binding IsIdle}" Content="{v:Text DockerTunnelLabel}"/>
+          <TextBlock Style="{DynamicResource Hint}" Text="{v:Text DockerTunnelWarning}"/>
+          <ui:Button Command="{Binding SaveAdvancedCommand}" Style="{DynamicResource Primary}" HorizontalAlignment="Left" Margin="0,8,0,0" Content="{v:Text Save}"/>
+        </StackPanel>
+      </Expander>
     </StackPanel>
   </ScrollViewer>
 </UserControl>

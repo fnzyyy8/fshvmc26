@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -19,22 +20,28 @@ public partial class SettingsViewModel : PageViewModel
     const int MinMemory = 2048, ReservedForWindows = 6144;
     readonly Autostart autostart;
     readonly CliInstaller cli;
+    /// <summary>Pilihan sedang diisi dari keadaan sebenarnya, bukan diubah pengguna.</summary>
+    bool showing;
+    Language shownIn = Lang.Current;
 
     public SettingsViewModel(AppState app, Autostart autostart, CliInstaller cli) : base(app)
     {
         this.autostart = autostart;
         this.cli = cli;
         app.Refreshed += RefreshTexts;
-        LockWhileBusy(SaveCommand, CreateSnapshotCommand, RestoreSnapshotCommand, DeleteSnapshotCommand);
+        LockWhileBusy(SaveCapacityCommand, SaveAdvancedCommand, CreateSnapshotCommand, RestoreSnapshotCommand, DeleteSnapshotCommand);
     }
 
     // Teks, bukan angka: isian yang salah ketik harus bisa ditampilkan dan dijelaskan.
     [ObservableProperty] public partial string Cpus { get; set; }
-    [ObservableProperty] public partial string Memory { get; set; }
+    [ObservableProperty] public partial string MemoryGb { get; set; }
     [ObservableProperty] public partial bool Notify { get; set; }
-    [ObservableProperty] public partial bool DockerTunnel { get; set; }
     [ObservableProperty] public partial bool OpenAtLogin { get; set; }
     [ObservableProperty] public partial bool DockerCommand { get; set; }
+    /// <summary>Berbeda dari pilihan di atasnya: baru berlaku setelah Simpan.</summary>
+    [ObservableProperty] public partial bool DockerTunnel { get; set; }
+    /// <summary>Lanjutan terbuka.</summary>
+    [ObservableProperty] public partial bool ShowAdvanced { get; set; }
     /// <summary>Kosong jika tidak ada docker lain yang mendahului.</summary>
     public string DockerWarning => otherDocker == null ? "" : T.OtherDocker(otherDocker);
     string otherDocker;
@@ -42,12 +49,20 @@ public partial class SettingsViewModel : PageViewModel
     [ObservableProperty] public partial string SelectedSnapshot { get; set; }
     [ObservableProperty] public partial string SnapshotName { get; set; }
 
-    static int MaxMemory => Desktop.MemoryMb - ReservedForWindows;
+    static int MaxMemory => Math.Max(MinMemory, Desktop.MemoryMb - ReservedForWindows);
+    static string Gb(int mb) => (mb / 1024.0).ToString("0.##", Lang.Culture);
+    /// <summary>Dibulatkan ke bawah, supaya batas yang ditampilkan selalu diterima.</summary>
+    static string MaxGb => Gb(MaxMemory / 512 * 512);
     public string CpuHint => T.CpuRange(Environment.ProcessorCount);
-    public string MemoryHint => T.MemoryRange(MinMemory, MaxMemory);
+    public string MemoryHint => T.MemoryRange(Gb(MinMemory), MaxGb);
 
     void RefreshTexts()
     {
+        if (shownIn != Lang.Current)
+        {
+            shownIn = Lang.Current;
+            MemoryGb = MemoryGb?.Replace(shownIn == VmControl.Language.English ? ',' : '.', shownIn == VmControl.Language.English ? '.' : ',');
+        }
         OnPropertyChanged(nameof(Language));
         OnPropertyChanged(nameof(CpuHint));
         OnPropertyChanged(nameof(MemoryHint));
@@ -89,11 +104,9 @@ public partial class SettingsViewModel : PageViewModel
     {
         var c = app.Config;
         Cpus = c.Cpus.ToString();
-        Memory = c.MemoryMb.ToString();
-        Notify = c.Notify;
+        MemoryGb = Gb(c.MemoryMb);
         DockerTunnel = c.DockerTunnel;
-        OpenAtLogin = autostart.Enabled;
-        DockerCommand = cli.Enabled;
+        ShowSwitches();
         otherDocker = cli.FindOther();
         OnPropertyChanged(nameof(DockerWarning));
         try
@@ -103,41 +116,97 @@ public partial class SettingsViewModel : PageViewModel
         catch (Exception e) { app.Log(T.SnapshotsFailed(e.Message)); }
     }
 
+    // ---------- Umum: langsung tersimpan ----------
+
+    void ShowSwitches()
+    {
+        showing = true;
+        Notify = app.Config.Notify;
+        OpenAtLogin = autostart.Enabled;
+        DockerCommand = cli.Enabled;
+        showing = false;
+    }
+
+    partial void OnNotifyChanged(bool value) => Apply(() => Store(c => c.Notify = value, c => c.Notify = !value), T.SettingsNotSaved);
+    partial void OnOpenAtLoginChanged(bool value) => Apply(() => autostart.Enabled = value, T.SettingsNotSaved);
+    partial void OnDockerCommandChanged(bool value) => Apply(() => cli.Enabled = value, T.CommandInstallFailed, value ? T.SavedNewTerminal : T.Saved);
+
+    /// <summary>Menyimpan satu pilihan. Jika gagal, semuanya kembali menampilkan keadaan sebenarnya.</summary>
+    void Apply(Action write, Func<string, string> failed, string saved = null)
+    {
+        if (showing)
+            return;
+        try
+        {
+            if (app.IsBusy)
+                throw new InvalidOperationException(T.WaitForJob);
+            write();
+            app.StatusText = saved ?? T.Saved;
+        }
+        catch (Exception e)
+        {
+            app.StatusText = failed(e.Message);
+            ShowSwitches();
+        }
+    }
+
+    /// <summary>Isi yang gagal ditulis ke file tidak boleh tetap dipakai.</summary>
+    void Store(Action<AppConfig> set, Action<AppConfig> undo)
+    {
+        set(app.Config);
+        try
+        {
+            app.Config.Save();
+        }
+        catch
+        {
+            undo(app.Config);
+            throw;
+        }
+    }
+
+    // ---------- Kapasitas dan Lanjutan: lewat Simpan ----------
+
     [RelayCommand(CanExecute = nameof(IsIdle))]
-    void Save()
+    void SaveCapacity()
     {
         if (!int.TryParse(Cpus, out int cpus) || cpus < 1 || cpus > Environment.ProcessorCount)
         {
             app.StatusText = T.BadCpu(Environment.ProcessorCount);
             return;
         }
-        if (!int.TryParse(Memory, out int memory) || memory < MinMemory || memory > MaxMemory)
+        if (!ReadMemory(out int memory))
         {
-            app.StatusText = T.BadMemory(MinMemory, MaxMemory);
+            app.StatusText = T.BadMemory(Gb(MinMemory), MaxGb);
             return;
         }
-        var c = app.Config;
-        c.Cpus = cpus;
-        c.MemoryMb = memory;
-        c.Notify = Notify;
-        c.DockerTunnel = DockerTunnel;
-        c.Save();
-        autostart.Enabled = OpenAtLogin;
-        app.StatusText = T.Saved;
-        if (DockerCommand == cli.Enabled)
-            return;
-        try
-        {
-            cli.Enabled = DockerCommand;
-            if (DockerCommand)
-                app.StatusText = T.SavedNewTerminal;
-        }
-        catch (Exception e)
-        {
-            DockerCommand = cli.Enabled;
-            app.StatusText = T.CommandInstallFailed(e.Message);
-        }
+        var (oldCpus, oldMemory) = (app.Config.Cpus, app.Config.MemoryMb);
+        Apply(() => Store(c => (c.Cpus, c.MemoryMb) = (cpus, memory), c => (c.Cpus, c.MemoryMb) = (oldCpus, oldMemory)), T.SettingsNotSaved);
     }
+
+    /// <summary>Koma dan titik sama-sama tanda desimal, apa pun bahasanya. Nilai yang tidak diubah tetap persis sama, walaupun tampilannya dibulatkan.</summary>
+    bool ReadMemory(out int mb)
+    {
+        mb = app.Config.MemoryMb;
+        var style = NumberStyles.AllowDecimalPoint | NumberStyles.AllowLeadingWhite | NumberStyles.AllowTrailingWhite;
+        if (!double.TryParse((MemoryGb ?? "").Replace(',', '.'), style, CultureInfo.InvariantCulture, out double gb))
+            return false;
+        if (gb.ToString("0.##", Lang.Culture) == Gb(mb))
+            return true;
+        if (!(gb * 1024 >= MinMemory && gb * 1024 <= MaxMemory))
+            return false;
+        mb = (int)Math.Round(gb * 1024);
+        return true;
+    }
+
+    [RelayCommand(CanExecute = nameof(IsIdle))]
+    void SaveAdvanced()
+    {
+        bool tunnel = DockerTunnel, old = app.Config.DockerTunnel;
+        Apply(() => Store(c => c.DockerTunnel = tunnel, c => c.DockerTunnel = old), T.SettingsNotSaved);
+    }
+
+    // ---------- snapshot ----------
 
     [RelayCommand(CanExecute = nameof(IsIdle))]
     async Task CreateSnapshot()

@@ -167,7 +167,15 @@ static partial class Tests
         // Salinan sebentar buatan Windows (KOMPONEN.IMG.tmp) dilewati; file kita selalu berhuruf kecil.
         Func<string, bool> ours = f => !f.EndsWith(".tmp") || f.Substring(0, f.Length - 4).Any(char.IsLower);
         Func<string[]> files = () => Directory.Exists(cache) ? Directory.GetFiles(cache).Select(Path.GetFileName).Where(ours).ToArray() : new string[0];
-        Action clear = () => { if (Directory.Exists(cache)) Directory.Delete(cache, true); };
+        Action clear = () =>
+        {
+            for (int i = 0; Directory.Exists(cache); i++)
+                try
+                {
+                    Directory.Delete(cache, true);
+                }
+                catch (Exception e) when (i < 50 && (e is IOException || e is UnauthorizedAccessException)) { Thread.Sleep(100); } // salinan sebentar itu masih dipegang Windows
+        };
         var d = new ComponentDownload(new SocketsHttpHandler { UseProxy = false }) { RetryDelay = TimeSpan.FromMilliseconds(10), Stalled = TimeSpan.FromMilliseconds(700) };
         Func<FileServer, string, CancellationToken, Task<string>> get = (s, h, ct) => d.Get(s.Url, h, cache, null, ct);
         Func<Func<Task>, Task<string>> error = async a => { try { await a(); return null; } catch (Exception e) { return e.GetType().Name + ": " + e.Message; } };

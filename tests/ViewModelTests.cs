@@ -62,7 +62,7 @@ static partial class Tests
             c.Projects.Add(new ProjectConfig { Name = "Blog", WindowsDir = dir, VmDir = "/home/dev/blog", Url = "http://127.0.0.1:9000", AutoSync = false });
             var ui = new FakeDialogs();
             var app = new AppState(c, ui);
-            Settings(app, path, dir);
+            Settings(app, dir);
             Edit(c, ui);
             Projects(app, ui);
             Log(app, ui);
@@ -76,32 +76,10 @@ static partial class Tests
         finally { Directory.Delete(dir, true); }
     }
 
-    static void Settings(AppState app, string path, string dir)
+    static void Settings(AppState app, string dir)
     {
-        var regName = @"Software\VMControlTes-" + Guid.NewGuid().ToString("N");
-        using var reg = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(regName);
-        Stream exe = null;
-        var cli = new CliInstaller(Path.Combine(dir, "bin"), reg, () => exe);
-        var s = new SettingsViewModel(app, new Autostart(Path.Combine(dir, "uji.lnk")), cli) { Cpus = "0", Memory = "4096" };
         Ok(Desktop.MemoryMb > 1024, "RAM Windows terbaca: " + Desktop.MemoryMb + " MB");
-        s.SaveCommand.Execute(null);
-        Ok(app.StatusText.StartsWith("Jumlah CPU harus"), "setelan: CPU 0 ditolak");
-        s.Cpus = "1";
-        s.Memory = "abc";
-        s.SaveCommand.Execute(null);
-        Ok(app.StatusText.StartsWith("RAM harus"), "setelan: RAM bukan angka ditolak");
-        s.Memory = "2048";
-        s.Notify = true;
-        s.SaveCommand.Execute(null);
-        Ok(app.StatusText == "Pengaturan disimpan." && AppConfig.Load(path).MemoryMb == 2048, "setelan: tersimpan ke file");
-        s.DockerCommand = true;
-        s.SaveCommand.Execute(null);
-        Ok(!s.DockerCommand && !cli.Enabled && app.StatusText.StartsWith("Perintah docker gagal dipasang."), "setelan: aplikasi tanpa docker.exe dijelaskan");
-        exe = new MemoryStream(new byte[] { 1 });
-        s.DockerCommand = true;
-        s.SaveCommand.Execute(null);
-        Ok(cli.Enabled && app.StatusText.Contains("Buka terminal baru"), "setelan: perintah docker diaktifkan");
-        Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(regName);
+        var s = new SettingsViewModel(app, new Autostart(Path.Combine(dir, "uji.lnk")), ReadOnlyCli(app));
         s.CreateSnapshotCommand.Execute(null);
         Ok(app.StatusText == "Isi nama snapshot dulu.", "setelan: snapshot tanpa nama ditolak");
     }
