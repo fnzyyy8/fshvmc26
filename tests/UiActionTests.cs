@@ -37,6 +37,15 @@ static partial class Tests
             return box.Question;
         }
 
+        /// <summary>Seperti Confirm, untuk perintah di menu ⋯.</summary>
+        async Task<string> ConfirmFrom(string menu, string label, bool yes)
+        {
+            await Task.Delay(300);
+            var question = await Answer(() => ChooseFrom(menu, label), yes);
+            await Until(90, () => !app.IsBusy);
+            return question;
+        }
+
         async Task<string> Confirm(Page page, string label, bool yes)
         {
             await Task.Delay(300);
@@ -90,16 +99,16 @@ static partial class Tests
             Func<string, bool> exists = key => main.Projects.Rows.Any(r => r.Key == key);
             main.Projects.SelectKey("c:" + trial);
             await CopyLog();
-            var asked = await Confirm(Page.Projects, "Hapus", false);
+            var asked = await ConfirmFrom("ContainerMore", "Hapus", false);
             Ok(asked.StartsWith("Hapus container " + trial) && exists("c:" + trial), "Hapus container, dijawab Tidak: tetap ada");
-            await Confirm(Page.Projects, "Hapus", true);
+            await ConfirmFrom("ContainerMore", "Hapus", true);
             Ok(!exists("c:" + trial) && app.StatusText.EndsWith("selesai"), "Hapus container, dijawab Ya: " + app.StatusText);
 
             var project = app.Config.Projects.First(p => p.Name == trial);
             main.Projects.SelectKey(NavRow.KeyOf(project));
-            await Confirm(Page.Projects, "Hapus container", false);
+            await ConfirmFrom("ProjectMore", "Hapus container", false);
             Ok(app.ContainersOf(project).Count == 1, "Hapus container proyek, dijawab Tidak: tetap ada");
-            await Confirm(Page.Projects, "Hapus container", true);
+            await ConfirmFrom("ProjectMore", "Hapus container", true);
             Ok(app.ContainersOf(project).Count == 0 && exists("p:" + trial), "Hapus container proyek, dijawab Ya: container hilang, proyek tetap");
         }
 
@@ -108,7 +117,10 @@ static partial class Tests
         /// <summary>Membuka jendela Tambah/Ubah lewat tombolnya, mengisinya, lalu menekan tombol penutup.</summary>
         async Task Edit(string open, string close, params string[] values)
         {
-            await Press(ButtonOn(Page.Projects, open));
+            if (open == "Tambah")
+                await Press(ButtonOn(Page.Projects, open));
+            else
+                await ChooseFrom("ProjectMore", open);
             Func<ProjectWindow> window = () => Application.Current.Windows.OfType<ProjectWindow>().FirstOrDefault(d => d.IsLoaded);
             Ok(await Until(5, () => window() != null), open + " membuka jendela");
             var d = window();
@@ -128,11 +140,11 @@ static partial class Tests
             Ok(saved() == null, "Tambah lalu Batal: tidak tersimpan");
             await Edit("Tambah", "Simpan", "Name", name, "WindowsDir", dir, "VmDir", "/home/dev/" + name, "Url", "http://127.0.0.1:18799");
             Ok(saved() != null && saved().Url.EndsWith("18799") && main.Projects.SelectedKey == "p:" + name, "Tambah lalu Simpan: tersimpan dan terpilih");
-            await Edit("Ubah", "Simpan", "Url", "http://127.0.0.1:18798");
+            await Edit("Ubah proyek", "Simpan", "Url", "http://127.0.0.1:18798");
             Ok(saved().Url.EndsWith("18798"), "Ubah lalu Simpan: perubahan tersimpan");
-            await Confirm(Page.Projects, "Lepas dari daftar", false);
+            await ConfirmFrom("ProjectMore", "Lepas dari daftar", false);
             Ok(saved() != null, "Lepas dari daftar, dijawab Tidak: tetap ada");
-            await Confirm(Page.Projects, "Lepas dari daftar", true);
+            await ConfirmFrom("ProjectMore", "Lepas dari daftar", true);
             Ok(saved() == null && main.Projects.Rows.All(r => r.Key != "p:" + name), "Lepas dari daftar, dijawab Ya: hilang dari daftar");
         }
 
@@ -152,11 +164,13 @@ static partial class Tests
         }
 
         /// <summary>Menekan tombol terminal, memastikan sesinya muncul di VM, lalu menutup sesi itu saja.</summary>
-        async Task Terminal(Page page, string label, string expected)
+        Task Terminal(Page page, string label, string expected) => Terminal(() => Press(ButtonOn(page, label)), label, expected);
+
+        async Task Terminal(Func<Task> press, string label, string expected)
         {
             var before = await Terminals();
             var windows = SshWindows();
-            await Press(ButtonOn(page, label));
+            await press();
             var opened = new Dictionary<string, string>();
             for (int i = 0; i < 12 && !opened.Values.Any(v => v.Contains(expected)); i++)
             {
@@ -178,7 +192,7 @@ static partial class Tests
             await Terminal(Page.Projects, "Shell", "docker exec -it " + trial);
             main.Projects.SelectKey("p:" + trial);
             await Task.Delay(300);
-            await Terminal(Page.Projects, "Terminal", "bash -l");
+            await Terminal(() => ChooseFrom("ProjectMore", "Terminal"), "Terminal", "bash -l");
             await Open(Page.Vm);
             await Terminal(Page.Vm, "Terminal VM", "-bash");
             await Terminal(Page.Vm, "Terminal root", "root");

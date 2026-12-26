@@ -103,4 +103,13 @@ public static partial class T
     public static string LinesMatch(int shown, int total) => Lang.Text([shown, total]);
     public static string LinesCopied(int count) => Lang.Text([count]);
     public static string ClipboardBusy => Lang.Text();
+    public static string OpenLink => Lang.Text();
+    public static string OpenAddress(string address) => Lang.Text([address]);
+    public static string TurnOnAndRun => Lang.Text();
+    public static string ProjectMenu => Lang.Text();
+    public static string ContainerMenu => Lang.Text();
+    public static string NoContainersTip => Lang.Text();
+    public static string ContainerStoppedTip => Lang.Text();
+    public static string DockerNotReadyShort => Lang.Text();
+    public static string DockerNotReady => Lang.Text();
 }

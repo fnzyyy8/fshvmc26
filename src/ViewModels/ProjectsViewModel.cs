@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -19,11 +20,15 @@ public partial class ProjectsViewModel : PageViewModel
     public ProjectsViewModel(AppState app) : base(app)
     {
         Search = "";
+        Buttons = ProjectButtons.For(true, 0, 0, 0);
+        OpenLinks = new List<WebLink>();
+        EnsureVm = app.EnsureVm;
+        Up = app.Up;
         Log = new LogViewModel(app);
         app.Refreshed += Refresh;
-        app.PropertyChanged += (s, e) => { if (e.PropertyName == nameof(AppState.WindowVisible)) LoadDetail(); };
+        app.PropertyChanged += (s, e) => { if (e.PropertyName == nameof(AppState.WindowVisible)) LoadDetail(); if (e.PropertyName == nameof(AppState.IsIdle)) RefreshTips(); };
         app.Every(5000, () => { if (Showing(UsageTab)) _ = LoadUsage(); });
-        LockWhileBusy(AddCommand, EditSelectedCommand, RemoveCommand, RunComposeCommand, RunContainerCommand, SyncCommand, CopyDependenciesCommand);
+        LockWhileBusy(RunMainCommand, AddCommand, EditSelectedCommand, RemoveCommand, RunComposeCommand, RunContainerCommand, SyncCommand, CopyDependenciesCommand);
         Refresh();
     }
 
@@ -209,6 +214,8 @@ public partial class ProjectsViewModel : PageViewModel
     [ObservableProperty] public partial bool HasDetail { get; set; }
     /// <summary>Port milik pilihan ini. Kosong jika tidak ada yang berjalan.</summary>
     [ObservableProperty] public partial List<PortRow> Ports { get; set; }
+    /// <summary>Port yang tampil di bawah tombol.</summary>
+    [ObservableProperty] public partial List<PortRow> ShownPorts { get; set; }
     [ObservableProperty] public partial int SelectedTab { get; set; }
 
     public LogViewModel Log { get; }
@@ -244,16 +251,26 @@ public partial class ProjectsViewModel : PageViewModel
             running = exists && c.Running;
             Title = SelectedKey.Substring(2);
             Health = exists ? DockerInfo.Of(c) : Health.Off;
-            Subtitle = exists ? c.Status + "  ·  " + c.Image : T.VmNotReadyShort;
+            Subtitle = exists ? c.Status + "  ·  " + c.Image : T.DockerNotReadyShort;
         }
         var ports = !running ? new List<PortRow>() : p != null ? PortsOf(p, app.ContainersOf(p)) : PortsOf(null, new[] { c });
         // Tidak diganti jika sama, supaya teks yang sedang dipilih pengguna tidak hilang.
         if (Ports == null || !Ports.SequenceEqual(ports))
             Ports = ports;
+        // Alamat web proyek sudah punya tombol Buka.
+        var shown = p == null ? ports : ports.Where(x => x.Url == null).ToList();
+        if (ShownPorts == null || !ShownPorts.SequenceEqual(shown))
+            ShownPorts = shown;
+        var links = p == null ? new List<WebLink>() : ports.Where(x => x.Url != null).Select(x => new WebLink(x.Text, x.Url)).ToList();
+        if (!OpenLinks.SequenceEqual(links))
+            OpenLinks = links;
+        var all = p == null ? new List<ContainerInfo>() : app.ContainersOf(p);
+        Buttons = ProjectButtons.For(ssh, all.Count, all.Count(x => x.Running), links.Count);
         HasProject = p != null;
         HasContainer = p == null && SelectedKey != null;
         HasDetail = HasProject || HasContainer;
-        foreach (var command in new IRelayCommand[] { RunComposeCommand, RunContainerCommand, SyncCommand, CopyDependenciesCommand, TerminalCommand, OpenShellCommand })
+        RefreshTips();
+        foreach (var command in new IRelayCommand[] { RunMainCommand, RunComposeCommand, RunContainerCommand, SyncCommand, CopyDependenciesCommand, TerminalCommand, OpenShellCommand })
             command.NotifyCanExecuteChanged();
         // Container menyala lagi setelah restart: sambungkan ulang log-nya.
         if (Showing(LogTab) && !Log.Streaming && ssh && running)
@@ -265,7 +282,7 @@ public partial class ProjectsViewModel : PageViewModel
     string ProjectStatus(ProjectConfig p, int containers, int running, bool? url)
     {
         if (!app.Status.SshOk)
-            return T.VmNotReadyShort;
+            return T.DockerNotReadyShort;
         if (containers == 0)
             return T.NotCreated;
         if (running == 0)
@@ -308,7 +325,7 @@ public partial class ProjectsViewModel : PageViewModel
         var p = Project;
         var c = Container;
         if (!app.Status.SshOk)
-            Log.Clear(() => T.VmNotReady);
+            Log.Clear(() => T.DockerNotReady);
         else if (p != null && app.ContainersOf(p).Count == 0)
             Log.Clear(() => T.NoContainerNoLog);
         else if (p != null)
@@ -336,7 +353,7 @@ public partial class ProjectsViewModel : PageViewModel
             var c = Container;
             try
             {
-                rows = p != null ? ProjectInfo(p) : c == null || !Shell.SafeName(c.Name) ? One(T.Status, T.VmNotReadyShort) : await app.Docker.Inspect(c.Name);
+                rows = p != null ? ProjectInfo(p) : c == null || !Shell.SafeName(c.Name) ? One(T.Status, T.DockerNotReadyShort) : await app.Docker.Inspect(c.Name);
             }
             catch (Exception e) { rows = One(T.ReadFailed, e.Message); }
         } while (key != SelectedKey); // pilihannya diganti saat sedang dibaca
@@ -385,7 +402,7 @@ public partial class ProjectsViewModel : PageViewModel
             if (!app.Status.SshOk || names.Count == 0)
             {
                 rows = null;
-                note = app.Status.SshOk ? T.NothingRunning : T.VmNotReady;
+                note = app.Status.SshOk ? T.NothingRunning : T.DockerNotReady;
                 continue;
             }
             try
@@ -398,6 +415,95 @@ public partial class ProjectsViewModel : PageViewModel
         usageLoading = false;
         Usage = rows;
         UsageNote = note;
+    }
+
+    // ---------- tombol ----------
+
+    [ObservableProperty] public partial ProjectButtons Buttons { get; private set; }
+    /// <summary>Alamat proyek yang bisa dibuka di browser.</summary>
+    [ObservableProperty] public partial List<WebLink> OpenLinks { get; private set; }
+
+    string OneAddress => OpenLinks.Count == 0 ? T.OpenLink : T.OpenAddress(OpenLinks[0].Text);
+    public string MainText => Buttons.Main switch
+    {
+        MainAction.Run => T.Run,
+        MainAction.Open => OneAddress,
+        MainAction.TurnOnAndRun => T.TurnOnAndRun,
+        _ => ""
+    };
+    public string OpenText => OneAddress;
+    public bool ShowMain => HasProject && Buttons.Main != MainAction.None && !(Buttons.Main == MainAction.Open && OpenLinks.Count > 1);
+    public bool ShowOpen => HasProject && Buttons.Open && OpenLinks.Count == 1;
+    /// <summary>Beberapa alamat: satu tombol Buka dengan pilihan.</summary>
+    public bool ShowOpenMenu => HasProject && OpenLinks.Count > 1 && (Buttons.Open || Buttons.Main == MainAction.Open);
+    public bool ShowStart => HasContainer && !running;
+    public bool ShowStop => HasContainer && running;
+
+    // Alasan tombol redup, atau null jika bisa dipakai.
+    public string IdleTip => IsIdle ? null : T.WaitForJob;
+    public string TerminalTip => VmReady() ? null : T.DockerNotReady;
+    public string ReadyTip => TerminalTip ?? IdleTip;
+    public string DownTip => ReadyTip ?? (exists ? null : T.NoContainersTip);
+    public string MainTip => Buttons.Main switch
+    {
+        MainAction.Open => OpenLinks.Count > 0 ? OpenLinks[0].Url : null,
+        MainAction.TurnOnAndRun => IdleTip,
+        _ => ReadyTip
+    };
+    public string DependenciesTip => ReadyTip ?? T.CopyDependenciesTip;
+    public string ShellTip => TerminalTip ?? (running ? null : T.ContainerStoppedTip);
+    public string ContainerRestartTip => ReadyTip ?? (running ? null : T.ContainerStoppedTip);
+
+    void RefreshTips()
+    {
+        foreach (var name in new[] { nameof(MainText), nameof(OpenText), nameof(ShowMain), nameof(ShowOpen), nameof(ShowOpenMenu), nameof(ShowStart), nameof(ShowStop), nameof(IdleTip), nameof(TerminalTip), nameof(ReadyTip), nameof(DownTip), nameof(MainTip), nameof(DependenciesTip), nameof(ShellTip), nameof(ContainerRestartTip) })
+            OnPropertyChanged(name);
+    }
+
+    // Diganti saat diuji.
+    internal Func<Action<string>, CancellationToken, Task> EnsureVm;
+    internal Func<ProjectConfig, ComposeCommand, CancellationToken, Task> Up;
+
+    bool CanRunMain() => Buttons.Main switch
+    {
+        MainAction.Open => OpenLinks.Count > 0,
+        MainAction.Run => CanCompose(ComposeCommand.Up),
+        MainAction.TurnOnAndRun => IsIdle && app.Loaded,
+        _ => false
+    };
+
+    [RelayCommand(CanExecute = nameof(CanRunMain))]
+    async Task RunMain()
+    {
+        if (Buttons.Main == MainAction.Open)
+            OpenLink(OpenLinks[0].Url);
+        else if (Buttons.Main == MainAction.Run)
+            await RunCompose(ComposeCommand.Up);
+        else
+            await TurnOnAndRun();
+    }
+
+    async Task TurnOnAndRun()
+    {
+        var name = Project?.Name;
+        int cancelled = app.Cancelled;
+        try
+        {
+            // Di luar App.Run, karena menyalakan Docker adalah pekerjaan tersendiri.
+            await EnsureVm(s => app.Log(app.StatusText = s), CancellationToken.None);
+        }
+        catch (Exception e)
+        {
+            if (app.Cancelled == cancelled)
+                app.Fail(T.TurningOnDocker, e.Message);
+            return;
+        }
+        while (app.IsBusy) // pekerjaan lain sempat dimulai selama menunggu Docker
+            await Task.Delay(200);
+        // Proyeknya bisa diubah atau dilepas, dan pilihannya bisa pindah, selama menunggu.
+        var p = app.Config.Projects.FirstOrDefault(x => x.Name == name);
+        if (p != null)
+            await Compose(p, ComposeCommand.Up);
     }
 
     // ---------- tindakan proyek ----------
@@ -420,8 +526,13 @@ public partial class ProjectsViewModel : PageViewModel
             return;
         if (command == ComposeCommand.Down && !app.Dialogs.Ask(T.AskDeleteContainers(p.Name)))
             return;
+        await Compose(p, command);
+    }
+
+    async Task Compose(ProjectConfig p, ComposeCommand command)
+    {
         bool up = command == ComposeCommand.Up || command == ComposeCommand.Build;
-        await app.Run(p.Name, ct => up ? app.Up(p, command, ct) : app.Docker.Compose(p, command, app.LogOutput, ct));
+        await app.Run(p.Name, ct => up ? Up(p, command, ct) : app.Docker.Compose(p, command, app.LogOutput, ct));
         // Container bisa dibuat ulang; log lama tidak berlaku lagi.
         if (Showing(LogTab))
             StartLog();

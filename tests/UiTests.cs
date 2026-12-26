@@ -221,6 +221,8 @@ static partial class Tests
                             if (tabs.SelectedIndex != (int)at || chosen.Count != 1)
                                 Ok(false, "menu menandai halaman " + at + ": " + string.Join(", ", chosen));
                             draw(new[] { "proyek", "setelan", "vm", "konsol", "sistem" }[(int)at] + "-" + width + "x" + height + ".png", body, width);
+                            if (at == Page.Projects && width == 1180) // isinya baru ada setelah halamannya digambar
+                                ProjectMenus(main, body, idle, Path.Combine(dir, theme));
                         }
                     }
                     main.SelectedPage = Page.Projects;
@@ -230,6 +232,7 @@ static partial class Tests
                     main.App.ToggleDetailsCommand.Execute(null);
                     idle();
                     draw("sibuk.png", body, 980);
+                    ProjectMenus(main, body, idle, null);
                     main.App.ToggleDetailsCommand.Execute(null);
                     end.SetException(new Exception("service \"toko-db\" didn\u0027t complete successfully: exit 1"));
                     while (!job.IsCompleted)
@@ -238,6 +241,7 @@ static partial class Tests
                     idle();
                     draw("gagal.png", body, 980);
                     main.App.DismissFailureCommand.Execute(null);
+                    ProjectStates(main, p, (name) => { idle(); draw(name, body, 980); });
                     var ask = new AskWindow(VmControl.T.AskDeleteContainers("Toko"));
                     var question = (FrameworkElement)ask.Content;
                     ask.Content = null;
@@ -253,6 +257,87 @@ static partial class Tests
             Ok(cut.Count == 0, "tidak ada tulisan tombol yang terpotong" + string.Concat(cut.Distinct().Select(t => "\n        " + t)));
             Ok(bindings.Text.Length == 0, "jendela dan halaman tergambar, semua binding menemukan datanya " + bindings.Text);
         });
+    }
+
+    /// <summary>Halaman Proyek pada keadaan lain, supaya tombolnya ikut diperiksa muat atau tidak.</summary>
+    static void ProjectStates(MainViewModel main, ProjectConfig p, Action<string> draw)
+    {
+        var status = main.App.Status;
+        p.Url = "http://127.0.0.1:8000";
+        main.App.ShowStatus(S(In("toko", "toko-web", "running"), In("toko", "toko-db", "running")));
+        draw("satu-alamat.png");
+        p.Ports = "8001";
+        main.App.ShowStatus(main.App.Status);
+        draw("dua-alamat.png");
+        main.App.ShowStatus(S(In("toko", "toko-web", "running"), In("toko", "toko-db", "exited")));
+        draw("sebagian.png");
+        main.Projects.SelectKey("c:toko-web");
+        draw("container.png");
+        main.Projects.SelectKey("p:Toko");
+        main.App.ShowStatus(new VmStatus());
+        draw("docker-mati.png");
+        p.Url = p.Ports = "";
+        main.App.ShowStatus(status);
+    }
+
+    static ContextMenu MenuOf(FrameworkElement body, string button)
+    {
+        var b = Descendants(body).OfType<Button>().First(x => x.Name == button);
+        b.ContextMenu.DataContext = b.DataContext; // sama seperti DropDown saat ditekan
+        return b.ContextMenu;
+    }
+
+    /// <summary>Isi menu proyek dan container.</summary>
+    /// <param name="file">Awal nama gambarnya, atau null saat ada pekerjaan berjalan.</param>
+    static void ProjectMenus(MainViewModel main, FrameworkElement body, Action idle, string file)
+    {
+        var menu = MenuOf(body, "ProjectMore");
+        idle();
+        var items = menu.Items.OfType<MenuItem>().ToList();
+        string text(IEnumerable<MenuItem> list) => string.Join(", ", list.Select(i => i.Header));
+        if (file == null)
+        {
+            var open = items.Where(i => i.IsEnabled).ToList();
+            if (text(open) != VmControl.T.Terminal + ", " + VmControl.T.OpenRecovery || items.Any(i => !i.IsEnabled && !VmControl.T.WaitForJob.Equals(i.ToolTip)))
+                Ok(false, "menu proyek saat sibuk: hanya yang membaca yang bisa dipakai, sisanya menyebut alasannya: " + text(open) + " | " + string.Join(", ", items.Select(i => i.ToolTip)));
+            return;
+        }
+        var groups = new List<List<MenuItem>> { new List<MenuItem>() };
+        foreach (var i in menu.Items)
+            if (i is MenuItem m)
+                groups[^1].Add(m);
+            else
+                groups.Add(new List<MenuItem>());
+        var got = string.Join(" | ", groups.Select(text));
+        var want = Lang.Current == Language.Indonesian
+            ? "Terminal, Build ulang, Sinkronkan sekarang, Ubah proyek | Ambil folder dependensi, Buka folder cadangan | Ganti file di VM dengan versi Windows, Hapus container, Lepas dari daftar"
+            : "Terminal, Rebuild, Sync now, Edit project | " + VmControl.T.CopyDependencies + ", " + VmControl.T.OpenRecovery + " | Replace files in the VM with the Windows version, " + VmControl.T.DeleteContainers + ", " + VmControl.T.RemoveFromList;
+        Ok(got == want, "menu proyek: " + got);
+        var red = ((SolidColorBrush)Application.Current.FindResource("SystemFillColorCriticalBrush")).Color;
+        bool isRed(MenuItem i) => i.Foreground is SolidColorBrush b && b.Color == red;
+        Ok(groups[^1].All(isRed) && !groups.SkipLast(1).SelectMany(g => g).Any(isRed), "hanya kelompok terakhir yang merah");
+        Ok(items.All(i => i.IsEnabled && i.Command != null && ToolTipService.GetShowOnDisabled(i)), "semua isi menu proyek bisa dipakai");
+        Picture(menu, file + "menu-proyek.png");
+        main.Projects.SelectKey("c:toko-web");
+        idle();
+        var one = MenuOf(body, "ContainerMore");
+        idle();
+        Ok(text(one.Items.OfType<MenuItem>()) == VmControl.T.Delete && isRed((MenuItem)one.Items[0]), "menu container: " + text(one.Items.OfType<MenuItem>()));
+        main.Projects.SelectKey("p:Toko");
+        idle();
+    }
+
+    static void Picture(FrameworkElement x, string file)
+    {
+        x.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        x.Arrange(new Rect(x.DesiredSize));
+        x.UpdateLayout();
+        var bitmap = new RenderTargetBitmap((int)x.ActualWidth + 40, (int)x.ActualHeight + 40, 96, 96, PixelFormats.Pbgra32);
+        bitmap.Render(x);
+        var png = new PngBitmapEncoder();
+        png.Frames.Add(BitmapFrame.Create(bitmap));
+        using var output = File.Create(file);
+        png.Save(output);
     }
 
     /// <summary>Tanpa yang tersembunyi: ukurannya bisa sisa dari saat terakhir tampil.</summary>
@@ -436,6 +521,29 @@ static partial class Tests
             await Until(60, () => !app.IsBusy);
         }
 
+        /// <summary>Memilih isi menu ⋯ proyek atau container seperti pengguna.</summary>
+        async Task ChooseFrom(string button, string label)
+        {
+            var b = Find<Button>(Body(Page.Projects)).First(x => x.Name == button);
+            Ok(Clickable(b), "menu " + button + " bisa dibuka");
+            await Press(b);
+            var item = b.ContextMenu.Items.OfType<MenuItem>().First(i => label.Equals(i.Header));
+            if (!item.IsEnabled || !b.ContextMenu.IsOpen)
+                Ok(false, label + " di menu bisa dipilih: " + item.ToolTip);
+            ((IInvokeProvider)new MenuItemAutomationPeer(item)).Invoke();
+            b.ContextMenu.IsOpen = false;
+            await Task.Delay(300);
+        }
+
+        async Task ChooseAndWait(string label)
+        {
+            await Task.Delay(300);
+            await ChooseFrom("ProjectMore", label);
+            await Until(60, () => !app.IsBusy);
+        }
+
+        bool Visible(string label) => Find<Button>(Body(Page.Projects)).Any(b => b.IsVisible && label.Equals(b.Content));
+
         async Task Open(Page page)
         {
             main.SelectedPage = page;
@@ -475,7 +583,7 @@ static partial class Tests
             // Port bisa sedang dipegang VM Control milik pengguna; maka yang tampil penjelasannya.
             Func<PortRow, bool> drawn = p => p.Problem != null ? Find<TextBlock>(w).Any(x => x.IsVisible && x.Text == p.Problem)
                 : p.Url != null ? Find<Button>(w).Any(x => x.IsVisible && Equals(x.Content, p.Text)) : Find<TextBox>(w).Any(x => x.IsVisible && x.Text == p.Text);
-            Ok(page.Ports.Count > 0 && await Until(10, () => page.Ports.All(drawn)), "port proyek tampil: " + string.Join(", ", page.Ports.Select(p => p.Problem ?? p.Url ?? p.Text)));
+            Ok(page.Ports.Count > 0 && await Until(10, () => page.ShownPorts.All(drawn)) && (page.OpenLinks.Count == 0 || Find<Button>(Body(Page.Projects)).Any(b => b.IsVisible && b.Content is string t && t.StartsWith("Buka"))), "port proyek tampil: " + string.Join(", ", page.Ports.Select(p => p.Problem ?? p.Url ?? p.Text)));
             await Shot("project-log.png");
 
             var container = containers.First(c => c.Running);
@@ -546,8 +654,8 @@ static partial class Tests
             await PressAndWait(Page.Projects, "Stop");
             Ok(running() == 0, "proyek, Stop: " + app.StatusText);
             await Task.Delay(300);
-            Ok(!ButtonOn(Page.Projects, "Restart").IsEnabled, "Restart terkunci saat proyek berhenti");
-            await PressAndWait(Page.Projects, "Build ulang");
+            Ok(Visible("Jalankan") && !Visible("Restart") && !Visible("Stop"), "proyek berhenti: hanya Jalankan");
+            await ChooseAndWait("Build ulang");
             Ok(running() == 1, "proyek, Build ulang: " + app.StatusText);
             await PressAndWait(Page.Projects, "Restart");
             Ok(running() == 1 && app.StatusText.EndsWith("selesai"), "proyek, Restart: " + app.StatusText);
@@ -561,6 +669,7 @@ static partial class Tests
             Ok(await Until(30, () => log.Total > 0), "log container sementara");
             await PressAndWait(Page.Projects, "Stop");
             Ok(!running() && !log.Streaming && log.Total > 0, "container, Stop: log selesai dan tetap tampil");
+            Ok(Visible("Start") && !Visible("Stop"), "container berhenti: Start menggantikan Stop");
             foreach (var label in new[] { "Start", "Restart" })
             {
                 await PressAndWait(Page.Projects, label);
@@ -661,7 +770,7 @@ static partial class Tests
             var window = Find<Button>(w.Bar).ToHashSet(); // kecilkan, besarkan, tutup: milik jendelanya
             Ok(Find<RadioButton>(w.Menu).All(b => b.IsEnabled), "menu tetap bisa dipakai selama proses berjalan");
             // Yang mengubah sesuatu terkunci di tiap halaman; membaca, terminal, dan pencarian tetap bisa.
-            var reads = new[] { "Terminal", "Shell", "Terminal VM", "Terminal root", "Portainer", "Desktop Ubuntu", "Salin", "Muat ulang", "Buka folder cadangan" };
+            var reads = new[] { "Terminal", "Shell", "Terminal VM", "Terminal root", "Portainer", "Desktop Ubuntu", "Salin", "Muat ulang" };
             for (int i = 0; i < tabs.Items.Count; i++)
             {
                 main.SelectedPage = (Page)i;

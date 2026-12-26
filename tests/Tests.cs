@@ -28,13 +28,17 @@ static partial class Tests
             Languages();
             await ViewModels();
             await ShellSuite();
+            await ProjectPage();
             await Cli();
             await EventGathering();
             await WebPorts();
             await Setup();
         }
         else if (a[0] == "kerangka")
+        {
             await ShellSuite();
+            await ProjectPage();
+        }
         else if (a[0] == "bahasa")
             Languages();
         else if (a[0] == "dua-arah")

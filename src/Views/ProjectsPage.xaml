@@ -87,34 +87,82 @@
         <TextBlock Text="{Binding Title}" FontSize="20" FontWeight="SemiBold"/>
       </StackPanel>
       <TextBlock Text="{Binding Subtitle}" DockPanel.Dock="Top" Style="{DynamicResource Hint}" Margin="22,2,0,10"/>
-      <WrapPanel Visibility="{Binding HasProject, Converter={StaticResource Show}}" DockPanel.Dock="Top" Margin="0,0,0,0">
-        <ui:Button CommandParameter="{x:Static v:ComposeCommand.Up}" Command="{Binding RunComposeCommand}"
-                Style="{DynamicResource Primary}" Margin="0,0,8,8" Icon="{ui:SymbolIcon Play24}" Content="{v:Text Run}"/>
-        <ui:Button CommandParameter="{x:Static v:ComposeCommand.Stop}" Command="{Binding RunComposeCommand}" Margin="0,0,8,8" Icon="{ui:SymbolIcon Stop24}" Content="{v:Text Stop}"/>
-        <ui:Button CommandParameter="{x:Static v:ComposeCommand.Restart}" Command="{Binding RunComposeCommand}" Margin="0,0,8,8" Icon="{ui:SymbolIcon ArrowClockwise24}" Content="{v:Text Restart}"/>
-        <ui:Button CommandParameter="{x:Static v:ComposeCommand.Build}" Command="{Binding RunComposeCommand}" Margin="0,0,8,8" Content="{v:Text Rebuild}"/>
-        <ui:Button CommandParameter="{StaticResource False}" Command="{Binding SyncCommand}" Margin="0,0,8,8" Content="{v:Text SyncNow}"/>
-        <ui:Button CommandParameter="{StaticResource True}" Command="{Binding SyncCommand}" Margin="0,0,8,8" Content="{v:Text OverwriteVm}"/>
-        <ui:Button Command="{Binding TerminalCommand}" Margin="0,0,8,8" Icon="{ui:SymbolIcon WindowConsole20}" Content="{v:Text Terminal}"/>
-        <ui:Button Command="{Binding CopyDependenciesCommand}" Margin="0,0,8,8"
-                ToolTip="{v:Text CopyDependenciesTip}" Content="{v:Text CopyDependencies}"/>
-        <ui:Button Command="{Binding OpenRecoveryCommand}" Margin="0,0,8,8"
-                ToolTip="{v:Text OpenRecoveryTip}" Content="{v:Text OpenRecovery}"/>
-        <ui:Button Command="{Binding EditSelectedCommand}" Margin="0,0,8,8" Content="{v:Text Edit}"/>
-        <ui:Button CommandParameter="{x:Static v:ComposeCommand.Down}" Command="{Binding RunComposeCommand}"
-                Style="{DynamicResource Danger}" Margin="0,0,8,8" Content="{v:Text DeleteContainers}"/>
-        <ui:Button Command="{Binding RemoveCommand}" Style="{DynamicResource Danger}" Margin="0,0,8,8" Content="{v:Text RemoveFromList}"/>
+      <WrapPanel Visibility="{Binding HasProject, Converter={StaticResource Show}}" DockPanel.Dock="Top">
+        <ui:Button Command="{Binding RunMainCommand}" Visibility="{Binding ShowMain, Converter={StaticResource Show}}" Margin="0,0,8,8" Content="{Binding MainText}" ToolTip="{Binding MainTip}">
+          <ui:Button.Style>
+            <Style TargetType="ui:Button" BasedOn="{StaticResource Primary}">
+              <Setter Property="Icon" Value="{ui:SymbolIcon Play24}"/>
+              <Style.Triggers>
+                <DataTrigger Binding="{Binding Buttons.Main}" Value="{x:Static v:MainAction.Open}">
+                  <Setter Property="Icon" Value="{ui:SymbolIcon Open24}"/>
+                </DataTrigger>
+              </Style.Triggers>
+            </Style>
+          </ui:Button.Style>
+        </ui:Button>
+        <ui:Button Margin="0,0,8,8" Command="{Binding OpenLinkCommand}" CommandParameter="{Binding OpenLinks[0].Url, FallbackValue={x:Null}}" Visibility="{Binding ShowOpen, Converter={StaticResource Show}}" Icon="{ui:SymbolIcon Open24}" Content="{Binding OpenText}"/>
+        <ui:DropDownButton x:Name="OpenMenu" v:DropDown.On="True" Visibility="{Binding ShowOpenMenu, Converter={StaticResource Show}}" Margin="0,0,8,8" Icon="{ui:SymbolIcon Open24}" Content="{v:Text OpenLink}">
+          <!-- Template-nya tidak mengenal Appearance. -->
+          <ui:DropDownButton.Style>
+            <Style TargetType="ui:DropDownButton" BasedOn="{StaticResource {x:Type ui:DropDownButton}}">
+              <Style.Triggers>
+                <DataTrigger Binding="{Binding Buttons.Main}" Value="{x:Static v:MainAction.Open}">
+                  <Setter Property="Background" Value="{DynamicResource AccentButtonBackground}"/>
+                  <Setter Property="Foreground" Value="{DynamicResource AccentButtonForeground}"/>
+                  <Setter Property="MouseOverBackground" Value="{DynamicResource AccentButtonBackgroundPointerOver}"/>
+                  <Setter Property="PressedBackground" Value="{DynamicResource AccentButtonBackgroundPressed}"/>
+                  <Setter Property="PressedForeground" Value="{DynamicResource AccentButtonForegroundPressed}"/>
+                </DataTrigger>
+              </Style.Triggers>
+            </Style>
+          </ui:DropDownButton.Style>
+          <ui:DropDownButton.ContextMenu>
+            <ContextMenu ItemsSource="{Binding OpenLinks}">
+              <ContextMenu.ItemContainerStyle>
+                <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+                  <Setter Property="Header" Value="{Binding Text}"/>
+                  <Setter Property="ToolTip" Value="{Binding Url}"/>
+                  <Setter Property="CommandParameter" Value="{Binding Url}"/>
+                  <Setter Property="Command" Value="{Binding DataContext.OpenLinkCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
+                </Style>
+              </ContextMenu.ItemContainerStyle>
+            </ContextMenu>
+          </ui:DropDownButton.ContextMenu>
+        </ui:DropDownButton>
+        <ui:Button Margin="0,0,8,8" CommandParameter="{x:Static v:ComposeCommand.Stop}" Command="{Binding RunComposeCommand}" Visibility="{Binding Buttons.Stop, Converter={StaticResource Show}}" ToolTip="{Binding ReadyTip}" Icon="{ui:SymbolIcon Stop24}" Content="{v:Text Stop}"/>
+        <ui:Button Margin="0,0,8,8" CommandParameter="{x:Static v:ComposeCommand.Restart}" Command="{Binding RunComposeCommand}" Visibility="{Binding Buttons.Restart, Converter={StaticResource Show}}" ToolTip="{Binding ReadyTip}" Icon="{ui:SymbolIcon ArrowClockwise24}" Content="{v:Text Restart}"/>
+        <ui:Button x:Name="ProjectMore" v:DropDown.On="True" Margin="0,0,0,8" Icon="{ui:SymbolIcon MoreHorizontal24}" ToolTip="{v:Text ProjectMenu}" AutomationProperties.Name="{v:Text ProjectMenu}">
+          <ui:Button.ContextMenu>
+            <ContextMenu>
+              <MenuItem Header="{v:Text Terminal}" Command="{Binding TerminalCommand}" ToolTip="{Binding TerminalTip}" Style="{DynamicResource MenuCommand}"/>
+              <MenuItem Header="{v:Text Rebuild}" CommandParameter="{x:Static v:ComposeCommand.Build}" Command="{Binding RunComposeCommand}" ToolTip="{Binding ReadyTip}" Style="{DynamicResource MenuCommand}"/>
+              <MenuItem Header="{v:Text SyncNow}" CommandParameter="{StaticResource False}" Command="{Binding SyncCommand}" ToolTip="{Binding ReadyTip}" Style="{DynamicResource MenuCommand}"/>
+              <MenuItem Header="{v:Text Edit}" Command="{Binding EditSelectedCommand}" ToolTip="{Binding IdleTip}" Style="{DynamicResource MenuCommand}"/>
+              <Separator/>
+              <MenuItem Header="{v:Text CopyDependencies}" Command="{Binding CopyDependenciesCommand}" ToolTip="{Binding DependenciesTip}" Style="{DynamicResource MenuCommand}"/>
+              <MenuItem Header="{v:Text OpenRecovery}" Command="{Binding OpenRecoveryCommand}" ToolTip="{v:Text OpenRecoveryTip}" Style="{DynamicResource MenuCommand}"/>
+              <Separator/>
+              <MenuItem Header="{v:Text OverwriteVm}" CommandParameter="{StaticResource True}" Command="{Binding SyncCommand}" ToolTip="{Binding ReadyTip}" Style="{DynamicResource MenuDanger}"/>
+              <MenuItem Header="{v:Text DeleteContainers}" CommandParameter="{x:Static v:ComposeCommand.Down}" Command="{Binding RunComposeCommand}" ToolTip="{Binding DownTip}" Style="{DynamicResource MenuDanger}"/>
+              <MenuItem Header="{v:Text RemoveFromList}" Command="{Binding RemoveCommand}" ToolTip="{Binding IdleTip}" Style="{DynamicResource MenuDanger}"/>
+            </ContextMenu>
+          </ui:Button.ContextMenu>
+        </ui:Button>
       </WrapPanel>
-      <WrapPanel Visibility="{Binding HasContainer, Converter={StaticResource Show}}" DockPanel.Dock="Top" Margin="0,0,0,8">
-        <ui:Button CommandParameter="{x:Static v:ContainerCommand.Start}" Command="{Binding RunContainerCommand}"
-                Style="{DynamicResource Primary}" Icon="{ui:SymbolIcon Play24}" Content="{v:Text Start}"/>
-        <ui:Button CommandParameter="{x:Static v:ContainerCommand.Stop}" Command="{Binding RunContainerCommand}" Icon="{ui:SymbolIcon Stop24}" Content="{v:Text Stop}"/>
-        <ui:Button CommandParameter="{x:Static v:ContainerCommand.Restart}" Command="{Binding RunContainerCommand}" Icon="{ui:SymbolIcon ArrowClockwise24}" Content="{v:Text Restart}"/>
-        <ui:Button Command="{Binding OpenShellCommand}" Content="{v:Text Shell}"/>
-        <ui:Button CommandParameter="{x:Static v:ContainerCommand.Remove}" Command="{Binding RunContainerCommand}"
-                Style="{DynamicResource Danger}" Content="{v:Text Delete}"/>
+      <WrapPanel Visibility="{Binding HasContainer, Converter={StaticResource Show}}" DockPanel.Dock="Top">
+        <ui:Button Margin="0,0,8,8" CommandParameter="{x:Static v:ContainerCommand.Start}" Command="{Binding RunContainerCommand}" Visibility="{Binding ShowStart, Converter={StaticResource Show}}" ToolTip="{Binding ReadyTip}" Style="{DynamicResource Primary}" Icon="{ui:SymbolIcon Play24}" Content="{v:Text Start}"/>
+        <ui:Button Margin="0,0,8,8" CommandParameter="{x:Static v:ContainerCommand.Stop}" Command="{Binding RunContainerCommand}" Visibility="{Binding ShowStop, Converter={StaticResource Show}}" ToolTip="{Binding ReadyTip}" Icon="{ui:SymbolIcon Stop24}" Content="{v:Text Stop}"/>
+        <ui:Button Margin="0,0,8,8" CommandParameter="{x:Static v:ContainerCommand.Restart}" Command="{Binding RunContainerCommand}" ToolTip="{Binding ContainerRestartTip}" Icon="{ui:SymbolIcon ArrowClockwise24}" Content="{v:Text Restart}"/>
+        <ui:Button Margin="0,0,8,8" Command="{Binding OpenShellCommand}" ToolTip="{Binding ShellTip}" Icon="{ui:SymbolIcon WindowConsole20}" Content="{v:Text Shell}"/>
+        <ui:Button x:Name="ContainerMore" v:DropDown.On="True" Margin="0,0,0,8" Icon="{ui:SymbolIcon MoreHorizontal24}" ToolTip="{v:Text ContainerMenu}" AutomationProperties.Name="{v:Text ContainerMenu}">
+          <ui:Button.ContextMenu>
+            <ContextMenu>
+              <MenuItem Header="{v:Text Delete}" CommandParameter="{x:Static v:ContainerCommand.Remove}" Command="{Binding RunContainerCommand}" ToolTip="{Binding DownTip}" Style="{DynamicResource MenuDanger}"/>
+            </ContextMenu>
+          </ui:Button.ContextMenu>
+        </ui:Button>
       </WrapPanel>
-      <ItemsControl ItemsSource="{Binding Ports}" DockPanel.Dock="Top" Focusable="False">
+      <ItemsControl ItemsSource="{Binding ShownPorts}" DockPanel.Dock="Top" Focusable="False">
         <ItemsControl.ItemsPanel>
           <ItemsPanelTemplate>
             <WrapPanel/>

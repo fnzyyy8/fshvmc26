@@ -165,7 +165,7 @@ static partial class Tests
 
     static async Task ReadWhileBusy(AppState app, MainViewModel main)
     {
-        var status = S(In("toko", "toko-web", "running"), In("buku", "buku-app", "running"));
+        var status = S(In("toko", "toko-web", "running"), In("toko", "toko-db", "exited"), In("buku", "buku-app", "running")); // toko sebagian berjalan, supaya Jalankan tampil
         status.Urls["BUKU"] = false; // supaya tombol Lihat juga ikut diperiksa
         app.ShowStatus(status);
         app.WindowVisible = true;

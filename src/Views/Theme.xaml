@@ -13,6 +13,14 @@
   <s:Boolean x:Key="False">False</s:Boolean>
   <Style x:Key="Secondary" TargetType="ui:Button" BasedOn="{StaticResource DefaultUiButtonStyle}">
     <Setter Property="Margin" Value="0,0,8,0"/>
+    <!-- Tombol redup menyebut alasannya. -->
+    <Setter Property="ToolTipService.ShowOnDisabled" Value="True"/>
+  </Style>
+  <Style x:Key="MenuCommand" TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+    <Setter Property="ToolTipService.ShowOnDisabled" Value="True"/>
+  </Style>
+  <Style x:Key="MenuDanger" TargetType="MenuItem" BasedOn="{StaticResource MenuCommand}">
+    <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}"/>
   </Style>
   <Style TargetType="ui:Button" BasedOn="{StaticResource Secondary}"/>
   <Style x:Key="Primary" TargetType="ui:Button" BasedOn="{StaticResource Secondary}">

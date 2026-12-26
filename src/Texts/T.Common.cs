@@ -18,7 +18,6 @@ public static partial class T
     public static string Yes => Lang.Text();
     public static string No => Lang.Text();
     public static string Run => Lang.Text();
-    public static string VmNotReadyShort => Lang.Text();
     public static string VmNotReady => Lang.Text();
     public static string WaitForJob => Lang.Text();
     public static string AndMore(string names, int count) => Lang.Text([names, count]);

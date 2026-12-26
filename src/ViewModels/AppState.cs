@@ -333,6 +333,20 @@ public partial class AppState : ObservableObject
 
     /// <summary>Pesan kegagalan terakhir. Tetap ada sampai ditutup atau pekerjaan berikutnya dimulai. Kosong jika tidak ada.</summary>
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasDetails), nameof(DetailsVisible), nameof(BarText))] public partial string Failure { get; private set; }
+    /// <summary>Kegagalan di luar pekerjaan. Pesan dari pekerjaannya sendiri, yang lebih rinci, tidak ditimpa.</summary>
+    public void Fail(string name, string message)
+    {
+        if (Failure.Length > 0)
+            return;
+        Failure = T.JobFailed(name, message);
+        StatusText = FirstLine(Failure);
+        Log(Failure);
+        if (!WindowVisible)
+            Notify(Failure);
+    }
+
+    /// <summary>Jumlah pekerjaan yang dibatalkan sejak aplikasi dibuka.</summary>
+    public int Cancelled { get; private set; }
     static string FirstLine(string text) => text.Split('\n')[0];
 
     [RelayCommand]
@@ -394,6 +408,8 @@ public partial class AppState : ObservableObject
             await Refresh(false);
         }
         catch (Exception e) { Log(T.StatusFailed(e.Message)); }
+        if (cancel.IsCancellationRequested)
+            Cancelled++;
         IsBusy = false;
         CanCancel = false;
         StatusText = FirstLine(end);

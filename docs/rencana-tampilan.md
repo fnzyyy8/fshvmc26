@@ -287,7 +287,7 @@ Ok(ProjectButtons.For(true, 2, 2, 0) == new ProjectButtons(MainAction.None, fals
 ```
 
 - [ ] **Step 2: Tes yang gagal:** `TurnOnAndRun` memanggil `AppState.EnsureVm` lalu `Up`, sekali masing-masing, dan tidak menjalankan proyek lain yang bertanda jalankan otomatis. Jika menyalakan gagal, `Up` tidak dipanggil dan `Failure` terisi. `EnsureVm` dipanggil sebelum `App.Run`, karena ia menjalankan `App.Run` sendiri.
-- [ ] **Step 3: Tes `gambar`:** menu ⋯ proyek memuat tepat sepuluh perintah dalam tiga kelompok sesuai bagian 5 rancangan. Tiga yang berisiko ada di kelompok terakhir dengan gaya merah: **Ganti file di VM dengan versi Windows**, **Hapus container**, **Lepas dari daftar**.
+- [ ] **Step 3: Tes `gambar`:** menu ⋯ proyek memuat tepat sembilan perintah dalam tiga kelompok sesuai bagian 5 rancangan. Tiga yang berisiko ada di kelompok terakhir dengan gaya merah: **Ganti file di VM dengan versi Windows**, **Hapus container**, **Lepas dari daftar**.
 - [ ] **Step 4: Implementasikan.** Satu alamat web memakai tombol **Buka localhost:PORT**; lebih dari satu memakai `ui:DropDownButton`. Container memakai Start atau Stop sesuai keadaan, Restart, Shell, dan **Hapus** di menu ⋯. Tooltip tombol redup tampil lewat `ToolTipService.ShowOnDisabled`.
 - [ ] **Step 5:** Unit, Gambar, dan Aplikasi lulus. Commit: `Tampilkan tombol proyek sesuai keadaannya`
 
