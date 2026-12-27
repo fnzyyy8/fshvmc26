@@ -105,7 +105,19 @@ static partial class Tests
             Ok(up.EndsWith("HALO"), "docker compose up -d berjalan: " + up.Replace("\n", " | "));
 
             Ok(await qemu.Stop(_ => { }), "VM dimatikan dengan rapi");
+            c.StartAtLogin = true;
+            await app.Refresh(false);
+            var main = new MainViewModel(app, new Autostart(Path.Combine(dir, "uji.lnk")));
+            var login = main.StartAtLogin();
+            var boot = Stopwatch.StartNew();
+            var said = new System.Collections.Generic.List<string>();
+            await app.EnsureVm(said.Add, default);
+            Ok(app.Status.DockerOk && said[0] == VmControl.T.WaitingVmReady, "masuk Windows: perintah docker yang diketik saat booting menunggu " + (int)boot.Elapsed.TotalSeconds + " detik, lalu berjalan: " + string.Join(" ", said));
+            await login;
+            Ok((await run("sudo touch /tetap-ada; sync; docker ps -q | wc -l")) == "1", "container yang berjalan sebelum VM dimatikan ikut kembali");
+            await qemu.ForceStop();
             await qemu.Start(_ => { });
+            Ok((await run("ls /tetap-ada")) == "/tetap-ada", "VM dimatikan paksa saat container berjalan: menyala lagi dan datanya masih ada");
             Ok(!File.Exists(qemu.SeedIso) && !qemu.QemuArgs().Contains("cdrom"), "booting berikutnya tanpa ISO, dan ISO-nya sudah dihapus");
             string again = "";
             for (int i = 0; i < 30 && !again.EndsWith("HALO"); i++)

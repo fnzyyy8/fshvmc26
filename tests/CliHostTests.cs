@@ -133,6 +133,23 @@ static partial class Tests
             }
             catch (InvalidOperationException) { failed = true; }
             Ok(failed && fake.HasExited == false, "dibatalkan tanpa mematikan VM");
+
+            // Masuk Windows: Docker dinyalakan di latar, dan perintah yang diketik saat itu menunggu.
+            var main = new MainViewModel(app, new Autostart(Path.Combine(root, "uji.lnk")));
+            c.StartAtLogin = false;
+            await main.StartAtLogin();
+            Ok(!app.IsBusy && app.Power == PowerPhase.None, "tidak dipilih: Docker tidak dinyalakan saat masuk Windows");
+            c.StartAtLogin = true;
+            said.Clear();
+            var start = main.StartAtLogin();
+            Ok(app.Power == PowerPhase.Starting, "masuk Windows: Docker langsung ditandai sedang dinyalakan");
+            var typed = app.EnsureVm(said.Add, default);
+            Ok(await Eventually(() => app.IsBusy && said.Count == 1) && !typed.IsCompleted && said[0] == VmControl.T.WaitingVmReady, "perintah docker yang diketik saat booting menunggu: " + string.Join(" ", said));
+            app.CancelCommand.Execute(null);
+            await start;
+            app.ShowStatus(S());
+            await typed.WaitAsync(TimeSpan.FromSeconds(5));
+            Ok(typed.IsCompletedSuccessfully && said.Count == 1, "dan berjalan begitu Docker siap");
         }
         finally
         {

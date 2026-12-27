@@ -18,6 +18,8 @@ public static class Desktop
 /// <summary>Shortcut di folder Startup: aplikasi terbuka di system tray saat masuk Windows.</summary>
 public class Autostart
 {
+    /// <summary>Membedakan masuk Windows dari docker.exe, yang juga membuka aplikasi dengan --tray.</summary>
+    public const string LoginArgument = "--login";
     readonly string link;
     public Autostart(string link) { this.link = link; }
     public Autostart() : this(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Startup), "VM Control.lnk")) { }
@@ -51,11 +53,17 @@ public class Autostart
                 File.Delete(link);
                 return;
             }
-            dynamic sh = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
-            var l = sh.CreateShortcut(link);
-            l.TargetPath = Environment.ProcessPath;
-            l.Arguments = "--tray";
-            l.Save();
+            Install();
         }
+    }
+
+    /// <summary>Menulis ulang shortcut yang sudah ada: buatan versi lama belum memuat LoginArgument.</summary>
+    public void Install()
+    {
+        dynamic sh = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
+        var l = sh.CreateShortcut(link);
+        l.TargetPath = Environment.ProcessPath;
+        l.Arguments = "--tray " + LoginArgument;
+        l.Save();
     }
 }

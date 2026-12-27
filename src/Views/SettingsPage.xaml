@@ -10,6 +10,7 @@
             <ComboBox x:Name="LanguageBox" ItemsSource="{Binding Languages}" SelectedItem="{Binding Language}" IsEnabled="{Binding IsIdle}" DisplayMemberPath="Name" Width="160"/>
           </StackPanel>
           <CheckBox IsChecked="{Binding OpenAtLogin}" IsEnabled="{Binding IsIdle}" Content="{v:Text OpenAtLoginLabel}"/>
+          <CheckBox IsChecked="{Binding StartDocker}" IsEnabled="{Binding IsIdle}" Content="{v:Text StartDockerAtLoginLabel}" ToolTip="{v:Text StartDockerAtLoginHint}"/>
           <CheckBox IsChecked="{Binding Notify}" IsEnabled="{Binding IsIdle}" Content="{v:Text NotifyLabel}"/>
           <CheckBox IsChecked="{Binding DockerCommand}" IsEnabled="{Binding IsIdle}" Content="{v:Text DockerCommandLabel}"/>
           <TextBlock Text="{Binding DockerWarning}" Visibility="{Binding DockerWarning, Converter={StaticResource ShowText}}" Foreground="{DynamicResource SystemFillColorCriticalBrush}" TextWrapping="Wrap" Margin="0,2,0,0"/>

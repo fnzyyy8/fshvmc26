@@ -64,6 +64,9 @@ public partial class SetupViewModel : PageViewModel
     /// <summary>Pilihan bahasa di halaman ini sama dengan yang ada di Setelan.</summary>
     public SettingsViewModel Settings { get; init; }
 
+    /// <summary>Tercentang sejak awal, tetapi baru dipasang saat Selesai ditekan.</summary>
+    [ObservableProperty] public partial bool StartDocker { get; set; } = true;
+
     [ObservableProperty, NotifyPropertyChangedFor(nameof(IsFresh), nameof(IsRunning), nameof(IsUnfinished), nameof(IsDone), nameof(ShowRows), nameof(ShowRun), nameof(RunText), nameof(MissingDisk)), NotifyCanExecuteChangedFor(nameof(RunCommand))]
     public partial SetupState State { get; private set; }
     public List<SetupRow> Rows { get; }
@@ -224,5 +227,10 @@ public partial class SetupViewModel : PageViewModel
     void OpenGuide() => GuideAsked?.Invoke();
 
     [RelayCommand]
-    void Finish() => Finished?.Invoke();
+    void Finish()
+    {
+        if (StartDocker && Settings != null)
+            Settings.StartDocker = true;
+        Finished?.Invoke();
+    }
 }

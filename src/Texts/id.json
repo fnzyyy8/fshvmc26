@@ -571,5 +571,7 @@
   "ReportNotSaved": "Laporan gagal disimpan. {0} Coba pilih folder lain.",
   "ReportSummary": "Versi VM Control: {0}\nWindows: {1}\nLaptop: {2} CPU, RAM {3} MB\nVM: {4} CPU, RAM {5} MB\nProyek terdaftar: {6}\nStatus: {7}",
   "GuideHelpReportTitle": "Masalahnya belum selesai",
-  "GuideHelpReport": "Tekan {0} di kiri bawah halaman ini, lalu kirim filenya ke orang yang membantu Anda. Daftar isinya ditampilkan sebelum disimpan, dan VM Control tidak mengirimnya ke mana pun."
+  "GuideHelpReport": "Tekan {0} di kiri bawah halaman ini, lalu kirim filenya ke orang yang membantu Anda. Daftar isinya ditampilkan sebelum disimpan, dan VM Control tidak mengirimnya ke mana pun.",
+  "StartDockerAtLoginLabel": "Nyalakan Docker saat masuk Windows",
+  "StartDockerAtLoginHint": "Perintah docker pertama tidak perlu menunggu sekitar satu menit. Docker memakai RAM sejak laptop dinyalakan."
 }

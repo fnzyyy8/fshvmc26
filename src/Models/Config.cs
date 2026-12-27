@@ -131,6 +131,8 @@ public class AppConfig
     public bool Notify { get; set; }
     /// <summary>VM ini punya Portainer dan desktop Ubuntu. Tidak ada di VM hasil penyiapan otomatis; setelan lama tanpa isian ini berarti ada.</summary>
     public bool Extras { get; set; }
+    /// <summary>Hanya berlaku jika aplikasi dibuka saat masuk Windows.</summary>
+    public bool StartAtLogin { get; set; }
     /// <summary>"id" atau "en". Dibaca juga oleh docker.exe.</summary>
     public string Language { get; set; }
     public List<ProjectConfig> Projects { get; set; }
@@ -160,8 +162,8 @@ public class AppConfig
         Projects = new List<ProjectConfig>();
     }
 
-    /// <summary>Setelan aplikasi yang baru dipasang: tanpa port Docker yang terbuka tanpa password, dan tanpa layanan tambahan di VM.</summary>
-    static AppConfig New() => new AppConfig { DockerTunnel = false, Extras = false };
+    /// <summary>Setelan aplikasi yang baru dipasang: tanpa port Docker yang terbuka tanpa password, dan tanpa layanan tambahan di VM. Booting memakan sekitar satu menit (uji 0A), jadi Docker menyala bersama Windows.</summary>
+    static AppConfig New() => new AppConfig { DockerTunnel = false, Extras = false, StartAtLogin = true };
 
     public static string DefaultPath() => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VMControl", "config.json");
 

@@ -14,7 +14,7 @@ static partial class Tests
         {
             var path = Path.Combine(dir, "baru", "config.json");
             var c = AppConfig.Load(path);
-            Ok(c.Projects.Count == 0 && !c.DockerTunnel && !c.Extras && !File.Exists(path), "aplikasi baru: tanpa proyek, akses Docker tertutup, tanpa layanan tambahan");
+            Ok(c.Projects.Count == 0 && !c.DockerTunnel && !c.Extras && c.StartAtLogin && !File.Exists(path), "aplikasi baru: tanpa proyek, akses Docker tertutup, tanpa layanan tambahan");
             c.Save();
             c = AppConfig.Load(path);
             Ok(!c.DockerTunnel && !c.Extras && c.Projects.Count == 0, "aplikasi baru: tetap begitu setelah disimpan dan dibuka lagi");
@@ -29,7 +29,7 @@ static partial class Tests
             {
                 var o = AppConfig.Load(old);
                 var p = o.Projects.Single();
-                Ok(o.Extras && o.DockerTunnel && p.Exclude == ProjectConfig.DefaultExclude && p.FirstCopyOnly == "/storage" && !p.UseGitIgnore && !p.NewVmDir && p.AutoSync, "setelan lama terbaca tanpa perubahan" + (i == 0 ? "" : ", juga setelah disimpan"));
+                Ok(o.Extras && o.DockerTunnel && !o.StartAtLogin && p.Exclude == ProjectConfig.DefaultExclude && p.FirstCopyOnly == "/storage" && !p.UseGitIgnore && !p.NewVmDir && p.AutoSync, "setelan lama terbaca tanpa perubahan" + (i == 0 ? "" : ", juga setelah disimpan"));
                 o.Save();
             }
 

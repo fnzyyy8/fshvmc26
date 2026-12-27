@@ -152,7 +152,9 @@ static partial class Tests
         Ok(told, "tombol layanan yang tidak ada langsung hilang");
         app.ShowStatus(S());
         Ok(main.Head.State == DockerState.Ready, "judulnya sudah status Docker yang biasa");
+        Ok(main.Setup.StartDocker && !main.Settings.OpenAtLogin && !File.Exists(Path.Combine(dir, "uji.lnk")), "pilihan menyalakan Docker tercentang, tetapi belum dipasang sebelum Selesai");
         main.Setup.FinishCommand.Execute(null);
+        Ok(main.Settings.StartDocker && LinkArguments(Path.Combine(dir, "uji.lnk")) == "--tray --login", "Selesai memasang pilihannya");
         Ok(!main.SetupMode && main.Setup == null && main.SelectedPage == Page.Projects && main.StopCommand.CanExecute(null), "Selesai membuka Proyek tanpa membuka ulang aplikasi");
         var again = new MainViewModel(app, new Autostart(Path.Combine(dir, "uji.lnk")));
         Ok(again.Setup == null && !again.SetupMode && again.SelectedPage == Page.Projects, "VM sudah ada: halaman Siapkan tidak pernah dibuat");

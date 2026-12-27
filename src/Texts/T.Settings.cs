@@ -42,4 +42,6 @@ public static partial class T
     public static string UpdateHint => Lang.Text();
     public static string OpenReleases => Lang.Text();
     public static string PageNotOpened(string url, string message) => Lang.Text([url, message]);
+    public static string StartDockerAtLoginLabel => Lang.Text();
+    public static string StartDockerAtLoginHint => Lang.Text();
 }

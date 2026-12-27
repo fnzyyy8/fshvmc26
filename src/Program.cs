@@ -41,7 +41,7 @@ static class Program
             try
             {
                 var app = CreateApplication();
-                var parts = Open(app, AppConfig.Load(path), args.Contains("--tray"));
+                var parts = Open(app, AppConfig.Load(path), args.Contains("--tray"), args.Contains(Autostart.LoginArgument));
                 ThreadPool.RegisterWaitForSingleObject(show, (o, t) => app.Dispatcher.BeginInvoke(new Action(parts.Window.Open)), null, -1, false);
                 app.Run();
                 GC.KeepAlive(mutex);
@@ -71,7 +71,7 @@ static class Program
     internal record Parts(MainWindow Window, MainViewModel Main, Action Quit);
 
     /// <summary>Dipakai juga oleh uji tampilan di proyek tes.</summary>
-    internal static Parts Open(Application app, AppConfig config, bool hidden)
+    internal static Parts Open(Application app, AppConfig config, bool hidden, bool login = false)
     {
         Lang.Use(Lang.Parse(config.Language));
         var dialogs = new Dialogs();
@@ -91,6 +91,8 @@ static class Program
         if (!hidden)
             window.Open();
         main.Begin();
+        if (login)
+            _ = main.StartAtLogin();
         return new Parts(window, main, quit);
     }
 }

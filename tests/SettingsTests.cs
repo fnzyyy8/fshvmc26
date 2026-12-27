@@ -85,6 +85,7 @@ static partial class Tests
         Ok(!File.Exists(link), "buka saat masuk Windows langsung dimatikan");
         s.OpenAtLogin = true;
         Ok(File.Exists(link) && app.StatusText == "Pengaturan disimpan.", "buka saat masuk Windows langsung dinyalakan");
+        LoginChoices(app, s, link);
         s.Notify = false;
         Ok(!AppConfig.Load(path).Notify, "pemberitahuan langsung tersimpan");
 
@@ -116,6 +117,32 @@ static partial class Tests
         Ok(app.Config.DockerTunnel && AppConfig.Load(path).DockerTunnel, "akses Docker menunggu Simpan");
         s.SaveAdvancedCommand.Execute(null);
         Ok(!app.Config.DockerTunnel && !AppConfig.Load(path).DockerTunnel, "akses Docker tersimpan, walaupun isian CPU sedang salah");
+    }
+
+    static string LinkArguments(string link)
+    {
+        dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
+        return (string)shell.CreateShortcut(link).Arguments;
+    }
+
+    static void LoginChoices(AppState app, SettingsViewModel s, string link)
+    {
+        var path = app.Config.FilePath;
+        s.OpenAtLogin = false;
+        s.StartDocker = true;
+        Ok(s.OpenAtLogin && s.StartDocker && AppConfig.Load(path).StartAtLogin && LinkArguments(link) == "--tray --login", "nyalakan Docker saat masuk Windows juga membuka aplikasinya: " + LinkArguments(link));
+        s.OpenAtLogin = false;
+        Ok(!s.StartDocker && !File.Exists(link), "aplikasi tidak dibuka saat masuk Windows: Docker juga tidak dinyalakan");
+        s.OpenAtLogin = true;
+        s.StartDocker = false;
+        Ok(s.OpenAtLogin && !s.StartDocker && File.Exists(link) && !AppConfig.Load(path).StartAtLogin, "Docker saja yang dimatikan: aplikasinya tetap dibuka");
+        dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
+        var old = shell.CreateShortcut(link);
+        old.Arguments = "--tray"; // buatan versi sebelumnya
+        old.Save();
+        s.StartDocker = true;
+        Ok(LinkArguments(link) == "--tray --login", "shortcut buatan versi lama diperbarui");
+        s.StartDocker = false;
     }
 
     static async Task Memory(AppState app, SettingsViewModel s)

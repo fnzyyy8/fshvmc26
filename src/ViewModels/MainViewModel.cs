@@ -212,6 +212,22 @@ public partial class MainViewModel : ObservableObject
         });
     }
 
+    /// <summary>Power diisi sejak awal, supaya perintah terminal yang diketik saat booting menunggu, bukan gagal.</summary>
+    internal async Task StartAtLogin()
+    {
+        if (NeedsSetup || !App.Config.StartAtLogin)
+            return;
+        try
+        {
+            await During(PowerPhase.Starting, async () =>
+            {
+                await App.Refresh(false);
+                await StartCore();
+            });
+        }
+        catch (Exception e) { App.Log(T.Error(e.Message)); }
+    }
+
     [RelayCommand(CanExecute = nameof(IsOn))]
     async Task Stop()
     {

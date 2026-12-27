@@ -38,6 +38,8 @@ public partial class SettingsViewModel : PageViewModel
     [ObservableProperty] public partial string MemoryGb { get; set; }
     [ObservableProperty] public partial bool Notify { get; set; }
     [ObservableProperty] public partial bool OpenAtLogin { get; set; }
+    /// <summary>Menyalakannya juga menyalakan OpenAtLogin, karena aplikasinya yang menyalakan Docker.</summary>
+    [ObservableProperty] public partial bool StartDocker { get; set; }
     [ObservableProperty] public partial bool DockerCommand { get; set; }
     /// <summary>Berbeda dari pilihan di atasnya: baru berlaku setelah Simpan.</summary>
     [ObservableProperty] public partial bool DockerTunnel { get; set; }
@@ -146,12 +148,28 @@ public partial class SettingsViewModel : PageViewModel
         showing = true;
         Notify = app.Config.Notify;
         OpenAtLogin = autostart.Enabled;
+        StartDocker = OpenAtLogin && app.Config.StartAtLogin;
         DockerCommand = cli.Enabled;
         showing = false;
     }
 
     partial void OnNotifyChanged(bool value) => Apply(() => Store(c => c.Notify = value, c => c.Notify = !value), T.SettingsNotSaved);
-    partial void OnOpenAtLoginChanged(bool value) => Apply(() => autostart.Enabled = value, T.SettingsNotSaved);
+    partial void OnOpenAtLoginChanged(bool value) => ApplyLogin(() => autostart.Enabled = value);
+    partial void OnStartDockerChanged(bool value) => ApplyLogin(() =>
+    {
+        if (value)
+            autostart.Install();
+        Store(c => c.StartAtLogin = value, c => c.StartAtLogin = !value);
+    });
+
+    /// <summary>Kedua pilihan ini saling memengaruhi.</summary>
+    void ApplyLogin(Action write)
+    {
+        if (showing)
+            return;
+        Apply(write, T.SettingsNotSaved);
+        ShowSwitches();
+    }
     partial void OnDockerCommandChanged(bool value) => Apply(() => cli.Enabled = value, T.CommandInstallFailed, value ? T.SavedNewTerminal : T.Saved);
 
     /// <summary>Menyimpan satu pilihan. Jika gagal, semuanya kembali menampilkan keadaan sebenarnya.</summary>
