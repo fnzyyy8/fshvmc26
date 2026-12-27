@@ -113,16 +113,30 @@ static partial class Tests
         check("Docker rusak", of(new VmStatus { VmRunning = true, SshOk = true }), DockerState.DockerDown, Health.Warn, "Docker bermasalah", "Coba nyalakan ulang.", HeadAction.Restart);
 
         var good = S(In("buku", "buku-app", "running"), In("buku", "buku-db", "running"), In("toko", "toko-web", "exited"));
-        check("semua baik", of(good), DockerState.Ready, Health.Ok, "Docker siap", "2 container berjalan", HeadAction.None);
-        check("tanpa container", of(S()), DockerState.Ready, Health.Ok, "Docker siap", "Tidak ada container yang berjalan.", HeadAction.None);
-        check("sudah siap, Nyalakan ditekan lagi", of(good, power: PowerPhase.Starting), DockerState.Ready, Health.Ok, "Docker siap", "2 container berjalan", HeadAction.None);
+        check("semua baik", of(good), DockerState.Ready, Health.Ok, "Docker siap", "1 proyek berjalan", HeadAction.None);
+        check("tanpa container", of(S()), DockerState.Ready, Health.Ok, "Docker siap", "Tidak ada proyek yang berjalan.", HeadAction.None);
+        check("sudah siap, Nyalakan ditekan lagi", of(good, power: PowerPhase.Starting), DockerState.Ready, Health.Ok, "Docker siap", "1 proyek berjalan", HeadAction.None);
+
+        var free = In("", "portainer", "running");
+        free.WorkingDir = "";
+        var toko = new[] { "app", "db", "db-test", "gotenberg" }.Select(n => In("toko", "toko-" + n, "running")).ToList();
+        string detail(params ContainerInfo[] c) => of(S(c)).Detail;
+        string names(params ContainerInfo[] c) => string.Join(",", StatusHead.RunningProjects(S(c), projects));
+        Ok(detail([.. toko, free]) == "1 proyek berjalan" && names([.. toko, free]) == "Toko", "empat container Toko dan Portainer: satu proyek");
+        Ok(detail([.. toko, In("buku", "buku-app", "running")]) == "2 proyek berjalan", "Toko dan BUKU: dua proyek");
+        Ok(detail(free) == "Tidak ada proyek yang berjalan." && names(free) == "", "hanya Portainer: tidak ada proyek");
+        Ok(names(In("buku", "buku-app", "exited"), In("buku", "buku-db", "running")) == "BUKU", "satu container berjalan sudah cukup");
+        Ok(names(In("gudang", "gudang-app", "running"), In("gudang", "gudang-db", "running"), toko[0]) == "Toko,gudang", "proyek compose yang belum terdaftar dihitung satu: " + names(In("gudang", "gudang-app", "running"), In("gudang", "gudang-db", "running"), toko[0]));
+        Lang.Use(Language.English);
+        Ok(detail(toko[0]) == "1 project running" && detail(toko[0], In("buku", "buku-app", "running")) == "2 projects running" && detail() == "No projects are running.", "bahasa Inggris: tunggal dan jamak");
+        Lang.Use(Language.Indonesian);
 
         const string look = "Docker siap, ada yang perlu dicek";
         var closed = S(In("buku", "buku-app", "running"));
         closed.Urls["BUKU"] = false;
         check("alamat gagal", of(closed), DockerState.Attention, Health.Warn, look, "BUKU belum bisa dibuka", HeadAction.Look, "p:BUKU");
         closed.Starting.Add("BUKU");
-        check("alamat masih disiapkan", of(closed), DockerState.Ready, Health.Ok, "Docker siap", "1 container berjalan", HeadAction.None);
+        check("alamat masih disiapkan", of(closed), DockerState.Ready, Health.Ok, "Docker siap", "1 proyek berjalan", HeadAction.None);
         var broken = S(In("buku", "buku-app", "exited"), In("toko", "toko-web", "running"));
         broken.Containers[0].Status = "Exited (1) 5 minutes ago";
         broken.Containers[1].Status = "Up 2 hours (unhealthy)";
@@ -133,7 +147,7 @@ static partial class Tests
         // Container yang dihentikan docker stop bukan masalah.
         var stopped = S(In("buku", "buku-app", "exited"));
         stopped.Containers[0].Status = "Exited (137) 2 minutes ago";
-        check("sengaja dihentikan", of(stopped), DockerState.Ready, Health.Ok, "Docker siap", "Tidak ada container yang berjalan.", HeadAction.None);
+        check("sengaja dihentikan", of(stopped), DockerState.Ready, Health.Ok, "Docker siap", "Tidak ada proyek yang berjalan.", HeadAction.None);
     }
 
     static void MenuPages(AppState app, MainViewModel main)
@@ -162,7 +176,7 @@ static partial class Tests
     {
         await Eventually(() => app.IsIdle);
         app.ShowStatus(S(In("toko", "toko-web", "running"), In("buku", "buku-app", "running")));
-        Ok(main.Head.State == DockerState.Ready && main.Head.Detail == "2 container berjalan" && !main.HasHeadAction && !main.RunHeadCommand.CanExecute(null) && main.CanTurnOff, "Docker siap: tidak ada tombol di atas, menu berisi Matikan");
+        Ok(main.Head.State == DockerState.Ready && main.Head.Detail == "2 proyek berjalan" && main.HeadTip == "Toko\nBUKU" && !main.HasHeadAction && !main.RunHeadCommand.CanExecute(null) && main.CanTurnOff, "Docker siap: tidak ada tombol di atas, menu berisi Matikan");
         app.Power = PowerPhase.Stopping;
         Ok(main.Head.State == DockerState.Stopping, "judul langsung berganti saat Docker dimatikan");
         app.Power = PowerPhase.None;

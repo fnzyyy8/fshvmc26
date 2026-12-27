@@ -415,7 +415,6 @@
   "DockerStopping": "Docker is turning off",
   "DockerStoppingHint": "Wait until it finishes.",
   "DockerReady": "Docker is ready",
-  "RunningCount": "{0} {0:?container|containers} running",
   "DockerAttention": "Docker is ready, something needs attention",
   "ProjectNotOpening": "{0} can't be opened yet",
   "ProjectTrouble": "{0}: {1} has a problem",
@@ -589,5 +588,7 @@
   "DeleteForever": "Delete permanently",
   "DataDeleted": "All VM Control data has been deleted. Your project folders in Windows are still there.",
   "DataLeft": "Some data couldn't be deleted:\n{0}\n\nClose any program that is using it, then delete it yourself.",
-  "DataKeptStillOn": "Your data was kept, but Docker is still running. Restart the laptop to turn it off."
+  "DataKeptStillOn": "Your data was kept, but Docker is still running. Restart the laptop to turn it off.",
+  "ProjectsRunning": "{0} {0:?project|projects} running",
+  "NoProjectsRunning": "No projects are running."
 }

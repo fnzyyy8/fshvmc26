@@ -415,7 +415,6 @@
   "DockerStopping": "Docker sedang dimatikan",
   "DockerStoppingHint": "Tunggu sampai selesai.",
   "DockerReady": "Docker siap",
-  "RunningCount": "{0} container berjalan",
   "DockerAttention": "Docker siap, ada yang perlu dicek",
   "ProjectNotOpening": "{0} belum bisa dibuka",
   "ProjectTrouble": "{0}: {1} bermasalah",
@@ -589,5 +588,7 @@
   "DeleteForever": "Hapus selamanya",
   "DataDeleted": "Semua data VM Control sudah dihapus. Folder proyek di Windows tetap ada.",
   "DataLeft": "Sebagian data belum terhapus:\n{0}\n\nTutup program yang memakainya, lalu hapus sendiri.",
-  "DataKeptStillOn": "Data disimpan, tetapi Docker masih menyala. Nyalakan ulang laptop untuk mematikannya."
+  "DataKeptStillOn": "Data disimpan, tetapi Docker masih menyala. Nyalakan ulang laptop untuk mematikannya.",
+  "ProjectsRunning": "{0} proyek berjalan",
+  "NoProjectsRunning": "Tidak ada proyek yang berjalan."
 }

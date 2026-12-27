@@ -108,8 +108,8 @@ Masing-masing punya tes di task pemiliknya:
 
 - `static List<string> StatusHead.RunningProjects(VmStatus s, IReadOnlyList<ProjectConfig> projects)` mengembalikan nama proyek yang berjalan, tanpa container lepas.
 
-- [ ] Tes: seluruh tabel di bagian 1, proyek yang belum terdaftar, dan bentuk tunggal serta jamak dalam bahasa Inggris.
-- [ ] Commit: `Hitung proyek yang berjalan, bukan container`
+- [x] Tes: seluruh tabel di bagian 1, proyek yang belum terdaftar, dan bentuk tunggal serta jamak dalam bahasa Inggris.
+- [x] Commit: `Hitung proyek yang berjalan, bukan container`
 
 ## Task B: Alihkan port yang dipakai program Windows
 

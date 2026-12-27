@@ -47,7 +47,7 @@
         <Ellipse Width="14" Height="14" Fill="{Binding Head.Health, Converter={StaticResource HealthBrush}}" Margin="0,0,12,0"/>
         <StackPanel>
           <TextBlock Text="{Binding Head.Title}" FontSize="20" FontWeight="SemiBold"/>
-          <TextBlock Text="{Binding Head.Detail}" TextTrimming="CharacterEllipsis" Style="{DynamicResource Hint}"/>
+          <TextBlock Text="{Binding Head.Detail}" ToolTip="{Binding HeadTip}" TextTrimming="CharacterEllipsis" Style="{DynamicResource Hint}"/>
         </StackPanel>
       </DockPanel>
     </Border>

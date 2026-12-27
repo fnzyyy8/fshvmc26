@@ -45,7 +45,6 @@ public static partial class T
     public static string DockerStopping => Lang.Text();
     public static string DockerStoppingHint => Lang.Text();
     public static string DockerReady => Lang.Text();
-    public static string RunningCount(int count) => Lang.Text([count]);
     public static string DockerAttention => Lang.Text();
     public static string ProjectNotOpening(string project) => Lang.Text([project]);
     public static string ProjectTrouble(string project, string container) => Lang.Text([project, container]);
@@ -72,4 +71,6 @@ public static partial class T
     public static string AskRestartDocker => Lang.Text();
     public static string JobDetails => Lang.Text();
     public static string DismissFailure => Lang.Text();
+    public static string ProjectsRunning(int count) => Lang.Text([count]);
+    public static string NoProjectsRunning => Lang.Text();
 }

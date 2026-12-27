@@ -35,8 +35,16 @@ public record StatusHead(DockerState State, Health Health, string Title, string 
             var (text, key) = troubles[0];
             return new(DockerState.Attention, Health.Warn, T.DockerAttention, troubles.Count == 1 ? text : T.AndMore(text, troubles.Count - 1), HeadAction.Look, key);
         }
-        int n = s.Containers.Count(c => c.Running);
-        return new(DockerState.Ready, Health.Ok, T.DockerReady, n == 0 ? T.NothingRunning : T.RunningCount(n), HeadAction.None, null);
+        int n = RunningProjects(s, projects).Count;
+        return new(DockerState.Ready, Health.Ok, T.DockerReady, n == 0 ? T.NoProjectsRunning : T.ProjectsRunning(n), HeadAction.None, null);
+    }
+
+    /// <summary>Nama proyek yang minimal satu container-nya berjalan: yang terdaftar dulu, lalu proyek compose lain. Container lepas tidak dihitung.</summary>
+    public static List<string> RunningProjects(VmStatus s, IReadOnlyList<ProjectConfig> projects)
+    {
+        var dirs = s.Containers.Where(c => c.Running && !string.IsNullOrEmpty(c.WorkingDir)).Select(c => c.WorkingDir.TrimEnd('/')).Distinct().ToList();
+        return projects.Where(p => dirs.Any(p.Owns)).Select(p => p.Name)
+            .Concat(dirs.Where(d => projects.All(p => !p.Owns(d))).Select(d => d.Substring(d.LastIndexOf('/') + 1)).Order()).ToList();
     }
 
     /// <summary>Selama halaman Siapkan belum selesai. Tombolnya ada di halaman itu.</summary>

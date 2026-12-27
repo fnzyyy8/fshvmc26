@@ -65,6 +65,8 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasHeadAction), nameof(ShowLearn))] public partial StatusHead Head { get; private set; }
     /// <summary>Tautan ke Panduan, hanya saat Docker sendiri yang bermasalah.</summary>
     public bool ShowLearn => Head.State is DockerState.DockerDown or DockerState.Crashed;
+    /// <summary>Nama proyek yang berjalan, atau null.</summary>
+    [ObservableProperty] public partial string HeadTip { get; private set; }
     public bool HasHeadAction => Head.Action != HeadAction.None;
     public string HeadText => Head.Action switch { HeadAction.TurnOn => T.TurnOn, HeadAction.Restart => T.TurnOnAgain, HeadAction.Look => T.Look, _ => "" };
     /// <summary>Menu berisi Matikan. Jika tidak, berisi Nyalakan.</summary>
@@ -141,6 +143,8 @@ public partial class MainViewModel : ObservableObject
             return;
         }
         Head = NeedsSetup ? StatusHead.Of(Setup.State) : StatusHead.Of(App.Status, App.Loaded, App.WasOk, App.Power, App.Config.Projects);
+        var names = Head.State == DockerState.Ready ? StatusHead.RunningProjects(App.Status, App.Config.Projects) : [];
+        HeadTip = names.Count == 0 ? null : string.Join("\n", names);
         CanTurnOff = App.Loaded && App.Status.VmRunning;
         OnPropertyChanged(nameof(HeadText)); // bahasa bisa berganti tanpa mengubah tombolnya
         foreach (var command in new IRelayCommand[] { StartCommand, StopCommand, RestartCommand, RunHeadCommand })
