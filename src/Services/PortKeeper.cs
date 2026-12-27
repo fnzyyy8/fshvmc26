@@ -117,6 +117,20 @@ public class PortKeeper
         return changed;
     }
 
+    /// <summary>Perkiraan port sebelum proyeknya dihubungkan. Yang sebenarnya dipilih saat container dibuat.</summary>
+    public List<(int Asked, int Now, string User)> Preview(ProjectConfig p, List<int> asked)
+    {
+        var taken = Taken(p);
+        var listening = Listening();
+        var all = new List<(int Asked, int Now, string User)>();
+        foreach (var port in asked)
+        {
+            int now = PortPlan.Pick(port, null, n => !taken.Contains(n) && !listening.Contains(n) && (n == port || !asked.Contains(n) && all.All(x => x.Now != n) && !TunnelService.Reserved.Contains(n)));
+            all.Add((port, now == 0 ? port : now, now == port || now == 0 ? null : User(p, port) ?? PortOwner.Find(port)));
+        }
+        return all;
+    }
+
     Dictionary<int, int> Choose(ProjectConfig p, List<int> asked)
     {
         var moved = new Dictionary<int, int>();

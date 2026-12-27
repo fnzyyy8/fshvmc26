@@ -1,3 +1,5 @@
+using System.Threading.Tasks;
+
 namespace VmControl;
 
 /// <summary>Hal yang butuh jendela. Dipisah supaya ViewModel bisa diuji tanpa tampilan.</summary>
@@ -16,6 +18,8 @@ public interface IDialogs
     /// <summary>Nomor pilihan yang dicentang, atau null jika dibatalkan.</summary>
     int[] PickMany(string title, string[] items);
     bool EditProject(ProjectEditViewModel project);
+    /// <summary>false jika dibatalkan.</summary>
+    Task<bool> Connect(ConnectViewModel connect);
     /// <summary>false jika clipboard sedang dipakai program lain.</summary>
     bool Copy(string text);
 }

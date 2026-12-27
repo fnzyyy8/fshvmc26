@@ -9,8 +9,6 @@ namespace VmControl;
 /// <summary>Perintah docker yang sudah diterjemahkan ke VM. Dibuat tanpa menghubungi VM, supaya kesalahan ketik langsung terlihat.</summary>
 public class CliPlan
 {
-    static readonly string[] ComposeNames = { "compose.yaml", "compose.yml", "docker-compose.yaml", "docker-compose.yml" };
-    static readonly string[] OverrideNames = { "compose.override.yaml", "compose.override.yml", "docker-compose.override.yaml", "docker-compose.override.yml" };
 
     /// <summary>null jika perintahnya tidak memakai folder proyek.</summary>
     public ProjectMatch Match;
@@ -128,11 +126,11 @@ public class CliPlan
         // Seperti docker: cari di folder ini, lalu ke folder induknya.
         for (var d = cwd; d != null; d = Path.GetDirectoryName(d))
         {
-            var main = ComposeNames.Select(n => Path.Combine(d, n)).FirstOrDefault(File.Exists);
-            if (main != null && d != cwd && FromDotEnv(d) != null)
+            var here = ComposeLook.FilesIn(d);
+            if (here.Count > 0 && d != cwd && FromDotEnv(d) != null)
                 return new List<string>(); // tidak jelas file mana yang dipakai docker
-            if (main != null)
-                return OverrideNames.Select(n => Path.Combine(d, n)).Where(File.Exists).Prepend(main).ToList();
+            if (here.Count > 0)
+                return here;
         }
         return new List<string>();
     }

@@ -37,6 +37,7 @@ static partial class Tests
             await EventGathering();
             await WebPorts();
             await OnOneThread(SharedPorts);
+            await OnOneThread(Connecting);
             await Setup();
             await ClockSuite();
             FreshSuite();
@@ -116,6 +117,7 @@ static partial class Tests
         PortShift();
         ComposePortFiles();
         PortSetting();
+        ComposeLooks();
         Ok(ProjectConfig.IsSafeVmDir("/home/dev/toko-1/api", "dev"), "folder diterima");
 
         var ex = ProjectConfig.Split(ProjectConfig.DefaultExclude);

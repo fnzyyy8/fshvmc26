@@ -25,7 +25,15 @@ static partial class Tests
         public string PickFolder(string start) => Folder;
         public string SaveTo;
         public string PickSaveFile(string name) => SaveTo;
-        public bool EditProject(ProjectEditViewModel p) => false;
+        public ProjectEditViewModel Edited;
+        public bool EditProject(ProjectEditViewModel p)
+        {
+            Edited = p;
+            return false;
+        }
+        /// <summary>Yang dilakukan pengguna di jendela Hubungkan.</summary>
+        public Func<ConnectViewModel, Task<bool>> Connecting = _ => Task.FromResult(false);
+        public Task<bool> Connect(ConnectViewModel c) => Connecting(c);
         public int[] Picks; public string[] Offered;
         public int[] PickMany(string title, string[] items)
         {

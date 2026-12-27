@@ -1,5 +1,6 @@
 using System;
 using System.Runtime.InteropServices;
+using System.Threading.Tasks;
 using System.Windows;
 using WF = System.Windows.Forms;
 
@@ -28,6 +29,8 @@ public class Dialogs : IDialogs
     }
 
     public bool EditProject(ProjectEditViewModel project) => new ProjectWindow(project) { Owner = Owner, Icon = Owner.Icon }.ShowDialog() == true;
+
+    public Task<bool> Connect(ConnectViewModel connect) => Task.FromResult(new ConnectWindow(connect) { Owner = Owner, Icon = Owner.Icon }.ShowDialog() == true);
 
     public int[] PickMany(string title, string[] items)
     {

@@ -201,8 +201,8 @@ static partial class Tests
 
             // Proyek yang sudah berjalan sebelum fitur ini ada.
             var lama = add("Lama");
-            Ok(keeper.Observe(S(Publishing("lama", "lama-web", (port + 3, 80), (49153, 81)))) && lama.Claims().SetEquals([port + 3]), "port yang sedang dipakai dicatat, kecuali yang dipilih docker sendiri");
-            Ok(!keeper.Observe(S()) && lama.Claims().Contains(port + 3), "tetap miliknya setelah dimatikan");
+            Ok(keeper.Observe(S(Publishing("lama", "lama-web", (8123, 80), (49153, 81)))) && lama.Claims().SetEquals([8123]), "port yang sedang dipakai dicatat, kecuali yang dipilih docker sendiri");
+            Ok(!keeper.Observe(S()) && lama.Claims().Contains(8123), "tetap miliknya setelah dimatikan");
 
             // Tombol di aplikasi.
             File.Delete(Path.Combine(gudang.WindowsDir, ".env"));

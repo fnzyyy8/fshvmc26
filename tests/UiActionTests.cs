@@ -118,7 +118,15 @@ static partial class Tests
         async Task Edit(string open, string close, params string[] values)
         {
             if (open == "Tambah")
+            {
                 await Press(ButtonOn(Page.Projects, open));
+                Func<ConnectWindow> first = () => Application.Current.Windows.OfType<ConnectWindow>().FirstOrDefault(c => c.IsLoaded);
+                Ok(await Until(5, () => first() != null), "Tambah membuka jendela Hubungkan");
+                var connect = (ConnectViewModel)first().DataContext;
+                await connect.Choose(dir);
+                Ok(connect.Problem != null && !connect.ConnectCommand.CanExecute(null), "folder tanpa file compose: " + connect.Problem);
+                await Press(Find<Button>(first()).First(b => VmControl.T.EditDetails.Equals(b.Content)));
+            }
             else
                 await ChooseFrom("ProjectMore", open);
             Func<ProjectWindow> window = () => Application.Current.Windows.OfType<ProjectWindow>().FirstOrDefault(d => d.IsLoaded);

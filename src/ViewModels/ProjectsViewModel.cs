@@ -685,17 +685,75 @@ public partial class ProjectsViewModel : PageViewModel
         });
     }
 
-    [RelayCommand(CanExecute = nameof(IsIdle))] void Add() => Edit(null);
+    [RelayCommand(CanExecute = nameof(IsIdle))] Task Add() => AddFrom(null);
     [RelayCommand(CanExecute = nameof(IsIdle))] void EditSelected() { if (Project != null) Edit(Project); }
 
-    void Edit(ProjectConfig original)
+    /// <summary>Membuka jendela Hubungkan.</summary>
+    /// <param name="folder">Folder yang diseret ke jendela, atau null.</param>
+    public async Task AddFrom(string folder)
     {
         if (app.IsBusy)
         {
             app.StatusText = T.WaitForJob;
             return;
         }
-        var edit = new ProjectEditViewModel(app.Config, original, app.Dialogs);
+        var connect = new ConnectViewModel(app);
+        if (folder != null)
+            _ = connect.Choose(folder);
+        if (!await app.Dialogs.Connect(connect))
+            return;
+        if (connect.Details != null)
+        {
+            Edit(null, connect.Details);
+            return;
+        }
+        ProjectConfig last = null;
+        foreach (var dir in connect.Folders)
+        {
+            try
+            {
+                var n = NewProject.From(app.Config, dir, await TakenFolders(dir));
+                if (n.IsNew)
+                    app.Config.Projects.Add(n.Project);
+                last = n.Project;
+            }
+            catch (Exception e) { app.Fail(T.ConnectProject, e.Message); }
+        }
+        if (last == null)
+            return;
+        app.Config.Save();
+        Log.Stop();
+        app.RaiseRefreshed();
+        SelectedKey = NavRow.KeyOf(last);
+        LoadDetail();
+        if (!connect.Run)
+            return;
+        if (app.Status.SshOk)
+            await Compose(last, ComposeCommand.Up);
+        else
+            await TurnOnAndRun();
+    }
+
+    /// <summary>null jika VM tidak bisa ditanya. Sinkronisasi pertama tetap menolak folder yang berisi data lain.</summary>
+    async Task<Func<string, bool>> TakenFolders(string dir)
+    {
+        if (!app.Status.SshOk)
+            return null;
+        try
+        {
+            return await app.Sync.TakenFolders(dir);
+        }
+        catch (Exception) { return null; }
+    }
+
+    void Edit(ProjectConfig original, ProjectConfig start = null)
+    {
+        if (app.IsBusy)
+        {
+            app.StatusText = T.WaitForJob;
+            return;
+        }
+        var edit = new ProjectEditViewModel(app.Config, original, app.Dialogs, start);
         if (!app.Dialogs.EditProject(edit))
             return;
         var projects = app.Config.Projects;

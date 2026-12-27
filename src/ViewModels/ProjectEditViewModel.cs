@@ -14,12 +14,13 @@ public partial class ProjectEditViewModel : ObservableObject
     readonly IDialogs dialogs;
 
     /// <param name="original">null untuk proyek baru.</param>
-    public ProjectEditViewModel(AppConfig config, ProjectConfig original, IDialogs dialogs)
+    /// <param name="start">Isian awal proyek baru.</param>
+    public ProjectEditViewModel(AppConfig config, ProjectConfig original, IDialogs dialogs, ProjectConfig start = null)
     {
         this.config = config;
         this.original = original;
         this.dialogs = dialogs;
-        var p = original ?? ProjectConfig.New();
+        var p = original ?? start ?? ProjectConfig.New();
         Title = original == null ? T.AddProject : T.EditProject(original.Name);
         Name = p.Name;
         WindowsDir = p.WindowsDir;
@@ -34,6 +35,8 @@ public partial class ProjectEditViewModel : ObservableObject
         TwoWay = p.TwoWay;
         AutoStart = p.AutoStart;
         FixedPorts = p.FixedPorts;
+        if (start != null)
+            (givenName, givenVmDir) = (Name, VmDir);
     }
 
     public string Title { get; }

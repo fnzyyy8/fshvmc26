@@ -127,4 +127,24 @@ public static partial class T
     public static string RestorePort(int port) => Lang.Text([port]);
     public static string AlwaysOwnPorts => Lang.Text();
     public static string AlwaysOwnPortsTip => Lang.Text();
+    public static string ConnectProject => Lang.Text();
+    public static string ConnectHint => Lang.Text();
+    public static string PickFolderButton => Lang.Text();
+    public static string CheckingFolder => Lang.Text();
+    public static string ConnectAndRun => Lang.Text();
+    public static string ConnectOnly => Lang.Text();
+    public static string EditDetails => Lang.Text();
+    public static string FolderLabel => Lang.Text();
+    public static string ContentsLabel => Lang.Text();
+    public static string FolderContents(int files, long megabytes) => Lang.Text([files, megabytes]);
+    public static string ContainerCount(int count) => Lang.Text([count]);
+    public static string NoComposeFile => Lang.Text();
+    public static string NoPorts => Lang.Text();
+    public static string PortWillMove(int asked, int now) => Lang.Text([asked, now]);
+    public static string PortWillMoveFrom(int asked, int now, string user) => Lang.Text([asked, now, user]);
+    public static string NoComposeHere => Lang.Text();
+    public static string ComposeBroken(string file) => Lang.Text([file]);
+    public static string EnvMissing => Lang.Text();
+    public static string AlreadyConnected(string folder, string project) => Lang.Text([folder, project]);
+    public static string ComposeLabel => Lang.Text();
 }

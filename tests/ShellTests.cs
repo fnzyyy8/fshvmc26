@@ -62,7 +62,7 @@ static partial class Tests
         var starts = new Dictionary<string, Type>
         {
             ["MainWindow"] = typeof(MainViewModel), ["ProjectsPage"] = typeof(ProjectsViewModel), ["SettingsPage"] = typeof(SettingsViewModel), ["VmPage"] = typeof(VmViewModel), ["ConsolePage"] = typeof(ConsoleViewModel),
-            ["SystemPage"] = typeof(SystemViewModel), ["GuidePage"] = typeof(GuideViewModel), ["SetupPage"] = typeof(SetupViewModel), ["ProjectWindow"] = typeof(ProjectEditViewModel)
+            ["SystemPage"] = typeof(SystemViewModel), ["GuidePage"] = typeof(GuideViewModel), ["SetupPage"] = typeof(SetupViewModel), ["ProjectWindow"] = typeof(ProjectEditViewModel), ["ConnectWindow"] = typeof(ConnectViewModel)
         };
         var used = new HashSet<string>();
         var wrong = new List<string>();

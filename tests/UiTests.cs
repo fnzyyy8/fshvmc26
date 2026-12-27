@@ -312,6 +312,7 @@ static partial class Tests
                     var long2 = (FrameworkElement)many.Content;
                     many.Content = null;
                     draw("tanya-hapus-windows.png", long2, 480);
+                    ConnectPictures(main, draw, idle);
                     var edit = new ProjectWindow(new ProjectEditViewModel(config, p, app.Dialogs));
                     var form = (FrameworkElement)edit.Content;
                     edit.Content = null;
@@ -344,6 +345,37 @@ static partial class Tests
             Ok(cut.Count == 0, "tidak ada tulisan tombol yang terpotong" + string.Concat(cut.Distinct().Select(t => "\n        " + t)));
             Ok(bindings.Text.Length == 0, "jendela dan halaman tergambar, semua binding menemukan datanya " + bindings.Text);
         });
+    }
+
+    /// <summary>Jendela Hubungkan: kosong, siap dijalankan, dan bermasalah.</summary>
+    static void ConnectPictures(MainViewModel main, Action<string, FrameworkElement, double> draw, Action idle)
+    {
+        var root = TempDir(); // di luar folder Toko
+        void folder(string name, string compose)
+        {
+            Directory.CreateDirectory(Path.Combine(root, name));
+            File.WriteAllText(Path.Combine(root, name, "compose.yaml"), compose);
+            File.WriteAllText(Path.Combine(root, name, ".env.example"), "");
+        }
+        folder("Gudang", "services:\n  web:\n    ports: [\"28000:80\", \"28002:81\"]\n  db:\n    image: a\n");
+        folder("Rusak", "web:\n");
+        var owner = new ProjectConfig { Name = "Kantor", VmDir = "/home/dev/kantor", WindowsDir = Path.Combine(root, "Kantor"), PortSets = [new PortSet { Files = "x", Asked = [28000] }] };
+        main.App.Config.Projects.Add(owner);
+        foreach (var (name, pick) in new[] { ("hubungkan.png", null), ("hubungkan-siap.png", "Gudang"), ("hubungkan-rusak.png", "Rusak") })
+        {
+            var connect = new ConnectViewModel(main.App);
+            var w = new ConnectWindow(connect);
+            var body = (FrameworkElement)w.Content;
+            w.Content = null;
+            body.DataContext = connect;
+            if (pick != null)
+                for (var t = connect.Choose(Path.Combine(root, pick)); !t.IsCompleted;)
+                    idle();
+            idle();
+            draw(name, body, 640);
+        }
+        main.App.Config.Projects.Remove(owner);
+        Directory.Delete(root, true);
     }
 
     /// <summary>Kelima keadaan halaman Siapkan, di jendela terkecil.</summary>

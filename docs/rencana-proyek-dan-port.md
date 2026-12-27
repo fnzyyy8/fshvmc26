@@ -145,9 +145,9 @@ Masing-masing punya tes di task pemiliknya:
 - Memakai `ProjectFinder.Find`, jadi aturannya sama dengan mengetik `docker` di terminal.
 - Formulir yang sekarang tetap ada di balik **Ubah rincian**.
 
-- [ ] Tes: folder dengan compose, tanpa compose, tanpa `.env`, terlalu luas, dan sudah terdaftar.
-- [ ] Tes gambar dalam dua bahasa, terang dan gelap.
-- [ ] Commit: `Hubungkan proyek dalam satu layar`
+- [x] Tes: folder dengan compose, tanpa compose, tanpa `.env`, terlalu luas, dan sudah terdaftar.
+- [x] Tes gambar dalam dua bahasa, terang dan gelap.
+- [x] Commit: `Hubungkan proyek dalam satu layar`
 
 ## Task E: Cari proyek
 

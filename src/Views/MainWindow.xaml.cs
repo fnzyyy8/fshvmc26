@@ -14,6 +14,17 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         DataContext = main;
         Look.FollowWindows(this);
         IsVisibleChanged += (s, e) => main.App.WindowVisible = IsVisible;
+        AllowDrop = true;
+        DragOver += ConnectWindow.AcceptFolder;
+        Drop += (s, e) =>
+        {
+            if (main.NormalMode && ConnectWindow.DroppedFolder(e) is string dir)
+                Dispatcher.BeginInvoke(() => // File Explorer menunggu sampai Drop selesai
+                {
+                    main.SelectedPage = Page.Projects;
+                    _ = main.Projects.AddFrom(dir);
+                });
+        };
         Closing += (s, e) =>
         {
             if (main.App.Quitting)

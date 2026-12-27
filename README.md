@@ -45,8 +45,8 @@ Rencana dan kemajuannya ada di [docs/peta-jalan.md](docs/peta-jalan.md).
 
 ## Menambah proyek
 
-1. Di halaman Proyek, tekan **Tambah** lalu pilih foldernya. Proyek harus punya file Docker Compose. Drive, folder akun, dan folder seperti Documents ditolak, supaya isinya tidak ikut disalin ke VM.
-2. Tekan **Jalankan**. Port di bagian `ports:` file Compose dibuka otomatis di `localhost`, tanpa diisi manual. Port hanya bisa diakses dari laptop ini, selama VM Control berjalan (boleh tersembunyi di system tray).
+1. Di halaman Proyek, tekan **Tambah** lalu pilih foldernya, atau seret foldernya ke jendela VM Control. Proyek harus punya file Docker Compose. Drive, folder akun, dan folder seperti Documents ditolak, supaya isinya tidak ikut disalin ke VM.
+2. Periksa ringkasannya (jumlah file, container, dan port), lalu tekan **Hubungkan dan jalankan**. Port di bagian `ports:` file Compose dibuka otomatis di `localhost`, tanpa diisi manual. Port hanya bisa diakses dari laptop ini, selama VM Control berjalan (boleh tersembunyi di system tray).
 3. Dua proyek boleh meminta port yang sama. Yang kedua memakai nomor berikutnya yang kosong, misalnya 8001, dan nomor itu diingat. Port yang dipakai program Windows dialihkan dengan cara yang sama. Tekan **Kembalikan** di halaman proyek jika port aslinya sudah bebas.
 
 File compose dan `.env` Anda tidak diubah: penggantinya ditulis di `~/.vmcontrol/port` di VM. Aplikasi yang menulis portnya sendiri, misalnya Vite, `APP_URL`, atau login Google, tidak tahu nomornya berganti. Untuk proyek itu, centang **Selalu pakai port asli** di **Ubah** > **Pengaturan lain**. `docker run -p` tanpa compose tidak dialihkan.
@@ -225,6 +225,7 @@ Service utama:
 | `SystemService` | Layanan, log, dan paket Ubuntu |
 | `StatusService` | Membaca keadaan VM, container, dan alamat aplikasi |
 | `TunnelService`, `PortOwner` | Membuka port VM di Windows, dan menjelaskan port yang bentrok |
+| `NewProject`, `ComposeLook` | Mengenali proyek dari foldernya, dan meringkas file compose sebelum dihubungkan |
 | `PortKeeper`, `ComposePorts`, `PortPlan` | Mengalihkan port yang diminta lebih dari satu proyek, tanpa mengubah file compose |
 | `DockerPorts`, `WebProbe` | Membaca port container, dan mengenali yang bisa dibuka di browser |
 | `DockerEvents` | Memberi tahu begitu ada container yang menyala atau mati |

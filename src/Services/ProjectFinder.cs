@@ -6,6 +6,9 @@ using System.Text.RegularExpressions;
 
 namespace VmControl;
 
+/// <summary>Tidak ada .git, file compose, atau Dockerfile di folder itu maupun induknya.</summary>
+public class UnknownProjectException(string message) : InvalidOperationException(message);
+
 public record ProjectMatch(ProjectConfig Project, bool IsNew, string VmPath);
 
 /// <summary>Mengenali proyek dari folder tempat perintah diketik.</summary>
@@ -28,7 +31,7 @@ public static class ProjectFinder
 
         var root = Up(dir, d => Directory.Exists(Path.Combine(d, ".git")) || File.Exists(Path.Combine(d, ".git")))
             ?? Up(dir, d => Markers.Any(m => File.Exists(Path.Combine(d, m))))
-            ?? throw new InvalidOperationException(T.ProjectUnknown(dir));
+            ?? throw new UnknownProjectException(T.ProjectUnknown(dir));
         if (TooBroad(root))
             throw new InvalidOperationException(T.FolderTooBroad(root));
 
