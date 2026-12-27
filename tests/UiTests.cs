@@ -361,16 +361,24 @@ static partial class Tests
         folder("Rusak", "web:\n");
         var owner = new ProjectConfig { Name = "Kantor", VmDir = "/home/dev/kantor", WindowsDir = Path.Combine(root, "Kantor"), PortSets = [new PortSet { Files = "x", Asked = [28000] }] };
         main.App.Config.Projects.Add(owner);
-        foreach (var (name, pick) in new[] { ("hubungkan.png", null), ("hubungkan-siap.png", "Gudang"), ("hubungkan-rusak.png", "Rusak") })
+        foreach (var (name, pick) in new[] { ("hubungkan.png", null), ("hubungkan-siap.png", "Gudang"), ("hubungkan-rusak.png", "Rusak"), ("hubungkan-cari.png", "") })
         {
             var connect = new ConnectViewModel(main.App);
             var w = new ConnectWindow(connect);
             var body = (FrameworkElement)w.Content;
             w.Content = null;
             body.DataContext = connect;
-            if (pick != null)
-                for (var t = connect.Choose(Path.Combine(root, pick)); !t.IsCompleted;)
-                    idle();
+            if (pick == "")
+            {
+                ((FakeDialogs)main.App.Dialogs).Folder = root;
+                connect.ScanCommand.Execute(null);
+            }
+            else if (pick != null)
+                _ = connect.Choose(Path.Combine(root, pick));
+            while (connect.Loading?.IsCompleted == false)
+                idle();
+            if (connect.HasFound)
+                connect.Found[0].IsChecked = true;
             idle();
             draw(name, body, 640);
         }

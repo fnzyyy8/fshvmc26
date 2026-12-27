@@ -45,7 +45,7 @@ Rencana dan kemajuannya ada di [docs/peta-jalan.md](docs/peta-jalan.md).
 
 ## Menambah proyek
 
-1. Di halaman Proyek, tekan **Tambah** lalu pilih foldernya, atau seret foldernya ke jendela VM Control. Proyek harus punya file Docker Compose. Drive, folder akun, dan folder seperti Documents ditolak, supaya isinya tidak ikut disalin ke VM.
+1. Di halaman Proyek, tekan **Tambah** lalu pilih foldernya, atau seret foldernya ke jendela VM Control. Untuk banyak proyek sekaligus, tekan **Cari proyek** dan pilih folder induknya: folder berisi file compose, paling dalam 3 tingkat, ditampilkan untuk dicentang. Proyek harus punya file Docker Compose. Drive, folder akun, dan folder seperti Documents ditolak, supaya isinya tidak ikut disalin ke VM.
 2. Periksa ringkasannya (jumlah file, container, dan port), lalu tekan **Hubungkan dan jalankan**. Port di bagian `ports:` file Compose dibuka otomatis di `localhost`, tanpa diisi manual. Port hanya bisa diakses dari laptop ini, selama VM Control berjalan (boleh tersembunyi di system tray).
 3. Dua proyek boleh meminta port yang sama. Yang kedua memakai nomor berikutnya yang kosong, misalnya 8001, dan nomor itu diingat. Port yang dipakai program Windows dialihkan dengan cara yang sama. Tekan **Kembalikan** di halaman proyek jika port aslinya sudah bebas.
 

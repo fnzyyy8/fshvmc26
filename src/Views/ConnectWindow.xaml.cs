@@ -12,6 +12,7 @@ public partial class ConnectWindow : Wpf.Ui.Controls.FluentWindow
         DataContext = connect;
         MaxHeight = SystemParameters.WorkArea.Height;
         connect.Done += () => DialogResult = true;
+        Closed += (_, _) => connect.Stop();
         DragOver += AcceptFolder;
         Drop += (_, e) =>
         {

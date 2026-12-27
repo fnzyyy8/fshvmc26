@@ -1,29 +1,58 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
 namespace VmControl;
 
+/// <summary>Satu proyek hasil pencarian.</summary>
+public partial class FoundProject : ObservableObject
+{
+    /// <summary>Folder file compose-nya.</summary>
+    public string Folder { get; init; }
+    public string Name { get; init; }
+    /// <summary>Letaknya di dalam folder yang dicari.</summary>
+    public string Place { get; init; }
+    [ObservableProperty] public partial bool IsChecked { get; set; }
+}
+
 /// <summary>Jendela Hubungkan: memeriksa satu folder dan meringkasnya. Tidak ada yang disimpan di sini; pemanggil memakai hasilnya.</summary>
 public partial class ConnectViewModel : ObservableObject
 {
     readonly AppState app;
     int turn; // folder yang dipilih terakhir yang menang
+    CancellationTokenSource search = new CancellationTokenSource();
 
     public ConnectViewModel(AppState app)
     {
         this.app = app;
         Notes = new List<string>();
+        Found.CollectionChanged += (_, e) =>
+        {
+            foreach (FoundProject f in e.NewItems ?? Array.Empty<FoundProject>())
+                f.PropertyChanged += (_, _) => ConnectFoundCommand.NotifyCanExecuteChanged();
+            OnPropertyChanged(nameof(HasFound));
+            OnPropertyChanged(nameof(IsEmpty));
+            OnPropertyChanged(nameof(ShowOne));
+            ConnectFoundCommand.NotifyCanExecuteChanged();
+        };
     }
+
+    /// <summary>Hasil pencarian, untuk dicentang.</summary>
+    public ObservableCollection<FoundProject> Found { get; } = new ObservableCollection<FoundProject>();
+    public bool HasFound => Found.Count > 0;
+    /// <summary>Tombol untuk satu proyek. Diganti satu tombol saat ada hasil pencarian.</summary>
+    public bool ShowOne => !HasFound;
 
     [ObservableProperty, NotifyPropertyChangedFor(nameof(IsEmpty)), NotifyCanExecuteChangedFor(nameof(ConnectCommand), nameof(ConnectAndRunCommand), nameof(EditDetailsCommand))]
     public partial bool HasProject { get; private set; }
     [ObservableProperty, NotifyPropertyChangedFor(nameof(IsEmpty))] public partial bool IsChecking { get; private set; }
-    public bool IsEmpty => !HasProject && !IsChecking;
+    public bool IsEmpty => !HasProject && !IsChecking && !HasFound;
     [ObservableProperty] public partial string Name { get; private set; }
     [ObservableProperty] public partial string Folder { get; private set; }
     [ObservableProperty] public partial string Size { get; private set; }
@@ -61,12 +90,7 @@ public partial class ConnectViewModel : ObservableObject
 
     async Task Check(string dir)
     {
-        int mine = ++turn;
-        HasProject = canConnect = canRun = false;
-        found = null;
-        Problem = null;
-        Notes = new List<string>();
-        IsChecking = true;
+        int mine = Clear();
         try
         {
             NewProject n = null;
@@ -104,6 +128,86 @@ public partial class ConnectViewModel : ObservableObject
                 IsChecking = false;
         }
         EditDetailsCommand.NotifyCanExecuteChanged();
+    }
+
+    int Clear()
+    {
+        search.Cancel();
+        search = new CancellationTokenSource();
+        HasProject = canConnect = canRun = false;
+        found = null;
+        EditDetailsCommand.NotifyCanExecuteChanged();
+        Found.Clear();
+        Problem = null;
+        Notes = new List<string>();
+        IsChecking = true;
+        return ++turn;
+    }
+
+    /// <summary>Jendelanya ditutup.</summary>
+    public void Stop()
+    {
+        search.Cancel();
+        turn++;
+        IsChecking = false;
+    }
+
+    [RelayCommand]
+    void Scan()
+    {
+        var dir = app.Dialogs.PickFolder(Folder);
+        if (dir != null)
+            Loading = Search(dir);
+    }
+
+    async Task Search(string root)
+    {
+        int mine = Clear();
+        var ct = search.Token;
+        try
+        {
+            var all = await Task.Run(() => NewIn(root, ct));
+            if (mine != turn)
+                return;
+            foreach (var f in all)
+                Found.Add(f);
+            if (all.Count == 0)
+                Problem = T.NothingFound(root);
+        }
+        catch (OperationCanceledException) { }
+        finally
+        {
+            if (mine == turn)
+                IsChecking = false;
+        }
+    }
+
+    /// <summary>Yang sudah terdaftar tidak ikut. Beberapa file compose di satu repositori adalah satu proyek.</summary>
+    List<FoundProject> NewIn(string root, CancellationToken ct)
+    {
+        var all = new List<FoundProject>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var dir in ProjectScan.Find(root, ct))
+        {
+            ct.ThrowIfCancellationRequested();
+            try
+            {
+                var n = NewProject.From(app.Config, dir);
+                if (n.IsNew && seen.Add(n.Project.WindowsDir))
+                    all.Add(new FoundProject { Folder = dir, Name = n.Project.Name, Place = Path.GetRelativePath(root, dir) is var place && place == "." ? dir : place });
+            }
+            catch (Exception e) when (e is InvalidOperationException or IOException or UnauthorizedAccessException) { } // terlalu luas atau tidak bisa dibaca
+        }
+        return all;
+    }
+
+    bool CanConnectFound() => Found.Any(f => f.IsChecked);
+
+    [RelayCommand(CanExecute = nameof(CanConnectFound))]
+    void ConnectFound()
+    {
+        Folders.AddRange(Found.Where(f => f.IsChecked).Select(f => f.Folder));
+        Done?.Invoke();
     }
 
     void Show(NewProject n, (int Files, long Bytes) size)

@@ -38,6 +38,7 @@ static partial class Tests
             await WebPorts();
             await OnOneThread(SharedPorts);
             await OnOneThread(Connecting);
+            await OnOneThread(Scanning);
             await Setup();
             await ClockSuite();
             FreshSuite();

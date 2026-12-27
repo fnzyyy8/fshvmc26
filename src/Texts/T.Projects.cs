@@ -147,4 +147,9 @@ public static partial class T
     public static string EnvMissing => Lang.Text();
     public static string AlreadyConnected(string folder, string project) => Lang.Text([folder, project]);
     public static string ComposeLabel => Lang.Text();
+    public static string ScanButton => Lang.Text();
+    public static string ScanTip => Lang.Text();
+    public static string ConnectChecked => Lang.Text();
+    public static string FoundHint => Lang.Text();
+    public static string NothingFound(string folder) => Lang.Text([folder]);
 }

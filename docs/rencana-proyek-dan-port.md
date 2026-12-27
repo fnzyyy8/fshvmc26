@@ -4,7 +4,7 @@
 
 **Tujuan:** status menghitung proyek, bukan container. Menghubungkan proyek cukup dengan memilih foldernya. Dua proyek yang memakai port sama bisa berjalan bersamaan.
 
-**Status:** rencana, 27 Desember 2026, menunggu persetujuan. Belum ada kode yang dibuat.
+**Status:** Task A sampai E selesai di branch lokal `tahap-5-proyek-dan-port`, 27 Desember 2026. Belum digabung, dipasang, atau diunggah.
 
 **Batasan tetap:** file compose, `.env`, Dockerfile, dan kode proyek tidak pernah diubah. Semuanya berjalan tanpa hak admin.
 
@@ -155,8 +155,8 @@ Masing-masing punya tes di task pemiliknya:
 
 - Folder `node_modules`, `vendor`, `.git`, dan tautan folder dilewati. Yang sudah terdaftar tidak ditampilkan.
 
-- [ ] Tes: batas 3 tingkat, folder tanpa izin baca, tautan yang berputar, dan pembatalan.
-- [ ] Commit: `Cari proyek di satu folder`
+- [x] Tes: batas 3 tingkat, folder tanpa izin baca, tautan yang berputar, dan pembatalan.
+- [x] Commit: `Cari proyek di satu folder`
 
 ## Urutan
 

@@ -618,5 +618,10 @@
   "ComposeBroken": "{0} has no services section, so there is nothing to run. Check the file, then choose the folder again.",
   "EnvMissing": "There is a .env.example file but no .env. Copy it to .env and fill in the values if this project needs it.",
   "AlreadyConnected": "Folder {0} is already part of project {1}. Choose another folder, or open that project in the list.",
-  "ComposeLabel": "Compose"
+  "ComposeLabel": "Compose",
+  "ScanButton": "Find projects...",
+  "ScanTip": "Choose a parent folder, such as your work folder. Folders inside it that have a compose file are listed for you to select.",
+  "ConnectChecked": "Connect selected",
+  "FoundHint": "Select the projects to connect. They won't be started yet.",
+  "NothingFound": "No new projects in {0}. Only folders with a compose file are listed, up to 3 levels deep. Choose a folder closer to the project."
 }

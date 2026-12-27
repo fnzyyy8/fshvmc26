@@ -5,14 +5,18 @@
   <DockPanel>
     <ui:TitleBar DockPanel.Dock="Top" Title="{v:Text ConnectProject}" ShowMaximize="False" ShowMinimize="False"/>
     <DockPanel DockPanel.Dock="Bottom" Margin="24,12,24,20" LastChildFill="False">
-      <ui:Button Command="{Binding EditDetailsCommand}" DockPanel.Dock="Left" Content="{v:Text EditDetails}"/>
-      <ui:Button Command="{Binding ConnectAndRunCommand}" DockPanel.Dock="Right" Style="{DynamicResource Primary}" Margin="0" IsDefault="True" Content="{v:Text ConnectAndRun}"/>
-      <ui:Button Command="{Binding ConnectCommand}" DockPanel.Dock="Right" Content="{v:Text ConnectOnly}"/>
+      <ui:Button Command="{Binding EditDetailsCommand}" DockPanel.Dock="Left" Visibility="{Binding ShowOne, Converter={StaticResource Show}}" Content="{v:Text EditDetails}"/>
+      <ui:Button Command="{Binding ConnectAndRunCommand}" DockPanel.Dock="Right" Style="{DynamicResource Primary}" Margin="0" IsDefault="True" Visibility="{Binding ShowOne, Converter={StaticResource Show}}" Content="{v:Text ConnectAndRun}"/>
+      <ui:Button Command="{Binding ConnectFoundCommand}" DockPanel.Dock="Right" Style="{DynamicResource Primary}" Margin="0" Visibility="{Binding HasFound, Converter={StaticResource Show}}" Content="{v:Text ConnectChecked}"/>
+      <ui:Button Command="{Binding ConnectCommand}" DockPanel.Dock="Right" Visibility="{Binding ShowOne, Converter={StaticResource Show}}" Content="{v:Text ConnectOnly}"/>
       <ui:Button IsCancel="True" DockPanel.Dock="Right" Content="{v:Text Cancel}"/>
     </DockPanel>
     <StackPanel Margin="24,8,24,0">
       <DockPanel Margin="0,0,0,12">
-        <ui:Button Command="{Binding BrowseCommand}" DockPanel.Dock="Right" Margin="12,0,0,0" VerticalAlignment="Top" Content="{v:Text PickFolderButton}"/>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="12,0,0,0" VerticalAlignment="Top">
+          <ui:Button Command="{Binding ScanCommand}" ToolTip="{v:Text ScanTip}" Content="{v:Text ScanButton}"/>
+          <ui:Button Command="{Binding BrowseCommand}" Margin="0" Content="{v:Text PickFolderButton}"/>
+        </StackPanel>
         <TextBlock Text="{v:Text ConnectHint}" Style="{DynamicResource Hint}" VerticalAlignment="Center"/>
       </DockPanel>
       <TextBlock Text="{v:Text CheckingFolder}" Style="{DynamicResource Hint}" Visibility="{Binding IsChecking, Converter={StaticResource Show}}"/>
@@ -41,6 +45,25 @@
           </Grid>
         </StackPanel>
       </Border>
+      <StackPanel Visibility="{Binding HasFound, Converter={StaticResource Show}}">
+        <TextBlock Text="{v:Text FoundHint}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+        <Border Style="{DynamicResource Card}" Padding="12,8">
+          <ScrollViewer MaxHeight="320" VerticalScrollBarVisibility="Auto">
+            <ItemsControl ItemsSource="{Binding Found}" Focusable="False">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <CheckBox IsChecked="{Binding IsChecked}" AutomationProperties.Name="{Binding Name}">
+                    <StackPanel>
+                      <TextBlock Text="{Binding Name}" TextWrapping="Wrap"/>
+                      <TextBlock Text="{Binding Place}" Style="{DynamicResource Hint}"/>
+                    </StackPanel>
+                  </CheckBox>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </Border>
+      </StackPanel>
       <TextBlock Text="{Binding Problem}" Style="{DynamicResource Trouble}" Margin="0,10,0,0" Visibility="{Binding Problem, Converter={StaticResource ShowText}}"/>
       <ItemsControl ItemsSource="{Binding Notes}" Focusable="False">
         <ItemsControl.ItemTemplate>

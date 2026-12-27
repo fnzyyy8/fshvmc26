@@ -618,5 +618,10 @@
   "ComposeBroken": "{0} tidak punya bagian services, jadi tidak ada yang bisa dijalankan. Periksa isi filenya, lalu pilih foldernya lagi.",
   "EnvMissing": "File .env belum ada, sedangkan .env.example ada. Salin menjadi .env dan isi nilainya jika proyek ini membutuhkannya.",
   "AlreadyConnected": "Folder {0} sudah termasuk proyek {1}. Pilih folder lain, atau buka proyek itu di daftar.",
-  "ComposeLabel": "Compose"
+  "ComposeLabel": "Compose",
+  "ScanButton": "Cari proyek...",
+  "ScanTip": "Pilih satu folder induk, misalnya folder kerja Anda. Folder di dalamnya yang punya file compose ditampilkan untuk dicentang.",
+  "ConnectChecked": "Hubungkan yang dicentang",
+  "FoundHint": "Centang proyek yang ingin dihubungkan. Proyeknya belum dijalankan.",
+  "NothingFound": "Tidak ada proyek baru di {0}. Yang dicari hanya folder berisi file compose, paling dalam 3 tingkat. Pilih folder yang lebih dekat ke proyeknya."
 }
