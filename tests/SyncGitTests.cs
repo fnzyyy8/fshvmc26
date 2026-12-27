@@ -82,4 +82,64 @@ static partial class Tests
             Ok(waited && await vm("ls cabang.txt; ls -d .git 2>/dev/null") == "cabang.txt", "menunggu Git selesai, dan .git tidak disalin");
         }
     }
+
+    /// <summary>Git sungguhan: isi VM harus sama dengan Windows setelah pindah branch dan git pull.</summary>
+    static async Task RealGit(SshClient ssh, ProjectConfig p)
+    {
+        string root = p.WindowsDir, origin = root + "-asal";
+        Directory.CreateDirectory(root);
+        async Task git(string dir, string args)
+        {
+            var r = await ProcessRunner.Exec("git", "-C \"" + dir + "\" -c user.name=uji -c user.email=uji@example.invalid -c core.autocrlf=false -c commit.gpgsign=false " + args, 30000, null, default);
+            if (r.Code != 0)
+                throw new Exception("git " + args + ": " + r.Message);
+        }
+        async Task commit(string dir, string message)
+        {
+            await git(dir, "add -A");
+            await git(dir, "commit -q -m " + message);
+        }
+        using var s = new ProjectSync(ssh, p, x => { });
+        async Task<bool> same()
+        {
+            await s.Flush();
+            var windows = Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories).Select(f => Path.GetRelativePath(root, f).Replace('\\', '/')).Where(f => !f.StartsWith(".git/"))
+                .Order(StringComparer.Ordinal).Select(f => f + "=" + File.ReadAllText(Path.Combine(root, f)));
+            var linux = await ssh.Run("cd " + p.VmDir + " && find . -type f | sed 's|^./||' | LC_ALL=C sort | while read -r f; do echo \"$f=$(cat \"$f\")\"; done", 30);
+            return linux.Out.Trim().Replace("\r", "") == string.Join("\n", windows);
+        }
+        try
+        {
+            await git(root, "init -q -b main");
+            Directory.CreateDirectory(Path.Combine(root, "src"));
+            File.WriteAllText(Path.Combine(root, "src", "a.txt"), "main");
+            File.WriteAllText(Path.Combine(root, "hanya-main.txt"), "x");
+            await commit(root, "satu");
+            s.Watch();
+            Ok(await same(), "Git: isi awal sama");
+            await git(root, "switch -q -c fitur");
+            File.WriteAllText(Path.Combine(root, "src", "a.txt"), "fitu");
+            File.WriteAllText(Path.Combine(root, "src", "baru.txt"), "y");
+            File.Delete(Path.Combine(root, "hanya-main.txt"));
+            await commit(root, "dua");
+            bool there = await same();
+            await git(root, "switch -q main");
+            bool back = await same();
+            await git(root, "switch -q fitur");
+            Ok(there && back && await same() && File.Exists(Path.Combine(root, "src", "baru.txt")), "Git: pindah branch bolak-balik, termasuk file yang dihapus");
+            await git(root, "switch -q main");
+            await git(root, "clone -q . \"" + origin + "\"");
+            File.WriteAllText(Path.Combine(origin, "src", "a.txt"), "dari teman");
+            File.Delete(Path.Combine(origin, "hanya-main.txt"));
+            await commit(origin, "tiga");
+            await git(root, "pull -q \"" + origin + "\" main");
+            Ok(await same() && File.ReadAllText(Path.Combine(root, "src", "a.txt")) == "dari teman" && !File.Exists(Path.Combine(root, "hanya-main.txt")), "Git: git pull mengubah dan menghapus file di VM");
+        }
+        finally
+        {
+            foreach (var dir in new[] { root, origin }.Where(Directory.Exists)) // objek Git hanya-baca, jadi tidak bisa langsung dihapus
+                foreach (var f in Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories))
+                    File.SetAttributes(f, FileAttributes.Normal);
+        }
+    }
 }

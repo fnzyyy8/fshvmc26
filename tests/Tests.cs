@@ -331,7 +331,9 @@ static partial class Tests
                 try
                 {
                     var s2 = await status.Get();
-                    Ok(s2.Containers.Any(c => c.Project == "Uji" && c.Running), "container dikenali sebagai milik proyek");
+                    for (int i = 0; i < 3 && !s2.DockerOk; i++) // VM yang sibuk bisa terlambat menjawab
+                        s2 = await status.Get();
+                    Ok(s2.Containers.Any(c => c.Project == "Uji" && c.Running), "container dikenali sebagai milik proyek (Docker menjawab: " + s2.DockerOk + ")");
                     Ok((await ssh.Run(DockerService.ComposeScript(p, "stop"), 90)).Ok && !(await status.Get()).Containers.Any(c => c.Project == "Uji" && c.Running), "compose stop");
                 }
                 finally { Ok(ssh.Run(DockerService.ComposeScript(p, "down -v"), 90).Result.Ok, "compose down"); }
@@ -383,6 +385,7 @@ static partial class Tests
                 Ok((await ssh.Run("cd " + p.VmDir + "; cat live.txt sub/dalam/z.txt; ls hapus.txt node_modules 2>/dev/null")).Out.Trim() == "livez", "perubahan langsung: kirim, hapus, subfolder");
             }
             await SyncGit(ssh, root, "/home/dev/" + name + "/git");
+            await RealGit(ssh, new ProjectConfig { Name = "Git nyata", WindowsDir = Path.Combine(root, "git-nyata"), VmDir = "/home/dev/" + name + "/git-nyata", Exclude = ".git", FirstCopyOnly = "", UseGitIgnore = true });
             await TwoWayLive(ssh, root, "/home/dev/" + name + "/dua");
             var foreign = new ProjectConfig { Name = "Asing", WindowsDir = src, VmDir = p.VmDir, NewVmDir = true };
             using (var s = new ProjectSync(ssh, foreign, m => { }))

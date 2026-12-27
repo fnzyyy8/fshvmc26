@@ -22,7 +22,7 @@ Status per 27 Desember 2026:
 | 2 | Selesai dan terpasang. Sisa: uji manual tampilan port (2.5) | `tahap-2-port-otomatis` |
 | 3 | Selesai dan terpasang, bawaannya mati. Sisa: masa percobaan di proyek nyata (3.8) | `tahap-3-sinkron-dua-arah` |
 | 4 | Task 4.1 sampai 4.6 selesai dan terpasang. [Rencana tampilan](rencana-tampilan.md) juga selesai, kecuali uji dengan orang. Installer (4.7) sudah dibuat, tinggal diuji di laptop baru (0D). Pembaruan aplikasi (4.8) juga sudah dibuat. Berikutnya Tahap 5 | `tahap-4-installer` |
-| 5 | Task 5.1 dan 5.3 selesai, belum terpasang. Berikutnya 5.4 | `tahap-5-final`, `tahap-5-pesan` |
+| 5 | Task 5.1, 5.3, 5.4, 5.5, 5.8, dan 5.10 selesai, belum terpasang. 5.6 lulus sejauh yang bisa diuji di laptop ini. 5.7 siap, menunggu izin terbit. 5.9 baru berupa rencana | `tahap-5-akhir` |
 
 Tampilan baru dengan WPF UI (di luar daftar task, diminta 26 Desember 2026) selesai di branch `tampilan-wpf-ui`, terpasang. Semua tombol sudah diuji, kecuali Start, Stop, dan Restart VM karena itu mematikan VM yang dipakai.
 
@@ -36,7 +36,7 @@ Jam VM yang tertinggal setelah laptop tidur (di luar daftar task, diminta 27 Des
 
 Halaman baru memakai gaya di `src/Views/Theme.xaml`.
 
-Yang terpasang di `dist` adalah versi dengan perbaikan jam (`ef49b04`), dipasang 27 Desember 2026. Versi sebelumnya (`f1dbd35`) disimpan di `artifacts/VMControl-tampilan-baru.exe`. Semua pekerjaan sudah digabungkan ke `main` dan ada di <https://github.com/fnzyyy8/fshvmc26>.
+Yang terpasang di `dist` adalah versi dengan perbaikan jam (`ef49b04`), dipasang 27 Desember 2026. Versi sebelumnya (`f1dbd35`) disimpan di `artifacts/VMControl-tampilan-baru.exe`. Pekerjaan sampai Task 5.3 sudah ada di `main` di <https://github.com/fnzyyy8/fshvmc26>. Task 5.4 sampai 5.8 masih di branch lokal `tahap-5-akhir`.
 
 **Menunggu Anda:**
 
@@ -44,6 +44,8 @@ Yang terpasang di `dist` adalah versi dengan perbaikan jam (`ef49b04`), dipasang
 2. Melihat tampilan port di aplikasi yang terpasang (2.5).
 3. Menguji installer di laptop baru (0D) sebelum aplikasi dibagikan. Unduh lewat browser, supaya peringatan Windows untuk program tanpa tanda tangan ikut terlihat.
 4. Meminta satu developer yang belum mengenal aplikasi menjalankan satu proyek tanpa bantuan ([rencana-tampilan.md](rencana-tampilan.md), Task 15).
+5. Menyetujui atau mengubah [rencana jumlah proyek, port otomatis, dan koneksi proyek](rencana-proyek-dan-port.md) (5.9), termasuk apakah dikerjakan sebelum rilis 3.0.0.
+6. Mengizinkan penggabungan ke `main` dan penerbitan 3.0.0 (5.7).
 
 ## 1. Cara mencicil
 
@@ -51,7 +53,7 @@ Yang terpasang di `dist` adalah versi dengan perbaikan jam (`ef49b04`), dipasang
 2. Satu tahap satu branch lokal, dengan satu commit atau lebih untuk tiap task. Branch tahap berikutnya dimulai dari branch sebelumnya, dan digabungkan ke `main` setelah disetujui.
 3. Tulis tesnya dulu, lalu kodenya. Tes tanpa VM: `.\build.ps1 -Test`. Tes dengan VM: `.\build.ps1 -TestVm`. Lulus berarti baris terakhir `SEMUA LULUS`.
 4. Centang task di dokumen ini, dan sertakan perubahannya di commit yang sama.
-5. Untuk melanjutkan bersama Claude di sesi baru, cukup tulis: `Kerjakan Task 5.4 dari docs/peta-jalan.md`.
+5. Untuk melanjutkan bersama Claude di sesi baru, cukup tulis: `Kerjakan Task 5.9 dari docs/peta-jalan.md`.
 
 **Titik berhenti yang aman:** setelah tahap mana pun, hasilnya sudah berguna walaupun tahap berikutnya belum dikerjakan.
 
@@ -188,10 +190,11 @@ Task 1.1 sampai 1.9 sama dengan Task 1 sampai 9 di rencana tahap 1.
 - [x] **5.3** (K) Pesan kesalahan
 - [x] **5.4** (K) Laporan diagnosa
 - [x] **5.5** (K) Siap sejak laptop dinyalakan
-- [ ] **5.6** (S) Pengujian akhir
+- [ ] **5.6** (S) Pengujian akhir. Bagian yang bisa diuji di laptop ini lulus, sisa uji di laptop baru
 - [ ] **5.8** (S) Pengingat versi besar. Sudah dibuat, sisa uji dengan rilis sungguhan: lihat [rencana-pembaruan.md](rencana-pembaruan.md)
+- [x] **5.10** (K) Pilihan simpan atau hapus data saat aplikasi dicopot
 - [ ] **5.9** (B) Jumlah proyek, port otomatis, dan koneksi proyek, menunggu persetujuan: lihat [rencana-proyek-dan-port.md](rencana-proyek-dan-port.md)
-- [ ] **5.7** (K) Rilis 3.0.0
+- [ ] **5.7** (K) Rilis 3.0.0. Paketnya sudah dibuat dan diperiksa, tinggal diterbitkan
 
 ---
 
@@ -651,6 +654,22 @@ Di laptop baru, dengan akun yang diterima developer:
 - [ ] Laptop dimatikan paksa saat container berjalan: VM menyala lagi dan datanya masih ada.
 - [ ] Seorang developer baru berhasil hanya dengan membaca Panduan.
 
+Yang sudah dibuktikan tes di laptop pengembangan, 27 Desember 2026. Daftar di atas baru dicentang setelah diulang di laptop baru.
+
+| Butir | Bukti | Bagian tes |
+| --- | --- | --- |
+| Penyiapan dari nol | 814 detik, termasuk dua kali dimatikan paksa dan satu kali dibatalkan | `siap` |
+| Perubahan file terlihat di container | Lulus | `cli` |
+| File buatan `exec` muncul di Windows | Lulus | `cli` |
+| `git pull` dan pindah branch | Lulus dengan Git sungguhan, termasuk file yang dihapus | `sync` |
+| File yang diubah di dua sisi | Lulus, versi VM dicadangkan | `sync` |
+| Kode keluar | Lulus, juga untuk perintah yang gagal | `cli` |
+| Penyiapan yang terputus | Lulus di setiap tahap | `siap` dan tes tanpa VM |
+| Kunci SSH berbeda | Lulus untuk dua folder terpisah | tes tanpa VM |
+| Dimatikan paksa | VM uji dimatikan paksa, lalu menyala lagi dengan data utuh | `siap` |
+
+Belum ada buktinya: installer tanpa permintaan admin di laptop baru, tiga proyek GitHub dengan bahasa berbeda, dan developer yang hanya membaca Panduan.
+
 ### Task 5.8: Pengingat versi besar
 
 Dikerjakan sebelum 5.7, supaya pengguna 3.0.0 sudah bisa diingatkan. Rinciannya di [rencana-pembaruan.md](rencana-pembaruan.md).
@@ -659,12 +678,27 @@ Dikerjakan sebelum 5.7, supaya pengguna 3.0.0 sudah bisa diingatkan. Rinciannya 
 - [x] Kerjakan Task 1 sampai 4 di rencana itu.
 - [ ] Pasang versi uji 2.9.0 dengan nama lain setelah 3.0.0 terbit, lalu pastikan pengingatnya muncul.
 
+### Task 5.10: Pilihan data saat dicopot
+
+Diminta 27 Desember 2026.
+
+- Setelah aplikasi dicopot muncul pertanyaan: **Simpan data** (bawaan, juga jika jendelanya ditutup) atau **Hapus semua data**. Hapus ditanyakan sekali lagi.
+- Yang dihapus hanya file buatan VM Control: setelan, disk VM, kunci, QEMU, cache, dan folder pemulihan. Folder proyek, file lain di folder yang sama, dan isi tautan tidak disentuh.
+- Pertanyaan tidak muncul jika VM Control lain di laptop itu memakai data yang sama.
+- Jika data disimpan, Docker dimatikan dengan rapi.
+
+- [x] Tes: simpan, ragu di pertanyaan kedua, hapus, file terkunci, tautan folder, dan file milik pengguna.
+- [x] Uji sungguhan dengan installer bernama lain dan data tiruan: pasang, copot, lalu tekan tiap pilihan.
+- [x] Commit: `Tawarkan simpan atau hapus data saat dicopot`
+
+Belum diuji: mencopot saat VM sungguhan menyala.
+
 ### Task 5.7: Rilis 3.0.0
 
 - [x] Ubah versi menjadi 3.0.0, karena cara memakai aplikasinya berubah dari 2.0.0.
 - [x] Tulis catatan rilis: isi, batasan, dan cara memperbarui dari versi lama. Lihat [rilis/3.0.0.md](rilis/3.0.0.md).
-- [ ] Jalankan `-Test`, `-TestVm`, dan `-TestUi`, lalu buat paketnya.
-- [ ] Periksa isi paket sekali lagi, terutama tidak ada kunci atau disk VM Anda.
+- [x] Jalankan `-Test`, `-TestVm`, dan `-TestUi`, lalu buat paketnya. Semua bagian lulus 27 Desember 2026.
+- [x] Periksa isi paket sekali lagi, terutama tidak ada kunci atau disk VM Anda: 116 file, tidak ada temuan.
 - [ ] Terbitkan lewat alur **Rilis** di GitHub (`vmc-3.0.0`), lalu pasang dari sana di satu laptop sebagai pemeriksaan terakhir.
 
 ---
