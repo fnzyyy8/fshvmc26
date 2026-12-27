@@ -21,4 +21,7 @@ Installer ini belum bertanda tangan digital, jadi Windows bisa menampilkan perin
 SHA-256: ``$hash``
 
 "@
+# Yang baru di versi ini, jika ditulis.
+$new = "$PSScriptRoot\..\docs\rilis\$Versi.md"
+if (Test-Path -LiteralPath $new) { $text = [IO.File]::ReadAllText((Resolve-Path -LiteralPath $new)) + $text }
 [IO.File]::WriteAllText((Join-Path (Split-Path $target) 'catatan.md'), $text.Replace("`r`n", "`n"))

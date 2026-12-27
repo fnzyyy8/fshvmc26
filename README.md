@@ -178,8 +178,9 @@ File QEMU diambil dari `%LOCALAPPDATA%\qemu-ubuntu\qemu`. Pakai `-Qemu <folder>`
 
 Untuk merilis versi baru:
 
-1. Gabungkan perubahannya ke `main` dan tunggu **Build dan tes** di tab **Actions** lulus.
-2. Buka **Actions** > **Rilis** > **Run workflow**, isi versinya, misalnya `3.0.0`, lalu jalankan. Bisa juga dengan tag: `git tag vmc-3.0.0`, lalu `git push origin vmc-3.0.0`.
+1. Tulis yang baru di `docs/rilis/<versi>.md`, misalnya `docs/rilis/3.0.0.md`. Isinya tampil di halaman rilis.
+2. Gabungkan perubahannya ke `main` dan tunggu **Build dan tes** di tab **Actions** lulus.
+3. Buka **Actions** > **Rilis** > **Run workflow**, isi versinya, misalnya `3.0.0`, lalu jalankan. Bisa juga dengan tag: `git tag vmc-3.0.0`, lalu `git push origin vmc-3.0.0`.
 
 GitHub lalu memeriksa nomornya, menjalankan tes, mengunduh QEMU, membuat installer, dan menerbitkan rilis `vmc-3.0.0` berisi `vmc-3.0.0-setup.exe` beserta hash-nya. Nama selain `vmc-x.x.x` dan versi yang tidak lebih baru ditolak. Nomor versi dan alamat halaman rilis diisi otomatis, jadi `src/VmControl.csproj` tidak perlu diubah. Tes yang membutuhkan VM tidak berjalan di GitHub: jalankan `-TestVm` dan `-TestUi` di laptop sebelum merilis.
 
