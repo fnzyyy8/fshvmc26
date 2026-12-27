@@ -74,6 +74,12 @@ static partial class Tests
                 toko.VmPortMap = new();
                 gudang.PortSets = [];
                 Ok(one(toko, 3390).Local == 3390, "tanpa Remote Desktop di VM: port 3390 bebas dipakai");
+                int baru = FreeRun(2);
+                one(toko, baru);
+                cfg.SshPort = baru;
+                s = one(toko, baru);
+                Ok(s.Local == baru + 1 && s.Holder == "VM Control", "port yang sudah terbuka lalu dibutuhkan VM Control: dilepas dan dialihkan ke " + s.Local);
+                cfg.SshPort = 1;
                 cfg.Extras = true;
                 s = one(toko, 3390);
                 Ok(s.Local > 3390 && s.Problem == null && s.Holder == "VM Control", "port milik VM Control dialihkan untuk proyek: " + s.Local);

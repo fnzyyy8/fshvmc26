@@ -114,7 +114,7 @@ public class TunnelService : IDisposable
             foreach (var p in want.Keys.Where(p => !problems.ContainsKey(p)))
             {
                 int now = open.FirstOrDefault(t => t.Value.To == want[p] && !t.Value.Process.HasExited).Key;
-                if (now != 0 && (movable(p) ? owners[p].PortMap.GetValueOrDefault(p, now) == now : now == p))
+                if (now != 0 && !own.Contains(now) && (movable(p) ? owners[p].PortMap.GetValueOrDefault(p, now) == now : now == p))
                     local[p] = now;
             }
             var keep = local.Values.ToHashSet();
