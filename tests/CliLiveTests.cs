@@ -34,6 +34,7 @@ static partial class Tests
             (App, host) = ui.Invoke(() =>
             {
                 var app = new AppState(AppConfig.Load(config), Dialogs);
+                app.Ssh.Trouble += detail => Console.WriteLine("      rincian koneksi " + DateTime.Now.ToString("HH:mm:ss.f") + ": " + detail);
                 app.Config.DockerTunnel = false;
                 var h = new CliHost(app, CliProtocol.InstanceId(config));
                 h.Start();

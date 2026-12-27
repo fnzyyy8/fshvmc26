@@ -22,7 +22,7 @@ Status per 27 Desember 2026:
 | 2 | Selesai dan terpasang. Sisa: uji manual tampilan port (2.5) | `tahap-2-port-otomatis` |
 | 3 | Selesai dan terpasang, bawaannya mati. Sisa: masa percobaan di proyek nyata (3.8) | `tahap-3-sinkron-dua-arah` |
 | 4 | Task 4.1 sampai 4.6 selesai dan terpasang. [Rencana tampilan](rencana-tampilan.md) juga selesai, kecuali uji dengan orang. Installer (4.7) sudah dibuat, tinggal diuji di laptop baru (0D). Pembaruan aplikasi (4.8) juga sudah dibuat, tombolnya menunggu alamat repo (P3). Berikutnya Tahap 5 | `tahap-4-installer` |
-| 5 | Task 5.1 selesai, belum terpasang. Berikutnya 5.3 | `tahap-5-final` |
+| 5 | Task 5.1 dan 5.3 selesai, belum terpasang. Berikutnya 5.4 | `tahap-5-final`, `tahap-5-pesan` |
 
 Tampilan baru dengan WPF UI (di luar daftar task, diminta 26 Desember 2026) selesai di branch `tampilan-wpf-ui`, terpasang. Semua tombol sudah diuji, kecuali Start, Stop, dan Restart VM karena itu mematikan VM yang dipakai.
 
@@ -52,7 +52,7 @@ Yang terpasang di `dist` adalah versi dengan perbaikan jam (`92fbe2c`), dipasang
 2. Satu tahap satu branch lokal, dengan satu commit atau lebih untuk tiap task. Branch tahap berikutnya dimulai dari branch sebelumnya, dan digabungkan ke `main` setelah disetujui.
 3. Tulis tesnya dulu, lalu kodenya. Tes tanpa VM: `.\build.ps1 -Test`. Tes dengan VM: `.\build.ps1 -TestVm`. Lulus berarti baris terakhir `SEMUA LULUS`.
 4. Centang task di dokumen ini, dan sertakan perubahannya di commit yang sama.
-5. Untuk melanjutkan bersama Claude di sesi baru, cukup tulis: `Kerjakan Task 5.3 dari docs/peta-jalan.md`.
+5. Untuk melanjutkan bersama Claude di sesi baru, cukup tulis: `Kerjakan Task 5.4 dari docs/peta-jalan.md`.
 
 **Titik berhenti yang aman:** setelah tahap mana pun, hasilnya sudah berguna walaupun tahap berikutnya belum dikerjakan.
 
@@ -186,7 +186,7 @@ Task 1.1 sampai 1.9 sama dengan Task 1 sampai 9 di rencana tahap 1.
 
 - [x] **5.1** (K) Aplikasi benar-benar kosong
 - [ ] **5.2** (S) Halaman Panduan. Sudah dibuat lewat Task 14 di [rencana-tampilan.md](rencana-tampilan.md), tinggal dibaca satu orang yang belum mengenal aplikasi ini
-- [ ] **5.3** (K) Pesan kesalahan
+- [x] **5.3** (K) Pesan kesalahan
 - [ ] **5.4** (K) Laporan diagnosa
 - [ ] **5.5** (K) Siap sejak laptop dinyalakan
 - [ ] **5.6** (S) Pengujian akhir
@@ -600,9 +600,18 @@ Isi, dengan bahasa untuk orang yang baru menerima laptop:
 
 ### Task 5.3: Pesan kesalahan
 
-- [ ] Kumpulkan semua pesan `throw`, `fail`, dan `Notify`. Tiap pesan harus menyebut apa yang terjadi dan apa yang harus dilakukan.
-- [ ] Hilangkan istilah QEMU, SSH, dan tunnel dari pesan harian. Rinciannya tetap ada di log.
-- [ ] Commit: `Perjelas pesan kesalahan`
+- [x] Kumpulkan semua pesan `throw`, `fail`, dan `Notify`. Tiap pesan harus menyebut apa yang terjadi dan apa yang harus dilakukan.
+- [x] Hilangkan istilah QEMU, SSH, dan tunnel dari pesan harian. Rinciannya tetap ada di log.
+- [x] Commit: `Perjelas pesan kesalahan`
+
+Yang ditambahkan saat dikerjakan, 27 Desember 2026:
+
+- Rincian teknis, misalnya pesan asli dari SSH, tertulis di **Lanjutan** > **VM** > **Aktivitas** dengan awalan "Rincian:".
+- Satu-satunya pengecualian istilah adalah "OpenSSH Client", karena itu nama fiturnya di Setelan Windows.
+- Pesan asli dari Docker dan program di VM tetap ditampilkan apa adanya.
+- File pengaturan yang rusak dijelaskan, dan tidak pernah ditimpa.
+- Perintah yang dikirim tepat setelah koneksi VM putus tidak lagi memakai koneksi yang sudah mati (commit terpisah).
+- `Tests.exe pesan` menolak pesan baru yang memakai istilah itu atau tidak menyebut tindakan.
 
 ### Task 5.4: Laporan diagnosa
 

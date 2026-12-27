@@ -45,6 +45,7 @@ public partial class AppState : ObservableObject
         Config = config;
         Dialogs = dialogs;
         Ssh = new SshClient(config);
+        Ssh.Trouble += detail => Log(T.Details(detail));
         Qemu = new QemuService(config, Ssh);
         Docker = new DockerService(Ssh);
         System = new SystemService(Ssh);
@@ -406,6 +407,8 @@ public partial class AppState : ObservableObject
         catch (Exception e)
         {
             end = T.JobFailed(name, e.Message);
+            if (e is ExplainedException known)
+                Log(T.Details(known.Detail));
             Failure = end;
             if (!WindowVisible)
                 Notify(end);

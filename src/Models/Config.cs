@@ -170,7 +170,11 @@ public class AppConfig
         AppConfig c;
         if (File.Exists(path))
         {
-            c = JsonSerializer.Deserialize<AppConfig>(File.ReadAllText(path, Encoding.UTF8), Json);
+            try
+            {
+                c = JsonSerializer.Deserialize<AppConfig>(File.ReadAllText(path, Encoding.UTF8), Json);
+            }
+            catch (JsonException e) { throw new InvalidDataException(T.ConfigBroken(path), e); }
             if (c == null)
                 throw new InvalidDataException(T.ConfigEmpty(path));
             if (c.Projects == null)

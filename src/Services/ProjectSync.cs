@@ -148,7 +148,7 @@ public partial class ProjectSync : IDisposable
             var r = await client.Run(find, 180);
             bool noDir = r.Out.StartsWith("@@NODIR");
             if (!noDir && !r.Out.Contains("@@END"))
-                throw new Exception(T.ReadFolderFailed + ": " + r.Message);
+                throw client.Failure(T.ReadFolderFailed, r);
             var remote = new Dictionary<string, FileEntry>(StringComparer.Ordinal);
             foreach (var line in r.Out.Split('\n'))
             {
@@ -321,7 +321,7 @@ public partial class ProjectSync : IDisposable
             if (!last && SshClient.Refused(ssh.ExitCode, err.Result))
                 return null;
             if (broken || ssh.ExitCode != 0)
-                throw new Exception(T.CopyFailed + ": " + (err.Result + output.Result).Trim());
+                throw client.Failure(T.CopyFailed, ssh.ExitCode, err.Result + output.Result);
         }
         return missed;
     }
@@ -367,7 +367,7 @@ public partial class ProjectSync : IDisposable
         {
             var r = await client.Run("cd " + Shell.Quote(P.VmDir) + " && rm -f -- " + string.Join(" ", c.Select(x => Shell.Quote("./" + x))), 60);
             if (!r.Ok)
-                throw new Exception(T.DeleteFailed + ": " + r.Message);
+                throw client.Failure(T.DeleteFailed, r);
         }
         var folders = new HashSet<string>();
         foreach (var f in files)
@@ -591,7 +591,7 @@ public partial class ProjectSync : IDisposable
                 {
                     var r = await client.Run("cd " + Shell.Quote(P.VmDir) + " && rm -rf -- " + string.Join(" ", c.Select(x => Shell.Quote("./" + x))), 60);
                     if (!r.Ok)
-                        throw new Exception(T.DeleteFailed + ": " + r.Message);
+                        throw client.Failure(T.DeleteFailed, r);
                 }
             await Send(send.Keys.ToList(), res);
             if (record != null && send.Count > 0)

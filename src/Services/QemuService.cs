@@ -130,8 +130,8 @@ public class QemuService
                     return;
                 }
                 // Pada booting pertama, SSH bisa menjawab sebelum akunnya dibuat.
-                if (first == null && r.Err.Contains("Permission denied") || r.Err.Contains("HOST IDENTIFICATION"))
-                    throw new Exception(T.SshRefused(r.Message));
+                if (first == null && r.LoginRefused || r.KeyChanged)
+                    throw new Exception(r.Message);
                 if (HasPanic(ReadConsole(200000)))
                 {
                     panic = true;
@@ -196,6 +196,6 @@ public class QemuService
             throw new Exception(T.SnapshotNameRule);
         var r = await ProcessRunner.Exec(QemuImg, "snapshot " + flag + " " + name + " \"" + Disk + "\"", 600000, null, CancellationToken.None);
         if (!r.Ok)
-            throw new Exception(r.Message);
+            throw new ExplainedException(T.SnapshotBroken, r.Message);
     }
 }

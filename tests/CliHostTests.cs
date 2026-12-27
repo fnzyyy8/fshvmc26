@@ -55,7 +55,7 @@ static partial class Tests
                 m = await Ask(pipe, toko, 1, "run", "-v", @"D:\lain:/x", "y");
                 Ok(m.Type == "fail" && m.Text.Contains(@"D:\lain"), "volume di luar proyek ditolak: " + m.Text);
                 m = await Ask(pipe, toko, 1, "ps");
-                Ok(m.Type == "fail" && m.Text.Contains("QEMU tidak ditemukan") && app.Power == PowerPhase.None && app.IsIdle, "VM gagal menyala dijelaskan: " + m.Text);
+                Ok(m.Type == "fail" && m.Text.Contains("Program VM tidak ditemukan") && app.Power == PowerPhase.None && app.IsIdle, "VM gagal menyala dijelaskan: " + m.Text);
                 Ok(c.Projects.Count == 1, "perintah yang gagal sebelum VM siap tidak mendaftarkan proyek");
                 app.Power = PowerPhase.Stopping;
                 m = await Ask(pipe, toko, 1, "ps");

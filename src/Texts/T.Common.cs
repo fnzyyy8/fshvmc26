@@ -32,4 +32,7 @@ public static partial class T
     public static string StopIt => Lang.Text();
     public static string Update => Lang.Text();
     public static string MoreSettings => Lang.Text();
+    public static string Details(string text) => Lang.Text([text]);
+    public static string FailedBecause(string what, string reason) => Lang.Text([what, reason]);
+    public static string ConfigBroken(string path) => Lang.Text([path]);
 }

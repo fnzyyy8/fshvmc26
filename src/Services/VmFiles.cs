@@ -77,7 +77,7 @@ public class VmFiles : IVmFiles
     {
         var r = await ssh.Run(script, timeout);
         if (!r.Ok)
-            throw new Exception(what + ": " + r.Message);
+            throw ssh.Failure(what, r);
         return r.Out;
     }
 
@@ -95,7 +95,7 @@ public class VmFiles : IVmFiles
         var home = "/home/" + ssh.User;
         var r = await ssh.Run("find " + Shell.Quote(home) + " -mindepth 1 -maxdepth 1 ! -empty -printf '%f\\n' 2>/dev/null; echo @@END");
         if (!r.Out.Contains("@@END"))
-            throw new Exception(T.ReadFolderFailed + ": " + r.Message);
+            throw ssh.Failure(T.ReadFolderFailed, r);
         return r.Out.Split('\n').Where(x => x.Length > 0 && x != "@@END").Select(x => home + "/" + x).ToHashSet();
     }
 
@@ -274,7 +274,7 @@ public class VmFiles : IVmFiles
             if (end.Code == 0)
                 return Parse(Encoding.UTF8.GetString(output.ToArray()));
             if (attempt == 4 || !SshClient.Refused(end.Code, end.Err))
-                throw new Exception(T.CopyFailed + ": " + end.Err.Trim());
+                throw ssh.Failure(T.CopyFailed, end.Code, end.Err);
             await Task.Delay(500 * attempt);
         }
     }
@@ -325,7 +325,7 @@ public class VmFiles : IVmFiles
             if (started && end.Code != 255)
                 return;
             if (attempt == 4 || started || !SshClient.Refused(end.Code, end.Err))
-                throw new IOException(T.PullFailed + ": " + end.Err.Trim());
+                throw ssh.Failure(T.PullFailed, end.Code, end.Err);
             await Task.Delay(500 * attempt);
         }
     }

@@ -20,7 +20,7 @@ public class SshClient : IDisposable
     public SshClient(AppConfig cfg)
     {
         Cfg = cfg;
-        shared = new SshConnection(() => new SshConnection.Endpoint(Cfg.User, Cfg.SshPort, Key, KnownHostsFile));
+        shared = new SshConnection(() => new SshConnection.Endpoint(Cfg.User, Cfg.SshPort, Key, KnownHostsFile), detail => Trouble?.Invoke(detail));
     }
 
     public string User => Cfg.User;
@@ -73,7 +73,8 @@ public class SshClient : IDisposable
     }
 
     /// <summary>Ditutup sebelum login, jadi perintahnya pasti belum berjalan dan aman diulang.</summary>
-    public static bool Refused(int code, string err) => code == 255 && (err.Contains("Connection closed by 127.0.0.1") || err.Contains("kex_exchange_identification"));
+    public static bool Refused(int code, string err) => code == 255 && EarlyEnds.Any(err.Contains);
+    static readonly string[] EarlyEnds = { "Connection closed by 127.0.0.1", "Connection reset by 127.0.0.1", "kex_exchange_identification", "banner exchange", "ssh: connect to host" };
 
     public void OpenTerminal(string remoteCommand)
     {
@@ -115,9 +116,32 @@ public class SshClient : IDisposable
             {
                 var r = await Run("echo \"@@PID $$\"\n" + script, timeoutSec, root, line, late.Token);
                 if (!ct.IsCancellationRequested && !r.Ok)
-                    throw r.TimedOut ? new Exception(T.TimedOut) : new ExitCodeException(r.Code, T.ExitedWith(r.Code, r.Message.Split('\n').Last()));
+                    throw r.TimedOut ? new Exception(T.TimedOut) : new ExitCodeException(r.Code, r.Detail != null ? r.Message : T.ExitedWith(r.Code, r.Message.Split('\n').Last()));
             }
         }
+    }
+
+    /// <summary>Rincian teknis koneksi yang gagal, untuk log. Dipanggil dari thread lain.</summary>
+    public event Action<string> Trouble;
+
+    /// <summary>Kesalahan dari perintah lewat koneksi bersama. Pesan koneksi dan batas waktu sudah menyebut tindakannya.</summary>
+    public Exception Failure(string what, CmdResult r) =>
+        r.TimedOut || r.Detail != null ? new Exception(what + ": " + r.Message) : Because(what, r.Code, r.Message);
+
+    /// <summary>Kesalahan dari ssh.exe tersendiri. Kode 255 berarti koneksinya yang gagal.</summary>
+    public Exception Failure(string what, int code, string err)
+    {
+        if (code != 255)
+            return Because(what, code, err);
+        if (err.Trim().Length > 0)
+            shared.Tell(err.Trim());
+        return new Exception(what + ": " + T.ConnectionLost);
+    }
+
+    static Exception Because(string what, int code, string reason)
+    {
+        reason = reason.Trim().TrimEnd('.');
+        return new Exception(reason.Length > 0 ? T.FailedBecause(what, reason) : what + ": " + T.AnswerIncomplete(code));
     }
 
     public void Dispose() => shared.Dispose();

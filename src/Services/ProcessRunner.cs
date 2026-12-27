@@ -13,6 +13,12 @@ public class CmdResult
     public string Out = "";
     public string Err = "";
     public bool TimedOut;
+    /// <summary>Kesalahan asli saat koneksinya yang gagal, untuk log. null jika perintahnya sendiri yang gagal.</summary>
+    public string Detail;
+    /// <summary>VM menolak kunci aplikasi.</summary>
+    public bool LoginRefused;
+    /// <summary>Kunci VM bukan yang tersimpan.</summary>
+    public bool KeyChanged;
     public bool Ok => Code == 0 && !TimedOut;
     public string Message
     {

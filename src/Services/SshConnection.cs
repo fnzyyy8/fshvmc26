@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Net.Sockets;
@@ -35,7 +36,38 @@ public class SshConnection : IDisposable
     Endpoint connectedTo;
     volatile bool disposed;
 
-    public SshConnection(Func<Endpoint> endpoint) { this.endpoint = endpoint; }
+    readonly Action<string> trouble;
+    readonly Dictionary<string, DateTime> told = new Dictionary<string, DateTime>();
+    /// <summary>Alasan yang sama baru dilaporkan lagi setelah selama ini, supaya percobaan ulang tidak memenuhi log.</summary>
+    public TimeSpan RepeatAfter { get; set; } = TimeSpan.FromMinutes(10);
+
+    /// <param name="trouble">Menerima rincian teknis koneksi yang gagal, sekali untuk alasan yang sama sampai tersambung lagi atau RepeatAfter lewat.</param>
+    public SshConnection(Func<Endpoint> endpoint, Action<string> trouble)
+    {
+        this.endpoint = endpoint;
+        this.trouble = trouble;
+    }
+
+    public void Tell(string detail)
+    {
+        lock (told)
+        {
+            if (told.TryGetValue(detail, out var at) && DateTime.UtcNow - at < RepeatAfter)
+                return;
+            told[detail] = DateTime.UtcNow;
+        }
+        trouble(detail);
+    }
+
+    CmdResult Lost(Output output, string message, string detail)
+    {
+        Tell(detail);
+        var r = output.Result(255, message);
+        r.Detail = detail;
+        return r;
+    }
+
+    sealed class KeyChangedException(string message) : SshException(message);
 
     /// <summary>
     /// Kode 255 berarti koneksinya yang gagal. Perintah yang terputus di tengah jalan tidak diulang, karena mungkin sudah berjalan.
@@ -64,12 +96,23 @@ public class SshConnection : IDisposable
                     _ = Probe(client);
                 return r;
             }
-            catch (SshAuthenticationException e) { return output.Result(255, "Permission denied: " + e.Message); }
+            catch (SshAuthenticationException e)
+            {
+                var r = Lost(output, T.VmLoginRefused(endpoint().Key), e.Message);
+                r.LoginRefused = true;
+                return r;
+            }
+            catch (KeyChangedException e)
+            {
+                var r = Lost(output, e.Message, "REMOTE HOST IDENTIFICATION HAS CHANGED");
+                r.KeyChanged = true;
+                return r;
+            }
             catch (Exception e) when (IsConnectionError(e))
             {
                 if (client != null && (e is SshConnectionException || e is SocketException))
                     Forget(client);
-                return output.Result(255, e.Message);
+                return Lost(output, T.ConnectionLost, e.Message);
             }
             finally
             {
@@ -92,7 +135,7 @@ public class SshConnection : IDisposable
             await run.WaitAsync(ct).ConfigureAwait(false);
             await read.WaitAsync(ct).ConfigureAwait(false);
             if (cmd.ExitStatus == null && !client.IsConnected)
-                throw new SshConnectionException(T.ConnectionLost);
+                throw new SshConnectionException("Connection lost before the exit status.");
             return cmd.ExitStatus ?? 255;
         }
         finally
@@ -133,6 +176,8 @@ public class SshConnection : IDisposable
                     client.ConnectionInfo.Timeout = PatientTime;
                     connectedTo = to;
                     current = client;
+                    lock (told)
+                        told.Clear();
                     if (disposed)
                         _ = Drop();
                     return client;
@@ -141,7 +186,7 @@ public class SshConnection : IDisposable
                 {
                     Quiet(client.Dispose);
                     if (changed)
-                        throw new SshException(T.VmKeyChanged(to.Port, to.KnownHosts));
+                        throw new KeyChangedException(T.VmKeyChanged(to.Port, to.KnownHosts));
                     // Ditutup sebelum login: perintahnya pasti belum berjalan dan aman diulang.
                     if (attempt == 4 || !(e is SshConnectionException))
                         throw;

@@ -52,7 +52,6 @@ public static partial class T
     public static string StoppedWaiting => Lang.Text();
     public static string QemuExited => Lang.Text();
     public static string VmReady => Lang.Text();
-    public static string SshRefused(string message) => Lang.Text([message]);
     public static string SshSilent(int minutes) => Lang.Text([minutes]);
     public static string PanicRetry => Lang.Text();
     public static string PanicAgain => Lang.Text();
@@ -62,4 +61,6 @@ public static partial class T
     public static string SnapshotNameRule => Lang.Text();
     public static string ClockFixed(string behind) => Lang.Text([behind]);
     public static string ClockNotFixed(string reason) => Lang.Text([reason]);
+    public static string VmLoginRefused(string key) => Lang.Text([key]);
+    public static string SnapshotBroken => Lang.Text();
 }

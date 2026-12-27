@@ -39,9 +39,12 @@ static partial class Tests
             await Setup();
             await ClockSuite();
             FreshSuite();
+            await MessageSuite();
         }
         else if (a[0] == "kosong")
             FreshSuite();
+        else if (a[0] == "pesan")
+            await MessageSuite();
         else if (a[0] == "jam")
             await ClockSuite();
         else if (a[0] == "kerangka")
@@ -121,7 +124,7 @@ static partial class Tests
         w.Reset(S(C("db", "running", "Up")));
         Ok(w.Check(S(C("db", "running", "Up (unhealthy)"))).Count == 1, "unhealthy dilaporkan");
         var hang = new VmStatus { VmRunning = true, Panic = true };
-        Ok(w.Check(hang).Count + w.Check(hang).Count == 0 && w.Check(hang).Single().Contains("panic"), "panic dilaporkan pada kegagalan ketiga");
+        Ok(w.Check(hang).Count + w.Check(hang).Count == 0 && w.Check(hang).Single().Contains("crash"), "panic dilaporkan pada kegagalan ketiga");
         Ok(w.Check(new VmStatus()).Single().Contains("VM mati"), "VM mati dilaporkan");
         w.Reset(new VmStatus());
         Ok(w.Check(new VmStatus()).Count == 0, "VM dimatikan sengaja tidak dilaporkan");
@@ -140,6 +143,10 @@ static partial class Tests
         Func<string, string, string> web = (url, ports) => string.Join(" ", new ProjectConfig { Url = url, Ports = ports }.WebLinks().Select(x => x.Value));
         Ok(web("http://127.0.0.1:8000", "8000, 5173, 8443") == "http://127.0.0.1:8000/ http://127.0.0.1:5173/ https://127.0.0.1:8443/", "tombol browser: alamat, port, tanpa duplikat");
         Ok(web("", "3000") == "http://127.0.0.1:3000/" && web("", "") == "" && web("file:///C:/x.exe", "") == "", "tombol browser: hanya port, kosong, dan alamat bukan web");
+        foreach (var early in new[] { "Connection reset by 127.0.0.1 port 2222", "Connection timed out during banner exchange\r\nConnection to 127.0.0.1 port 2222 timed out", "banner exchange: Connection to 127.0.0.1 port 2222: Connection refused", "ssh: connect to host 127.0.0.1 port 2222: Connection timed out" })
+            Ok(SshClient.Refused(255, early), "putus sebelum login diulang: " + early.Split('\r')[0]);
+        foreach (var late in new[] { "client_loop: send disconnect: Connection reset", "Read from remote host 127.0.0.1: Connection reset by peer", "dev@127.0.0.1: Permission denied (publickey)." })
+            Ok(!SshClient.Refused(255, late), "tidak diulang: " + late);
         Ok(SshClient.Refused(255, "Connection closed by 127.0.0.1 port 2222") && !SshClient.Refused(255, "Connection to 127.0.0.1 closed by remote host.") && !SshClient.Refused(1, "x"), "hanya koneksi yang belum login yang diulang");
         // File yang ditulis versi C# 5 (JavaScriptSerializer) harus tetap terbaca.
         var cfgDir = Path.Combine(Path.GetTempPath(), "vmc-cfg-" + Guid.NewGuid().ToString("N"));

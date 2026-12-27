@@ -171,7 +171,7 @@ static partial class Tests
         using (var other = new SshClient(cfg))
         {
             r = await other.Run("echo masuk");
-            Ok(r.Code == 255 && r.Out == "" && r.Err.Contains("HOST IDENTIFICATION") && r.Err.Contains(known), "kunci server yang berubah ditolak: " + r.Message);
+            Ok(r.Code == 255 && r.Out == "" && r.KeyChanged && r.Err.Contains(known), "kunci server yang berubah ditolak: " + r.Message);
         }
         File.WriteAllText(known, text);
         cfg.SshPort = real;

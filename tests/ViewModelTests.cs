@@ -94,8 +94,8 @@ static partial class Tests
             return e;
         };
         Ok(save(e => { }).Result.NewVmDir, "proyek baru diterima, folder VM-nya diperiksa sebelum salinan pertama");
-        Ok(save(e => e.Name = "tOkO").Error == "Nama proyek sudah dipakai.", "nama proyek ganda ditolak");
-        Ok(save(e => e.VmDir = "/home/dev/toko/api").Error == "Folder VM bertumpuk dengan proyek lain.", "folder VM bertumpuk ditolak");
+        Ok(save(e => e.Name = "tOkO").Error == "Nama proyek sudah dipakai. Pakai nama lain.", "nama proyek ganda ditolak");
+        Ok(save(e => e.VmDir = "/home/dev/toko/api").Error == "Folder VM bertumpuk dengan proyek lain. Pakai folder lain.", "folder VM bertumpuk ditolak");
         Ok(save(e => e.VmDir = "/etc").Result == null, "folder VM berbahaya ditolak");
         var own = new ProjectEditViewModel(c, c.Projects[0], ui) { Url = "http://127.0.0.1:8001" };
         own.SaveCommand.Execute(null);
