@@ -21,7 +21,7 @@ Status per 27 Desember 2026:
 | 1 | Selesai dan terpasang | `tahap-1-perintah-docker` |
 | 2 | Selesai dan terpasang. Sisa: uji manual tampilan port (2.5) | `tahap-2-port-otomatis` |
 | 3 | Selesai dan terpasang, bawaannya mati. Sisa: masa percobaan di proyek nyata (3.8) | `tahap-3-sinkron-dua-arah` |
-| 4 | Task 4.1 sampai 4.6 selesai dan terpasang. [Rencana tampilan](rencana-tampilan.md) juga selesai, kecuali uji dengan orang. Installer (4.7) sudah dibuat, tinggal diuji di laptop baru (0D). Pembaruan aplikasi (4.8) juga sudah dibuat, tombolnya menunggu alamat repo (P3). Berikutnya Tahap 5 | `tahap-4-installer` |
+| 4 | Task 4.1 sampai 4.6 selesai dan terpasang. [Rencana tampilan](rencana-tampilan.md) juga selesai, kecuali uji dengan orang. Installer (4.7) sudah dibuat, tinggal diuji di laptop baru (0D). Pembaruan aplikasi (4.8) juga sudah dibuat. Berikutnya Tahap 5 | `tahap-4-installer` |
 | 5 | Task 5.1 dan 5.3 selesai, belum terpasang. Berikutnya 5.4 | `tahap-5-final`, `tahap-5-pesan` |
 
 Tampilan baru dengan WPF UI (di luar daftar task, diminta 26 Desember 2026) selesai di branch `tampilan-wpf-ui`, terpasang. Semua tombol sudah diuji, kecuali Start, Stop, dan Restart VM karena itu mematikan VM yang dipakai.
@@ -36,23 +36,22 @@ Jam VM yang tertinggal setelah laptop tidur (di luar daftar task, diminta 27 Des
 
 Halaman baru memakai gaya di `src/Views/Theme.xaml`.
 
-Yang terpasang di `dist` adalah versi dengan perbaikan jam (`ef49b04`), dipasang 27 Desember 2026. Versi sebelumnya (`f1dbd35`) disimpan di `artifacts/VMControl-tampilan-baru.exe`. Semua branch masih lokal: belum ada yang digabungkan ke `main` atau di-push, karena repo GitHub-nya belum ada (P3).
+Yang terpasang di `dist` adalah versi dengan perbaikan jam (`ef49b04`), dipasang 27 Desember 2026. Versi sebelumnya (`f1dbd35`) disimpan di `artifacts/VMControl-tampilan-baru.exe`. Semua pekerjaan sudah digabungkan ke `main` dan ada di <https://github.com/fnzyyy8/fshvmc26>.
 
 **Menunggu Anda:**
 
 1. Memakai **Ambil juga perubahan dari VM** di satu proyek nyata selama beberapa hari (3.8).
 2. Melihat tampilan port di aplikasi yang terpasang (2.5).
-3. Membuat repo GitHub publik (P3), menggabungkan branch ke `main`, lalu memberikan alamat halaman rilisnya untuk `ReleasesUrl` di `src/VmControl.csproj`.
-4. Menguji installer di laptop baru (0D) sebelum aplikasi dibagikan. Unduh lewat browser, supaya peringatan Windows untuk program tanpa tanda tangan ikut terlihat.
-5. Meminta satu developer yang belum mengenal aplikasi menjalankan satu proyek tanpa bantuan ([rencana-tampilan.md](rencana-tampilan.md), Task 15).
+3. Menguji installer di laptop baru (0D) sebelum aplikasi dibagikan. Unduh lewat browser, supaya peringatan Windows untuk program tanpa tanda tangan ikut terlihat.
+4. Meminta satu developer yang belum mengenal aplikasi menjalankan satu proyek tanpa bantuan ([rencana-tampilan.md](rencana-tampilan.md), Task 15).
 
 ## 1. Cara mencicil
 
-1. Kerjakan satu task sampai selesai, baru pindah. Tiap task berakhir dengan aplikasi yang tetap bisa dipakai.
-2. Satu tahap satu branch lokal, dengan satu commit atau lebih untuk tiap task. Branch tahap berikutnya dimulai dari branch sebelumnya, dan digabungkan ke `main` setelah disetujui.
-3. Tulis tesnya dulu, lalu kodenya. Tes tanpa VM: `.\build.ps1 -Test`. Tes dengan VM: `.\build.ps1 -TestVm`. Lulus berarti baris terakhir `SEMUA LULUS`.
-4. Centang task di dokumen ini, dan sertakan perubahannya di commit yang sama.
-5. Untuk melanjutkan bersama Claude di sesi baru, cukup tulis: `Kerjakan Task 5.4 dari docs/peta-jalan.md`.
+5. Kerjakan satu task sampai selesai, baru pindah. Tiap task berakhir dengan aplikasi yang tetap bisa dipakai.
+6. Satu tahap satu branch lokal, dengan satu commit atau lebih untuk tiap task. Branch tahap berikutnya dimulai dari branch sebelumnya, dan digabungkan ke `main` setelah disetujui.
+7. Tulis tesnya dulu, lalu kodenya. Tes tanpa VM: `.\build.ps1 -Test`. Tes dengan VM: `.\build.ps1 -TestVm`. Lulus berarti baris terakhir `SEMUA LULUS`.
+8. Centang task di dokumen ini, dan sertakan perubahannya di commit yang sama.
+9. Untuk melanjutkan bersama Claude di sesi baru, cukup tulis: `Kerjakan Task 5.4 dari docs/peta-jalan.md`.
 
 **Titik berhenti yang aman:** setelah tahap mana pun, hasilnya sudah berguna walaupun tahap berikutnya belum dikerjakan.
 
@@ -128,7 +127,7 @@ Ukuran relatif: K = kecil, S = sedang, B = besar.
 
 - [x] **P1** (K) Selesaikan dan commit perubahan uji tampilan yang masih terbuka di `tests/`.
 - [x] **P2** (K) Commit ketiga dokumen di `docs/`.
-- [ ] **P3** (K) Buat repo GitHub dan push `main`. Repo ini belum punya remote. Pastikan tidak ada kunci SSH, `config.json`, atau disk VM di dalamnya.
+- [x] **P3** (K) Buat repo GitHub dan push `main`: selesai 27 Desember 2026. Pastikan tidak ada kunci SSH, `config.json`, atau disk VM di dalamnya.
 
 ### Tahap 0: uji coba
 
@@ -180,7 +179,7 @@ Task 1.1 sampai 1.9 sama dengan Task 1 sampai 9 di rencana tahap 1.
 - [x] **4.5** (B) Rangkaian penyiapan
 - [x] **4.6** (S) Halaman Siapkan, lewat Task 11 di [rencana-tampilan.md](rencana-tampilan.md)
 - [ ] **4.7** (S) Installer. Sudah dibuat dan diuji di laptop ini, sisa uji di laptop baru
-- [ ] **4.8** (K) Pembaruan aplikasi. Sudah dibuat dan diuji, sisa mengisi alamat halaman rilis setelah repo ada
+- [x] **4.8** (K) Pembaruan aplikasi: selesai, alamat halaman rilisnya sudah diisi
 
 ### Tahap 5: final
 
@@ -558,7 +557,7 @@ Hasil 27 Desember 2026, di laptop ini dengan nama, folder, dan setelan terpisah:
 
 - [x] Uji: perbarui dari versi uji lama ke versi baru saat VM menyala.
 - [x] Commit: `Tambah pembaruan aplikasi`
-- [ ] Isi `ReleasesUrl` setelah repo GitHub ada.
+- [x] Isi `ReleasesUrl` setelah repo GitHub ada.
 
 Yang dibuat 27 Desember 2026 adalah cara repo privat, dan itu juga berjalan di repo publik yang kemudian dipilih. Pembaruan dari 2.0.0 ke 2.0.1 diuji dengan aplikasi terbuka: installer menampilkan dialog **Update** berbahasa Inggris, menutup aplikasi lama, dan memasang versi baru dalam 18 detik. Setelannya tetap, dan VM yang menyala tidak terganggu.
 
