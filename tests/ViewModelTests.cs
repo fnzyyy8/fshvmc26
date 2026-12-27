@@ -72,6 +72,7 @@ static partial class Tests
             Log(app, ui);
             await PortView(app);
             await PortShiftView(app);
+            await SharedPortView(app);
             await TwoWayView(app, ui, dir);
             await Jobs(app);
             SwitchLive(app);

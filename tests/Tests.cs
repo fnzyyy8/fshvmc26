@@ -36,6 +36,7 @@ static partial class Tests
             await Cli();
             await EventGathering();
             await WebPorts();
+            await OnOneThread(SharedPorts);
             await Setup();
             await ClockSuite();
             FreshSuite();
@@ -113,6 +114,8 @@ static partial class Tests
         PortConflicts();
         PortPicking();
         PortShift();
+        ComposePortFiles();
+        PortSetting();
         Ok(ProjectConfig.IsSafeVmDir("/home/dev/toko-1/api", "dev"), "folder diterima");
 
         var ex = ProjectConfig.Split(ProjectConfig.DefaultExclude);
@@ -346,6 +349,12 @@ static partial class Tests
             if (part == "cli")
             {
                 await CliLive(ssh, root, name);
+                return;
+            }
+
+            if (part == "port")
+            {
+                await SharedPortLive(ssh, root, name);
                 return;
             }
 

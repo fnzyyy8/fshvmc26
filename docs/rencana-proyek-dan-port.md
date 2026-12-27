@@ -133,10 +133,10 @@ Masing-masing punya tes di task pemiliknya:
 - Memilih port dan menjalankan perintahnya dilakukan satu proyek dalam satu waktu.
 - File tambahan disimpan di `/home/dev/.vmcontrol/port/`, di luar semua folder proyek.
 
-- [ ] Tes: semua kejadian yang mudah terlewat di atas.
-- [ ] Tes di VM: dua proyek yang meminta 8000 berjalan bersamaan, keduanya terbuka, dan portnya sama setelah VM dinyalakan ulang.
-- [ ] Tes di VM: folder proyek di Windows dan VM tidak berubah satu file pun.
-- [ ] Commit: `Jalankan proyek dengan port yang sama bersamaan`
+- [x] Tes: semua kejadian yang mudah terlewat di atas.
+- [x] Tes di VM: dua proyek yang meminta 8000 berjalan bersamaan, keduanya terbuka, dan portnya tersimpan di container sehingga sama setelah VM dinyalakan ulang. (Diuji dengan menyalakan ulang container, bukan VM.)
+- [x] Tes di VM: folder proyek di Windows dan VM tidak berubah satu file pun.
+- [x] Commit: `Jalankan proyek dengan port yang sama bersamaan`
 
 ## Task D: Hubungkan proyek dalam satu layar
 

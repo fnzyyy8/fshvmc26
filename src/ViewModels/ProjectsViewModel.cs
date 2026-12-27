@@ -185,8 +185,8 @@ public partial class ProjectsViewModel : PageViewModel
     List<PortMove> MovesOf(ProjectConfig p)
     {
         var mine = DockerPorts.Of(app.ContainersOf(p)).Select(x => x.Port).Union(p.WebLinks(x => x).Select(l => l.Key)).ToHashSet();
-        return app.Ports.Where(x => mine.Contains(x.Port) && x.Problem == null && x.Local != x.Port)
-            .Select(x => new PortMove(x.Port, x.Holder == null ? T.PortNote(x.Local, x.Port) : T.PortNoteUsed(x.Local, x.Port, x.Holder), x.Holder == null ? T.RestorePort(x.Port) : null)).ToList();
+        return app.Ports.Where(x => mine.Contains(x.Port) && x.Problem == null && x.Local != x.Asked)
+            .Select(x => new PortMove(x.Port, x.Holder == null ? T.PortNote(x.Local, x.Asked) : T.PortNoteUsed(x.Local, x.Asked, x.Holder), x.Holder == null ? T.RestorePort(x.Asked) : null)).ToList();
     }
 
     /// <summary>Mengubah daftar seperlunya, supaya pilihan, fokus, dan posisi gulir tidak hilang.</summary>
@@ -593,9 +593,18 @@ public partial class ProjectsViewModel : PageViewModel
         var p = Project;
         if (p == null)
             return;
+        int asked = p.AskedPort(move.Port);
         p.PortMap = new Dictionary<int, int>(p.PortMap) { [move.Port] = move.Port };
+        if (asked != move.Port)
+        {
+            p.PortMap.Remove(move.Port);
+            p.VmPortMap = p.VmPortMap.Where(m => m.Key != asked).ToDictionary(m => m.Key, m => m.Value);
+        }
         app.Config.Save();
-        await app.Refresh(false, true);
+        if (asked == move.Port)
+            await app.Refresh(false, true);
+        else
+            await Compose(p, ComposeCommand.Up); // port container hanya bisa diganti dengan membuatnya ulang
     }
 
     /// <summary>Pelajari di pesan port ditekan.</summary>

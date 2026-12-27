@@ -47,7 +47,9 @@ Rencana dan kemajuannya ada di [docs/peta-jalan.md](docs/peta-jalan.md).
 
 1. Di halaman Proyek, tekan **Tambah** lalu pilih foldernya. Proyek harus punya file Docker Compose. Drive, folder akun, dan folder seperti Documents ditolak, supaya isinya tidak ikut disalin ke VM.
 2. Tekan **Jalankan**. Port di bagian `ports:` file Compose dibuka otomatis di `localhost`, tanpa diisi manual. Port hanya bisa diakses dari laptop ini, selama VM Control berjalan (boleh tersembunyi di system tray).
-3. Tiap proyek harus memakai port yang berbeda jika dijalankan bersamaan.
+3. Dua proyek boleh meminta port yang sama. Yang kedua memakai nomor berikutnya yang kosong, misalnya 8001, dan nomor itu diingat. Port yang dipakai program Windows dialihkan dengan cara yang sama. Tekan **Kembalikan** di halaman proyek jika port aslinya sudah bebas.
+
+File compose dan `.env` Anda tidak diubah: penggantinya ditulis di `~/.vmcontrol/port` di VM. Aplikasi yang menulis portnya sendiri, misalnya Vite, `APP_URL`, atau login Google, tidak tahu nomornya berganti. Untuk proyek itu, centang **Selalu pakai port asli** di **Ubah** > **Pengaturan lain**. `docker run -p` tanpa compose tidak dialihkan.
 
 **Alamat aplikasi** dan **Port tambahan** ada di **Ubah proyek** > **Pengaturan lain**, dan boleh kosong. Alamat berguna jika halaman pertamanya bukan `/`, atau jika Anda ingin diberi tahu saat aplikasinya tidak bisa dibuka. Hanya port TCP yang dibuka, paling banyak 40 sekaligus.
 
@@ -223,6 +225,7 @@ Service utama:
 | `SystemService` | Layanan, log, dan paket Ubuntu |
 | `StatusService` | Membaca keadaan VM, container, dan alamat aplikasi |
 | `TunnelService`, `PortOwner` | Membuka port VM di Windows, dan menjelaskan port yang bentrok |
+| `PortKeeper`, `ComposePorts`, `PortPlan` | Mengalihkan port yang diminta lebih dari satu proyek, tanpa mengubah file compose |
 | `DockerPorts`, `WebProbe` | Membaca port container, dan mengenali yang bisa dibuka di browser |
 | `DockerEvents` | Memberi tahu begitu ada container yang menyala atau mati |
 | `VmClock` | Mencocokkan jam VM dengan jam Windows setelah laptop tidur |

@@ -21,7 +21,9 @@ namespace VmControl;
 public record PortState(int Port, bool Open, string Problem, int Local)
 {
     public PortState(int port, bool open, string problem) : this(port, open, problem, port) { }
-    /// <summary>Pemakai port aslinya di Windows sekarang. null jika tidak dialihkan, atau port aslinya sudah bebas.</summary>
+    /// <summary>Port yang diminta file compose. Berbeda dari Port jika port itu dipakai proyek lain di VM.</summary>
+    public int Asked { get => field == 0 ? Port : field; init; }
+    /// <summary>Pemakai port yang diminta itu sekarang. null jika tidak dialihkan, atau port aslinya sudah bebas.</summary>
     public string Holder { get; init; }
 }
 
@@ -38,7 +40,7 @@ public class TunnelService : IDisposable
     /// <summary>Portainer dan Remote Desktop, diteruskan langsung oleh QEMU.</summary>
     const int Portainer = 9443, Desktop = 3390;
     /// <summary>Tidak pernah dipilih sebagai port pengganti, walaupun sedang tidak dipakai.</summary>
-    static readonly int[] Reserved = { DockerPort, Portainer, Desktop };
+    internal static readonly int[] Reserved = { DockerPort, Portainer, Desktop };
     const string AppName = "VM Control";
 
     readonly AppConfig Cfg;
@@ -129,7 +131,7 @@ public class TunnelService : IDisposable
                 {
                     var o = owners[p];
                     Func<int, bool> free = x => !own.Contains(x) && !used.Contains(x) && !local.ContainsValue(x) && CanBind(IPAddress.Loopback, x) &&
-                        (x == p || !Reserved.Contains(x) && !want.ContainsKey(x) && Cfg.Projects.All(other => other == o || !other.PortMap.ContainsValue(x)));
+                        (x == p || !Reserved.Contains(x) && !want.ContainsKey(x)) && Cfg.Projects.All(other => other == o || !(x == p ? other.PortMap.ContainsValue(x) : other.Claims().Contains(x)));
                     to = PortPlan.Pick(p, o.PortMap.TryGetValue(p, out int before) ? before : null, free);
                     problem = to == 0 ? problem ?? T.PortRefused(p) : null;
                 }
@@ -144,18 +146,26 @@ public class TunnelService : IDisposable
             if (Cfg.DockerTunnel && !open.ContainsKey(DockerPort) && !used.Contains(DockerPort) && CanBind(IPAddress.Loopback, DockerPort))
                 Open(DockerPort, "/var/run/docker.sock");
             return want.Keys.Select(p => new PortState(p, problems.GetValueOrDefault(p) == null && used.Contains(local.GetValueOrDefault(p, p)), problems.GetValueOrDefault(p), local.GetValueOrDefault(p, p))
-            { Holder = local.TryGetValue(p, out int at) && at != p ? Holder(p, own, used, local, owners) : null }).ToList();
+            {
+                Asked = AskedOf(p, owners) == p ? 0 : AskedOf(p, owners),
+                Holder = local.TryGetValue(p, out int at) && at != AskedOf(p, owners) ? Holder(AskedOf(p, owners), owners.GetValueOrDefault(p), own, used, local, owners) : null
+            }).ToList();
         }
     }
 
-    /// <summary>Pemakai port ini di Windows, atau null jika bebas.</summary>
-    static string Holder(int port, HashSet<int> own, HashSet<int> used, Dictionary<int, int> local, Dictionary<int, ProjectConfig> owners)
+    static int AskedOf(int port, Dictionary<int, ProjectConfig> owners) => owners.GetValueOrDefault(port)?.AskedPort(port) ?? port;
+
+    /// <summary>Pemakai port ini, atau null jika bebas.</summary>
+    string Holder(int port, ProjectConfig project, HashSet<int> own, HashSet<int> used, Dictionary<int, int> local, Dictionary<int, ProjectConfig> owners)
     {
         if (own.Contains(port))
             return AppName;
         var mine = local.Where(l => l.Value == port).Select(l => owners.GetValueOrDefault(l.Key)?.Name).FirstOrDefault();
         if (mine != null)
             return mine;
+        var claims = Cfg.Projects.FirstOrDefault(p => p != project && p.Claims().Contains(port));
+        if (claims != null)
+            return claims.Name;
         return used.Contains(port) ? PortOwner.Find(port) ?? T.AnotherProgram : CanBind(IPAddress.Loopback, port) ? null : T.ReservedByWindows;
     }
 
@@ -164,9 +174,9 @@ public class TunnelService : IDisposable
         foreach (var p in Cfg.Projects)
         {
             foreach (var port in p.PortList())
-                yield return (port, p);
+                yield return (p.VmPort(port), p);
             if (Uri.TryCreate(p.Url, UriKind.Absolute, out Uri u) && u.IsLoopback)
-                yield return (u.Port, p);
+                yield return (p.VmPort(u.Port), p);
         }
     }
 

@@ -540,7 +540,7 @@
   "GuideDifferLogin": "Hasil docker login disimpan di dalam VM, bukan di Windows.",
   "GuideHelp": "Masalah umum",
   "GuideHelpPortTitle": "Port tidak bisa dibuka",
-  "GuideHelpPort": "Pesannya menyebut program yang memakai port itu. Tutup programnya, atau ganti angka sebelah kiri di bagian ports pada file compose, misalnya 8001:80, lalu jalankan lagi proyeknya. Dua proyek yang berjalan bersamaan juga tidak boleh memakai port yang sama.",
+  "GuideHelpPort": "Jika port sudah dipakai program lain atau proyek lain, VM Control memilih nomor berikutnya yang kosong, misalnya 8001, dan mengingatnya. Nomor barunya tampil di terminal dan di halaman proyek. Aplikasi yang menulis portnya sendiri, misalnya Vite atau login Google, tidak tahu nomornya berganti. Untuk proyek seperti itu, centang Selalu pakai port asli di Ubah, Pengaturan lain, lalu tutup program yang memakai portnya.",
   "GuideHelpDockerTitle": "Docker gagal menyala atau bermasalah",
   "GuideHelpDocker": "Jika Docker mati, tekan {0}. Jika menyala tetapi bermasalah, buka menu ⋯ di kanan atas, lalu pilih {1}; semua proyek ikut berhenti sebentar. Jika masih gagal, tutup program berat supaya RAM laptop cukup, lalu lihat penyebabnya di {2}, {3}, tab {4}.",
   "GuideHelpDiskTitle": "Disk penuh",

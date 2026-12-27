@@ -66,6 +66,13 @@ static partial class Tests
                 gudang.PortMap = new() { [80] = port + 1 };
                 Ok(one(toko, port).Local == port + 2, "port milik proyek lain tidak dipilih, walaupun proyek itu sedang mati");
                 gudang.PortMap = new();
+                gudang.PortSets = [new PortSet { Asked = [port + 1] }];
+                Ok(one(toko, port).Local == port + 2, "port di file compose proyek lain juga tidak dipilih");
+                gudang.PortSets = [new PortSet { Asked = [port - 1] }];
+                toko.VmPortMap = new() { [port - 1] = port };
+                Ok(one(toko, port) is { Holder: "Gudang" } x && x.Asked == port - 1, "dipakai proyek lain yang sedang mati: namanya disebut");
+                toko.VmPortMap = new();
+                gudang.PortSets = [];
                 Ok(one(toko, 3390).Local == 3390, "tanpa Remote Desktop di VM: port 3390 bebas dipakai");
                 cfg.Extras = true;
                 s = one(toko, 3390);

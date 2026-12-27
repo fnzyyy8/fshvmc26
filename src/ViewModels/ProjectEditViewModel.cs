@@ -95,7 +95,10 @@ public partial class ProjectEditViewModel : ObservableObject
         p.AutoStart = AutoStart;
         p.FixedPorts = FixedPorts;
         if (FixedPorts)
+        {
             p.PortMap = new();
+            p.VmPortMap = new();
+        }
         p.NewVmDir |= original == null || p.VmDir != original.VmDir;
         var others = config.Projects.Where(x => x != original).ToList();
         Error = p.Validate(config.User);

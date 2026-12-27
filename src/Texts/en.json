@@ -540,7 +540,7 @@
   "GuideDifferLogin": "The result of docker login is stored inside the VM, not in Windows.",
   "GuideHelp": "Common problems",
   "GuideHelpPortTitle": "A port can't be opened",
-  "GuideHelpPort": "The message names the program that uses the port. Close that program, or change the number on the left in the ports section of the compose file, for example 8001:80, then run the project again. Two projects running at the same time can't use the same port either.",
+  "GuideHelpPort": "If a port is already used by another program or project, VM Control picks the next free number, such as 8001, and remembers it. The new number is shown in the terminal and on the project page. Apps that hard-code their port, such as Vite or Google sign-in, don't know the number changed. For those projects, turn on Always use the original ports in Edit, More settings, then close the program that uses the port.",
   "GuideHelpDockerTitle": "Docker won't turn on or has a problem",
   "GuideHelpDocker": "If Docker is off, press {0}. If it's on but has a problem, open the ⋯ menu at the top right, then choose {1}; all projects stop for a moment. If it still fails, close heavy programs so the laptop has enough RAM, then look for the cause in {2}, {3}, {4} tab.",
   "GuideHelpDiskTitle": "The disk is full",

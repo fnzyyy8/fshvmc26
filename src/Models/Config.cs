@@ -11,6 +11,19 @@ using System.Threading;
 
 namespace VmControl;
 
+/// <summary>Port yang diminta satu kumpulan file compose.</summary>
+public class PortSet
+{
+    /// <summary>File compose di VM, dipisah titik dua. Kosong jika portnya baru diketahui dari container yang berjalan.</summary>
+    public string Files { get; set; } = "";
+    /// <summary>Tanda isi filenya. Jika berganti, portnya dibaca ulang.</summary>
+    public string Key { get; set; } = "";
+    public List<int> Asked { get; set; } = new();
+    /// <summary>Yang sudah ditulis di Override.</summary>
+    public Dictionary<int, int> Moved { get; set; } = new();
+    public string Override { get; set; } = "";
+}
+
 public class ProjectConfig
 {
     public string Name { get; set; }
@@ -36,20 +49,40 @@ public class ProjectConfig
 
     /// <summary>Port di VM dan port penggantinya di Windows, karena port aslinya dipakai program lain. Tidak pernah diubah di tempat, hanya diganti seluruhnya.</summary>
     public Dictionary<int, int> PortMap { get; set => field = value ?? new(); } = new();
+    /// <summary>Port di file compose dan penggantinya di VM, karena port aslinya dipakai proyek lain. Diganti seluruhnya, seperti PortMap.</summary>
+    public Dictionary<int, int> VmPortMap { get; set => field = value ?? new(); } = new();
+    public List<PortSet> PortSets { get; set => field = value ?? new(); } = new();
     /// <summary>Port tidak pernah dialihkan. Untuk aplikasi yang menulis portnya sendiri.</summary>
     public bool FixedPorts { get; set; }
 
     /// <summary>Port di Windows untuk port VM ini.</summary>
     public int LocalPort(int vmPort) => FixedPorts ? vmPort : PortMap.GetValueOrDefault(vmPort, vmPort);
 
+    /// <summary>Port di VM untuk port yang ditulis di file compose atau di setelan proyek.</summary>
+    public int VmPort(int asked) => FixedPorts ? asked : VmPortMap.GetValueOrDefault(asked, asked);
+
+    /// <summary>Port yang diminta file compose untuk port VM ini.</summary>
+    public int AskedPort(int vmPort) => FixedPorts ? vmPort : VmPortMap.Where(m => m.Value == vmPort).Select(m => m.Key).FirstOrDefault(vmPort);
+
+    /// <summary>Port milik proyek ini, juga saat sedang mati.</summary>
+    /// <param name="local">Termasuk port penggantinya di Windows.</param>
+    public HashSet<int> Claims(bool local = true)
+    {
+        var mine = PortSets.SelectMany(s => s.Asked).Concat(PortList()).ToHashSet();
+        if (Uri.TryCreate(Url, UriKind.Absolute, out Uri u) && u.IsLoopback)
+            mine.Add(u.Port);
+        return mine.Select(VmPort).Concat(local && !FixedPorts ? PortMap.Values : Enumerable.Empty<int>()).ToHashSet();
+    }
+
     /// <summary>Url dengan port yang benar-benar dibuka di laptop ini.</summary>
     [JsonIgnore] public string LocalUrl => Uri.TryCreate(Url, UriKind.Absolute, out Uri u) ? LocalUrlOf(u, LocalPort) : Url;
 
     string LocalUrlOf(Uri u, Func<int, int> local)
     {
-        if (!u.IsLoopback || local(u.Port) == u.Port)
+        int port = local(VmPort(u.Port));
+        if (!u.IsLoopback || port == u.Port)
             return Url;
-        return new UriBuilder(u) { Port = local(u.Port) }.Uri.AbsoluteUri;
+        return new UriBuilder(u) { Port = port }.Uri.AbsoluteUri;
     }
 
     /// <summary>Nilai untuk isian yang tidak ada di setelan lama. Proyek baru memakai New.</summary>
@@ -94,8 +127,8 @@ public class ProjectConfig
     {
         var r = new List<KeyValuePair<int, string>>();
         if (Uri.TryCreate(Url, UriKind.Absolute, out Uri u) && (u.Scheme == "http" || u.Scheme == "https"))
-            r.Add(new KeyValuePair<int, string>(u.Port, !u.IsLoopback || local(u.Port) == u.Port ? u.AbsoluteUri : LocalUrlOf(u, local)));
-        foreach (var p in PortList())
+            r.Add(new KeyValuePair<int, string>(u.IsLoopback ? VmPort(u.Port) : u.Port, !u.IsLoopback || local(VmPort(u.Port)) == u.Port ? u.AbsoluteUri : LocalUrlOf(u, local)));
+        foreach (var p in PortList().Select(VmPort))
             if (r.All(x => x.Key != p))
                 r.Add(new KeyValuePair<int, string>(p, (p == 8443 || p == 9443 ? "https" : "http") + "://127.0.0.1:" + local(p) + "/"));
         return r;

@@ -11,6 +11,10 @@ public class DockerCommandLine
     /// <summary>Perlu proyek dan sinkronisasi.</summary>
     public bool NeedsProject;
     public bool ChangesContainers;
+    /// <summary>Compose bisa membuat container, jadi portnya harus dipilih dulu.</summary>
+    public bool CreatesContainers;
+    /// <summary>Letak perintah compose, misalnya "up", di antara argumennya. 0 jika bukan compose.</summary>
+    public int ComposeAt;
     /// <summary>Container yang dinyalakan tetap berjalan setelah perintahnya selesai.</summary>
     public bool LeavesRunning;
     /// <summary>Container bisa membuat atau mengubah file proyek.</summary>
@@ -38,6 +42,7 @@ public class DockerCommandLine
     static readonly HashSet<string> ComposeRunFlags = Set("-d -i -t -T -P -q --detach --interactive --tty --no-TTY --no-tty --build --rm --no-deps --quiet --quiet-pull --quiet-build --remove-orphans --service-ports --use-aliases --help");
     static readonly HashSet<string> ComposeExecFlags = Set("-d -i -t -T --detach --interactive --tty --no-TTY --no-tty --privileged --help");
     static readonly HashSet<string> Changing = Set("up down stop start restart rm kill run");
+    static readonly HashSet<string> Creating = Set("up run create scale watch");
     static readonly HashSet<string> Writing = Set("up down stop start restart kill run exec cp save export");
     static readonly string[] Remote = { "https://", "http://", "git://", "ssh://", "oci://", "git@", "github.com/" };
 
@@ -122,7 +127,9 @@ public class DockerCommandLine
             if (o == "-f" || o == "--file" || o == "--env-file" || o == "--project-directory")
                 Local(at, v);
         });
+        ComposeAt = i;
         var command = At(i++);
+        CreatesContainers = Creating.Contains(command);
         NeedsProject = command != "" && command != "version" && command != "ls" && command != "help";
         ChangesContainers = Changing.Contains(command);
         MayWriteFiles = Writing.Contains(command);

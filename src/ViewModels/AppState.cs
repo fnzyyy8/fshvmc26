@@ -39,6 +39,7 @@ public partial class AppState : ObservableObject
     public TunnelService Tunnels { get; }
     public SyncService Sync { get; }
     public VmClock Clock { get; }
+    public PortKeeper Keeper { get; }
 
     public AppState(AppConfig config, IDialogs dialogs)
     {
@@ -48,6 +49,8 @@ public partial class AppState : ObservableObject
         Ssh.Trouble += detail => Log(T.Details(detail));
         Qemu = new QemuService(config, Ssh);
         Docker = new DockerService(Ssh);
+        Keeper = new PortKeeper(config, Ssh, () => Status);
+        Docker.Ports = p => CliPlan.SetOf(p) is ComposeSet set && Keeper.FileFor(p, set) is PortFile file ? (file, set) : null;
         System = new SystemService(Ssh);
         Tunnels = new TunnelService(config, Ssh);
         Clock = new VmClock((script, root) => Ssh.Run(script, 15, root), Log);
@@ -139,7 +142,11 @@ public partial class AppState : ObservableObject
             lastProblem = s.Problem;
             Observe(s, watch, !quick && !RetrySoon);
             if (s.DockerOk) // Docker yang sesaat tidak menjawab bukan alasan menutup port
+            {
                 published = DockerPorts.Of(s.Containers);
+                if (Keeper.Observe(s))
+                    Config.Save();
+            }
             if (s.SshOk)
             {
                 var owners = published.ToDictionary(p => p.Port, p => OwnerOf(p.Port)); // dibaca di thread tampilan
@@ -500,6 +507,7 @@ public partial class AppState : ObservableObject
             await SyncProject(p, false);
         if (ct.IsCancellationRequested)
             return;
+        await Keeper.Prepare(p, CliPlan.SetOf(p), Log, ct);
         Log(T.FirstTimeSlow(p.Name, DockerService.Arguments(command)));
         await Docker.Compose(p, command, LogOutput, ct);
     }

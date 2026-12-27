@@ -145,6 +145,10 @@ public class CliHost : IDisposable
                     }
                 }
                 await Flush(plan.Match.Project, info, ct);
+                var set = plan.ReadSet();
+                if (plan.Command.CreatesContainers)
+                    await app.Keeper.Prepare(plan.Match.Project, set, info, ct);
+                plan.Attach(set, app.Keeper.FileFor(app.Config.Projects.FirstOrDefault(p => p.Name == plan.Match.Project.Name), set));
             }
             if (plan.Command.ChangesContainers)
                 app.Log(T.FromTerminal(DockerInfo.MaskText(string.Join(" ", args))));
@@ -176,11 +180,11 @@ public class CliHost : IDisposable
         }
     }
 
-    /// <summary>Port yang berpindah, alamat yang bisa dibuka, lalu port yang bermasalah.</summary>
+    /// <summary>Port yang berpindah karena program Windows, alamat yang bisa dibuka, lalu port yang bermasalah.</summary>
     public static List<string> AddressLines(IReadOnlyList<PortState> states, Func<int, string> project)
     {
         var good = states.Where(x => x.Problem == null).ToList();
-        var lines = good.Where(x => x.Holder != null).Select(x => T.PortMoved(x.Port, x.Holder, project(x.Port), x.Local)).ToList();
+        var lines = good.Where(x => x.Holder != null && x.Asked == x.Port).Select(x => T.PortMoved(x.Port, x.Holder, project(x.Port), x.Local)).ToList();
         if (good.Count > 0)
             lines.Add(T.Addresses(string.Join(", ", good.Select(Address))));
         lines.AddRange(states.Where(x => x.Problem != null).Select(x => x.Problem));
@@ -190,8 +194,9 @@ public class CliHost : IDisposable
     static string Address(PortState x)
     {
         var text = "localhost:" + x.Local;
-        if (x.Local != x.Port && x.Holder == null)
-            text = T.AddressAsked(text, x.Port);
+        // Pemakainya sudah disebut di atas, atau sebelum container dibuat.
+        if (x.Local != x.Asked && (x.Holder == null || x.Asked != x.Port))
+            text = T.AddressAsked(text, x.Asked);
         return x.Open ? text : T.StillConnecting(text);
     }
 
@@ -272,10 +277,10 @@ public class CliHost : IDisposable
 
     static string PidFile(string id) => "/tmp/vmcontrol-" + id + ".pid";
 
-    public static string Script(string vmPath, IEnumerable<string> args, IReadOnlyDictionary<string, string> env, string id, IEnumerable<string> folders = null)
+    public static string Script(string vmPath, IEnumerable<string> args, IReadOnlyDictionary<string, string> env, string id, IEnumerable<string> folders = null, string before = null)
     {
         var dir = Shell.Quote(vmPath);
-        return "echo $$ > " + PidFile(id) + "\n" +
+        return "echo $$ > " + PidFile(id) + "\n" + (before == null ? "" : before + " && ") +
             "mkdir -p " + string.Join(" ", (folders ?? new string[0]).Select(Shell.Quote).Prepend(dir)) + " && cd " + dir + " && exec env " + string.Concat(env.Select(e => Shell.Quote(e.Key + "=" + e.Value) + " ")) +
             "docker " + string.Join(" ", args.Select(Shell.Quote));
     }
@@ -283,7 +288,7 @@ public class CliHost : IDisposable
     async Task<int> Execute(CliPlan plan, bool tty, Channel<CliMessage> inbox, Func<CliMessage, Task> send, CancellationToken ct)
     {
         var id = Guid.NewGuid().ToString("N").Substring(0, 12);
-        var script = Script(plan.VmPath, plan.Args, plan.Env, id, plan.Folders);
+        var script = Script(plan.VmPath, plan.Args, plan.Env, id, plan.Folders, plan.Before);
         // Pilihan pertama yang dipakai ssh, jadi pesan "Connection closed" tidak muncul setelah tiap perintah.
         var arguments = "-o LogLevel=ERROR " + app.Ssh.Options(true) + (tty ? " -t " : " -T ") + app.Ssh.Target + " " +
             (tty ? SshClient.TerminalCommand(script) : SshClient.RemoteCommand(script, false));
