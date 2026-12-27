@@ -21,6 +21,8 @@ static partial class Tests
         }
         public void Notify(string m, bool good = false) => Notified.Add(m);
         public string PickFolder(string start) => Folder;
+        public string SaveTo;
+        public string PickSaveFile(string name) => SaveTo;
         public bool EditProject(ProjectEditViewModel p) => false;
         public int[] Picks; public string[] Offered;
         public int[] PickMany(string title, string[] items)

@@ -1,5 +1,9 @@
+using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -21,6 +25,7 @@ public partial class GuideViewModel : PageViewModel
     {
         Sections = Build();
         Selected = Sections[0];
+        Check = ct => new LaptopCheck(app.Config.QemuDir, File.Exists(app.Qemu.QemuExe) ? app.Qemu.QemuExe : Path.Combine(AppContext.BaseDirectory, "qemu", Path.GetFileName(app.Qemu.QemuExe))).Run(ct);
         app.Refreshed += () =>
         {
             if (shownIn == Lang.Current)
@@ -39,6 +44,38 @@ public partial class GuideViewModel : PageViewModel
 
     [RelayCommand]
     void Copy(string command) => app.StatusText = app.Dialogs.Copy(command) ? T.CommandCopied : T.ClipboardBusy;
+
+    // ---------- laporan diagnosa ----------
+
+    // Diganti oleh tes.
+    internal Func<CancellationToken, Task<List<CheckResult>>> Check;
+
+    /// <summary>Ada di Panduan karena halaman ini juga bisa dibuka sebelum Docker disiapkan, dan selama pekerjaan berjalan.</summary>
+    [RelayCommand]
+    async Task MakeReport()
+    {
+        app.StatusText = T.MakingReport;
+        List<CheckResult> checks;
+        try
+        {
+            checks = await Check(CancellationToken.None);
+        }
+        catch (Exception e) { checks = [new CheckResult("VM Control", false, false, e.Message)]; }
+        try
+        {
+            var state = StatusHead.Of(app.Status, app.Loaded, app.WasOk, app.Power, app.Config.Projects);
+            var files = await Task.Run(() => new DiagnosticReport(app.Config).Files(app, state.Title + ". " + state.Detail, checks));
+            app.StatusText = T.Ready;
+            if (!app.Dialogs.Ask(T.AskReport(string.Join("\n", files.Select(f => f.Name + "  (" + (f.Text.Length / 1024 + 1) + " KB)"))), T.SaveReport))
+                return;
+            var path = app.Dialogs.PickSaveFile("vm-control-" + DateTime.Now.ToString("yyyy-MM-dd-HHmm") + ".zip");
+            if (path == null)
+                return;
+            await Task.Run(() => DiagnosticReport.Save(path, files));
+            app.StatusText = T.ReportSaved(path);
+        }
+        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { app.StatusText = T.ReportNotSaved(e.Message); }
+    }
 
     static GuideBlock Say(string text) => new GuideBlock(text, null);
     static GuideBlock Title(string text) => new GuideBlock(text, null, true);
@@ -75,6 +112,7 @@ public partial class GuideViewModel : PageViewModel
             Title(T.GuideHelpPortTitle), Say(T.GuideHelpPort),
             Title(T.GuideHelpDockerTitle), Say(T.GuideHelpDocker(T.TurnOn, T.TurnOnAgain, T.Advanced, T.Vm, T.SystemLog)),
             Title(T.GuideHelpDiskTitle), Say(T.GuideHelpDisk), Run("docker system df"), Say(T.GuideHelpPrune(T.Advanced, T.System, T.PruneDocker)),
-            Title(T.GuideHelpFilesTitle), Say(T.GuideHelpFiles(T.Edit, T.MoreSettings, T.TwoWay))])
+            Title(T.GuideHelpFilesTitle), Say(T.GuideHelpFiles(T.Edit, T.MoreSettings, T.TwoWay)),
+            Title(T.GuideHelpReportTitle), Say(T.GuideHelpReport(T.MakeReport))])
     };
 }

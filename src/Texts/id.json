@@ -562,5 +562,14 @@
   "FailedBecause": "{0}: {1}. Coba lagi.",
   "ConfigBroken": "File pengaturan rusak: {0}. Kembalikan dari config.json.bak di folder yang sama, atau ganti namanya supaya VM Control mulai dengan pengaturan bawaan. VM dan datanya tidak ikut terhapus.",
   "VmLoginRefused": "VM menolak kunci {0}. Kembalikan file kunci yang asli dari cadangan, lalu coba lagi.",
-  "SnapshotBroken": "Snapshot gagal diproses. Pastikan ruang disk cukup, lalu coba lagi. Penyebabnya tertulis di Aktivitas (Lanjutan, VM)."
+  "SnapshotBroken": "Snapshot gagal diproses. Pastikan ruang disk cukup, lalu coba lagi. Penyebabnya tertulis di Aktivitas (Lanjutan, VM).",
+  "MakeReport": "Buat laporan diagnosa",
+  "MakingReport": "Menyusun laporan. Tunggu sebentar...",
+  "AskReport": "Laporan ini akan berisi:\n\n{0}\n\nKode proyek, isi .env, kunci, dan keluaran perintah tidak ikut. Password disamarkan. Nama container dan nama folder tetap terlihat, jadi buka dulu isinya sebelum dikirim.\n\nVM Control hanya menyimpannya di laptop ini.",
+  "SaveReport": "Simpan laporan",
+  "ReportSaved": "Laporan disimpan di {0}",
+  "ReportNotSaved": "Laporan gagal disimpan. {0} Coba pilih folder lain.",
+  "ReportSummary": "Versi VM Control: {0}\nWindows: {1}\nLaptop: {2} CPU, RAM {3} MB\nVM: {4} CPU, RAM {5} MB\nProyek terdaftar: {6}\nStatus: {7}",
+  "GuideHelpReportTitle": "Masalahnya belum selesai",
+  "GuideHelpReport": "Tekan {0} di kiri bawah halaman ini, lalu kirim filenya ke orang yang membantu Anda. Daftar isinya ditampilkan sebelum disimpan, dan VM Control tidak mengirimnya ke mana pun."
 }

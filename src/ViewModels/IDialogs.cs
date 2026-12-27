@@ -11,6 +11,8 @@ public interface IDialogs
     void Notify(string message, bool good = false);
     /// <summary>null jika dibatalkan.</summary>
     string PickFolder(string start);
+    /// <summary>Tempat menyimpan file zip. null jika dibatalkan.</summary>
+    string PickSaveFile(string name);
     /// <summary>Nomor pilihan yang dicentang, atau null jika dibatalkan.</summary>
     int[] PickMany(string title, string[] items);
     bool EditProject(ProjectEditViewModel project);

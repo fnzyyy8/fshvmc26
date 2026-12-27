@@ -21,6 +21,12 @@ public class Dialogs : IDialogs
             return f.ShowDialog() == WF.DialogResult.OK ? f.SelectedPath : null;
     }
 
+    public string PickSaveFile(string name)
+    {
+        using (var f = new WF.SaveFileDialog { FileName = name, DefaultExt = "zip", Filter = "ZIP|*.zip", InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.Desktop) })
+            return f.ShowDialog() == WF.DialogResult.OK ? f.FileName : null;
+    }
+
     public bool EditProject(ProjectEditViewModel project) => new ProjectWindow(project) { Owner = Owner, Icon = Owner.Icon }.ShowDialog() == true;
 
     public int[] PickMany(string title, string[] items)

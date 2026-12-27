@@ -5,8 +5,10 @@
       <ColumnDefinition Width="220"/>
       <ColumnDefinition/>
     </Grid.ColumnDefinitions>
+    <DockPanel Margin="0,0,16,0">
+    <ui:Button DockPanel.Dock="Bottom" Command="{Binding MakeReportCommand}" HorizontalAlignment="Stretch" Margin="0,12,0,0" Content="{v:Text MakeReport}"/>
     <ListBox ItemsSource="{Binding Sections}" SelectedItem="{Binding Selected}" SelectionChanged="ToTop" Style="{DynamicResource PlainList}"
-             AutomationProperties.Name="{v:Text GuideMenu}" Margin="0,0,16,0">
+             AutomationProperties.Name="{v:Text GuideMenu}">
       <ListBox.ItemContainerStyle>
         <Style TargetType="ListBoxItem" BasedOn="{StaticResource NavItem}">
           <Setter Property="AutomationProperties.Name" Value="{Binding Title}"/>
@@ -18,6 +20,7 @@
         </DataTemplate>
       </ListBox.ItemTemplate>
     </ListBox>
+    </DockPanel>
     <ScrollViewer x:Name="Reader" Grid.Column="1" VerticalScrollBarVisibility="Auto">
       <Grid Margin="0,0,16,0">
       <!-- Lebarnya sama di semua bagian, sepanjang apa pun kalimatnya. -->

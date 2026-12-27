@@ -44,4 +44,13 @@ public static partial class T
     public static string GuideHelpPrune(string advanced, string system, string prune) => Lang.Text([advanced, system, prune]);
     public static string GuideHelpFilesTitle => Lang.Text();
     public static string GuideHelpFiles(string edit, string more, string option) => Lang.Text([edit, more, option]);
+    public static string MakeReport => Lang.Text();
+    public static string MakingReport => Lang.Text();
+    public static string AskReport(string files) => Lang.Text([files]);
+    public static string SaveReport => Lang.Text();
+    public static string ReportSaved(string path) => Lang.Text([path]);
+    public static string ReportNotSaved(string reason) => Lang.Text([reason]);
+    public static string ReportSummary(string version, string windows, int cpus, int memory, int vmCpus, int vmMemory, int projects, string state) => Lang.Text([version, windows, cpus, memory, vmCpus, vmMemory, projects, state]);
+    public static string GuideHelpReportTitle => Lang.Text();
+    public static string GuideHelpReport(string button) => Lang.Text([button]);
 }

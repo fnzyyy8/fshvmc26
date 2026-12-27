@@ -40,11 +40,14 @@ static partial class Tests
             await ClockSuite();
             FreshSuite();
             await MessageSuite();
+            await ReportSuite();
         }
         else if (a[0] == "kosong")
             FreshSuite();
         else if (a[0] == "pesan")
             await MessageSuite();
+        else if (a[0] == "laporan")
+            await ReportSuite();
         else if (a[0] == "jam")
             await ClockSuite();
         else if (a[0] == "kerangka")

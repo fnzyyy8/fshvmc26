@@ -186,7 +186,7 @@ Task 1.1 sampai 1.9 sama dengan Task 1 sampai 9 di rencana tahap 1.
 - [x] **5.1** (K) Aplikasi benar-benar kosong
 - [ ] **5.2** (S) Halaman Panduan. Sudah dibuat lewat Task 14 di [rencana-tampilan.md](rencana-tampilan.md), tinggal dibaca satu orang yang belum mengenal aplikasi ini
 - [x] **5.3** (K) Pesan kesalahan
-- [ ] **5.4** (K) Laporan diagnosa
+- [x] **5.4** (K) Laporan diagnosa
 - [ ] **5.5** (K) Siap sejak laptop dinyalakan
 - [ ] **5.6** (S) Pengujian akhir
 - [ ] **5.8** (S) Pengingat versi besar, dikerjakan sebelum 5.7: lihat [rencana-pembaruan.md](rencana-pembaruan.md)
@@ -595,7 +595,7 @@ Isi, dengan bahasa untuk orang yang baru menerima laptop:
 6. Masalah umum: port terpakai, VM gagal menyala, disk penuh, dan cara membuat laporan diagnosa.
 
 - [ ] Minta satu orang yang belum mengenal aplikasi ini membacanya, lalu perbaiki bagian yang ia tanyakan.
-- [ ] Setelah laporan diagnosa dibuat, sebutkan caranya di **Masalah umum**.
+- [x] Setelah laporan diagnosa dibuat, sebutkan caranya di **Masalah umum**.
 - [x] Commit: `Tambah halaman Panduan`
 
 ### Task 5.3: Pesan kesalahan
@@ -619,8 +619,10 @@ Yang ditambahkan saat dikerjakan, 27 Desember 2026:
 - Tidak pernah berisi kode proyek, `.env`, kunci, atau hasil `docker login`. Nama variabel rahasia disamarkan dengan `DockerInfo.MaskText`.
 - Pengguna melihat daftar isinya sebelum menyimpan. Aplikasi tidak mengirimnya ke mana pun.
 
-- [ ] Tes: zip dari data uji yang memuat rahasia tidak mengandung rahasia itu.
-- [ ] Commit: `Tambah laporan diagnosa`
+- [x] Tes: zip dari data uji yang memuat rahasia tidak mengandung rahasia itu.
+- [x] Commit: `Tambah laporan diagnosa`
+
+Tombolnya **Buat laporan diagnosa** di halaman Panduan, karena halaman itu bisa dibuka juga sebelum Docker disiapkan. Keluaran perintah tidak ikut sama sekali, karena bisa memuat kode dan isi `.env`. Nilai dari `.env` tiap proyek dicari di semua file laporan dan disamarkan. Nama akun Windows diganti `%USERPROFILE%`.
 
 ### Task 5.5: Siap sejak laptop dinyalakan
 
