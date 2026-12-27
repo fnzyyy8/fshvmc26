@@ -34,6 +34,12 @@ jobs:
           key: nuget-${{ hashFiles('**/*.csproj', '.config/dotnet-tools.json') }}
       - name: Build dan tes tanpa VM
         run: .\build.ps1 -Test
+      - name: Tampilkan tes yang gagal
+        if: failure()
+        run: |
+          # Log lengkap hanya terbuka bagi yang masuk ke GitHub. Baris ini tampil di halaman hasilnya.
+          $baris = Get-ChildItem artifacts\test-*.log* -ErrorAction SilentlyContinue | Get-Content -Encoding UTF8 | Select-String '^GAGAL|^Unhandled|^   at Tests\.' | Select-Object -First 30
+          if ($baris) { '::error title=Tes yang gagal::' + (($baris | ForEach-Object { $_.Line.Replace('%', '%25') }) -join '%0A') }
       - name: Simpan log tes yang gagal
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
