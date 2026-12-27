@@ -107,6 +107,7 @@ static partial class Tests
         TwoWayRules();
         TwoWaySync();
         Random(0, 60);
+        Random(1484714646, 1); // file di Windows, folder di VM
         KnownHostsRules();
         PortParsing();
         PortConflicts();

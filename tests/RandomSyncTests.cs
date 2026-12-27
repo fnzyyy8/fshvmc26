@@ -249,7 +249,8 @@ static partial class Tests
                     return late;
                 var win = Windows();
                 // Yang dilaporkan tidak bisa disamakan (beda huruf besar-kecil, file bertemu folder) memang boleh berbeda.
-                foreach (var f in win.Keys.Union(x.Vm.Files.Keys).Where(f => !r.Skipped.ContainsKey(f)))
+                // File yang di VM sudah menjadi folder ditanyakan lagi setiap kali, karena tidak bisa dikirim.
+                foreach (var f in win.Keys.Union(x.Vm.Files.Keys).Where(f => !r.Skipped.ContainsKey(f) && !(r.Waiting.Contains(f) && !FreeInVm(f))))
                     if (win.GetValueOrDefault(f) != x.Vm.Get(f))
                         return f + " tetap berbeda: Windows=" + win.GetValueOrDefault(f) + " VM=" + x.Vm.Get(f) + " lewati=" + string.Join(";", r.Skipped) + " isi=" + string.Join(",", win.Keys) + " | " + string.Join(",", x.Vm.Files.Keys) + " log=" + string.Join(" / ", x.Logged.TakeLast(5)) + " setelah " + string.Join(" ", story);
                 return null;
