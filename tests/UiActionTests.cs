@@ -123,7 +123,9 @@ static partial class Tests
                 Func<ConnectWindow> first = () => Application.Current.Windows.OfType<ConnectWindow>().FirstOrDefault(c => c.IsLoaded);
                 Ok(await Until(5, () => first() != null), "Tambah membuka jendela Hubungkan");
                 var connect = (ConnectViewModel)first().DataContext;
-                await connect.Choose(dir);
+                var empty = Directory.CreateTempSubdirectory("vmc-ui-"); // di luar proyek mana pun
+                await connect.Choose(empty.FullName);
+                empty.Delete();
                 Ok(connect.Problem != null && !connect.ConnectCommand.CanExecute(null), "folder tanpa file compose: " + connect.Problem);
                 await Press(Find<Button>(first()).First(b => VmControl.T.EditDetails.Equals(b.Content)));
             }

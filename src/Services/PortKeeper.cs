@@ -138,6 +138,8 @@ public class PortKeeper
             return moved;
         var taken = Taken(p);
         var listening = Listening();
+        // Docker hanya memberikan satu port ke satu container, jadi yang sedang dipegang sendiri pasti bukan bentrok.
+        taken.ExceptWith(DockerPorts.Of(status().Containers.Where(c => p.Owns(c.WorkingDir))).Select(x => x.Port));
         foreach (var port in asked)
         {
             int? before = p.VmPortMap.TryGetValue(port, out int x) ? x : null;

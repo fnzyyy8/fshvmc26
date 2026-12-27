@@ -175,7 +175,7 @@ public partial class ProjectsViewModel : PageViewModel
         {
             var problem = app.Ports.FirstOrDefault(x => x.Port == port)?.Problem;
             // Alamat aplikasi bisa menunjuk halaman tertentu, jadi didahulukan.
-            bool own = Uri.TryCreate(p?.Url, UriKind.Absolute, out var address) && address.Port == port && app.Web.Of(port) != WebKind.Other;
+            bool own = Uri.TryCreate(p?.Url, UriKind.Absolute, out var address) && p.VmPort(address.Port) == port && app.Web.Of(port) != WebKind.Other;
             var url = (own ? manual.FirstOrDefault(l => l.Key == port).Value : null) ?? WebUrl(port) ?? (app.Web.Of(port) == WebKind.Other ? null : manual.FirstOrDefault(l => l.Key == port).Value);
             return new PortRow("localhost:" + app.LocalPort(port), problem == null ? url : null, problem);
         }).ToList();

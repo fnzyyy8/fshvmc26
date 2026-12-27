@@ -145,7 +145,7 @@ static partial class Tests
                 Ok(p?.WindowsDir == a && AppConfig.Load(config).Projects.Count == 1, "proyek terdaftar otomatis: " + p?.WindowsDir);
                 Ok(p != null && await Eventually(() => app.Get(x => x.ContainersOf(p)).Any(c => c.Running)), "container dikenali sebagai milik proyek");
 
-                Ok(r.Err.Contains("[VM Control]") && r.Err.Contains("localhost:" + port) && r.Out == "", "up -d menampilkan alamat di stderr: " + r.Err.Split('\n').Last());
+                Ok(r.Err.Contains("[VM Control]") && r.Err.Contains("localhost:" + app.Get(x => x.LocalPort(port))) && r.Out == "", "up -d menampilkan alamat di stderr: " + r.Err.Split('\n').Last());
                 await RunDocker(config, api, "compose", "up", "-d");
                 Console.WriteLine("      up -d tanpa perubahan: " + t2.Elapsed.TotalSeconds.ToString("0.0") + " detik");
                 Ok(await Until(15, () => StatusService.CheckUrl("http://localhost:" + port)), "alamat itu langsung bisa dibuka tanpa mengatur port");

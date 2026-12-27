@@ -22,7 +22,7 @@ Status per 27 Desember 2026:
 | 2 | Selesai dan terpasang. Sisa: uji manual tampilan port (2.5) | `tahap-2-port-otomatis` |
 | 3 | Selesai dan terpasang, bawaannya mati. Sisa: masa percobaan di proyek nyata (3.8) | `tahap-3-sinkron-dua-arah` |
 | 4 | Task 4.1 sampai 4.6 selesai dan terpasang. [Rencana tampilan](rencana-tampilan.md) juga selesai, kecuali uji dengan orang. Installer (4.7) sudah dibuat, tinggal diuji di laptop baru (0D). Pembaruan aplikasi (4.8) juga sudah dibuat. Berikutnya Tahap 5 | `tahap-4-installer` |
-| 5 | Task 5.1, 5.3, 5.4, 5.5, 5.8, dan 5.10 selesai, belum terpasang. 5.6 lulus sejauh yang bisa diuji di laptop ini. 5.7 siap, menunggu izin terbit. 5.9 baru berupa rencana | `tahap-5-akhir` |
+| 5 | Task 5.1, 5.3, 5.4, 5.5, 5.8, 5.9, dan 5.10 selesai, belum terpasang. 5.6 lulus sejauh yang bisa diuji di laptop ini. 5.7 siap, menunggu izin terbit | `tahap-5-proyek-dan-port` |
 
 Tampilan baru dengan WPF UI (di luar daftar task, diminta 26 Desember 2026) selesai di branch `tampilan-wpf-ui`, terpasang. Semua tombol sudah diuji, kecuali Start, Stop, dan Restart VM karena itu mematikan VM yang dipakai.
 
@@ -36,7 +36,7 @@ Jam VM yang tertinggal setelah laptop tidur (di luar daftar task, diminta 27 Des
 
 Halaman baru memakai gaya di `src/Views/Theme.xaml`.
 
-Yang terpasang di `dist` adalah versi dengan perbaikan jam (`ef49b04`), dipasang 27 Desember 2026. Versi sebelumnya (`f1dbd35`) disimpan di `artifacts/VMControl-tampilan-baru.exe`. Pekerjaan sampai Task 5.3 sudah ada di `main` di <https://github.com/fnzyyy8/fshvmc26>. Task 5.4 sampai 5.8 masih di branch lokal `tahap-5-akhir`.
+Yang terpasang di `dist` adalah versi dengan perbaikan jam (`ef49b04`), dipasang 27 Desember 2026. Versi sebelumnya (`f1dbd35`) disimpan di `artifacts/VMControl-tampilan-baru.exe`. Pekerjaan sampai Task 5.3 sudah ada di `main` di <https://github.com/fnzyyy8/fshvmc26>. Task 5.4 sampai 5.10 masih di branch lokal `tahap-5-proyek-dan-port`, yang sudah memuat `tahap-5-akhir`.
 
 **Menunggu Anda:**
 
@@ -44,8 +44,7 @@ Yang terpasang di `dist` adalah versi dengan perbaikan jam (`ef49b04`), dipasang
 2. Melihat tampilan port di aplikasi yang terpasang (2.5).
 3. Menguji installer di laptop baru (0D) sebelum aplikasi dibagikan. Unduh lewat browser, supaya peringatan Windows untuk program tanpa tanda tangan ikut terlihat.
 4. Meminta satu developer yang belum mengenal aplikasi menjalankan satu proyek tanpa bantuan ([rencana-tampilan.md](rencana-tampilan.md), Task 15).
-5. Menyetujui atau mengubah [rencana jumlah proyek, port otomatis, dan koneksi proyek](rencana-proyek-dan-port.md) (5.9), termasuk apakah dikerjakan sebelum rilis 3.0.0.
-6. Mengizinkan penggabungan ke `main` dan penerbitan 3.0.0 (5.7).
+5. Mengizinkan penggabungan ke `main` dan penerbitan 3.0.0 (5.7).
 
 ## 1. Cara mencicil
 
@@ -53,7 +52,7 @@ Yang terpasang di `dist` adalah versi dengan perbaikan jam (`ef49b04`), dipasang
 2. Satu tahap satu branch lokal, dengan satu commit atau lebih untuk tiap task. Branch tahap berikutnya dimulai dari branch sebelumnya, dan digabungkan ke `main` setelah disetujui.
 3. Tulis tesnya dulu, lalu kodenya. Tes tanpa VM: `.\build.ps1 -Test`. Tes dengan VM: `.\build.ps1 -TestVm`. Lulus berarti baris terakhir `SEMUA LULUS`.
 4. Centang task di dokumen ini, dan sertakan perubahannya di commit yang sama.
-5. Untuk melanjutkan bersama Claude di sesi baru, cukup tulis: `Kerjakan Task 5.9 dari docs/peta-jalan.md`.
+5. Untuk melanjutkan bersama Claude di sesi baru, cukup tulis: `Kerjakan Task 5.7 dari docs/peta-jalan.md`.
 
 **Titik berhenti yang aman:** setelah tahap mana pun, hasilnya sudah berguna walaupun tahap berikutnya belum dikerjakan.
 
@@ -193,7 +192,7 @@ Task 1.1 sampai 1.9 sama dengan Task 1 sampai 9 di rencana tahap 1.
 - [ ] **5.6** (S) Pengujian akhir. Bagian yang bisa diuji di laptop ini lulus, sisa uji di laptop baru
 - [ ] **5.8** (S) Pengingat versi besar. Sudah dibuat, sisa uji dengan rilis sungguhan: lihat [rencana-pembaruan.md](rencana-pembaruan.md)
 - [x] **5.10** (K) Pilihan simpan atau hapus data saat aplikasi dicopot
-- [ ] **5.9** (B) Jumlah proyek, port otomatis, dan koneksi proyek, menunggu persetujuan: lihat [rencana-proyek-dan-port.md](rencana-proyek-dan-port.md)
+- [x] **5.9** (B) Jumlah proyek, port otomatis, dan koneksi proyek: lihat [rencana-proyek-dan-port.md](rencana-proyek-dan-port.md)
 - [ ] **5.7** (K) Rilis 3.0.0. Paketnya sudah dibuat dan diperiksa, tinggal diterbitkan
 
 ---

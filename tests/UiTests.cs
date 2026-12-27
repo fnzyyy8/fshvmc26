@@ -994,7 +994,7 @@ static partial class Tests
             var window = Find<Button>(w.Bar).ToHashSet(); // kecilkan, besarkan, tutup: milik jendelanya
             Ok(Find<RadioButton>(w.Menu).All(b => b.IsEnabled), "menu tetap bisa dipakai selama proses berjalan");
             // Yang mengubah sesuatu terkunci di tiap halaman; membaca, terminal, dan pencarian tetap bisa.
-            var reads = new[] { "Terminal", "Shell", "Terminal VM", "Terminal root", "Portainer", "Desktop Ubuntu", "Salin", "Muat ulang", "Lihat", "Pelajari", "Buka halaman rilis", "Periksa sekarang", "Buat laporan diagnosa" };
+            var reads = new[] { "Terminal", "Shell", "Terminal VM", "Terminal root", "Portainer", "Desktop Ubuntu", "Salin", "Muat ulang", "Lihat", "Pelajari", "Buka halaman rilis", "Periksa sekarang", "Buat laporan diagnosa", "Buka" };
             Ok(main.Setup == null && !Find<SetupPage>(w).Any(), "VM sudah ada: halaman Siapkan tidak dibuat");
             for (int i = 0; i < (int)Page.Setup; i++)
             {

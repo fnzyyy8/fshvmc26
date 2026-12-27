@@ -81,7 +81,13 @@ static partial class Tests
         Ok(p.PortMoves.Single() == new PortMove(8001, "localhost:8001, diminta 8000, dipakai Toko", null), "dipakai proyek lain: " + p.PortMoves.Single().Text);
         Ok(CliHost.AddressLines(app.Ports, _ => "Api").Single() == "Alamat: localhost:8001 (diminta 8000)", "terminal: pemakainya sudah disebut sebelum container dibuat");
         app.ShowPorts(new List<PortState> { new PortState(8001, true, null) { Asked = 8000 } });
+        api.Url = "http://localhost:8000/admin";
+        using var site = new FakeServer(FakeServer.Says("HTTP/1.1 200 OK\r\n\r\n"));
+        await app.Web.Update(app.Status.Containers, new Dictionary<int, int> { [8001] = site.Port });
+        Ok(app.Web.Of(8001) == WebKind.Http, "port pengganti dikenali sebagai web");
         app.RaiseRefreshed();
+        Ok(p.Ports.Count == 1 && p.Ports[0].Url == "http://localhost:8001/admin", "alamat aplikasi tetap menunjuk halamannya: " + string.Join(" ", p.Ports.Select(x => x.Url)));
+        api.Url = "";
         Ok(p.PortMoves.Single().Restore == "Kembalikan ke 8000" && api.PortMap.Count == 0, "port asli sudah bebas: bisa dikembalikan");
         var up = new List<ComposeCommand>();
         p.Up = (x, command, ct) => { up.Add(command); return Task.CompletedTask; };
@@ -198,6 +204,21 @@ static partial class Tests
             foreach (var n in new[] { "a.yml", "b.yml" })
                 File.WriteAllText(Path.Combine(gudang.WindowsDir, n), "");
             Ok(string.Join(" ", plan(gudang, "compose", "ps").ReadSet().Files) == "/home/dev/gudang/a.yml /home/dev/gudang/b.yml", "COMPOSE_FILE di .env diikuti");
+
+            using (new FileStream(Path.Combine(gudang.WindowsDir, ".env"), FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+                Ok(CliPlan.SetOf(gudang) == null, ".env sedang dikunci program lain: tidak melempar kesalahan");
+
+            // Port yang sedang dipegang container sendiri tidak dilepas, walaupun proyek lain juga memintanya.
+            answer = ComposeJson(("web", Port(port.ToString())));
+            gudang.FixedPorts = true;
+            gudang.PortSets = [new PortSet { Files = "x", Asked = [port] }];
+            Ok(gudang.Claims().Contains(port), "Gudang meminta port yang sama");
+            now = S(Publishing("toko", "toko-web", (port, 80)));
+            await run(toko, "compose", "up", "-d");
+            Ok(toko.VmPortMap.Count == 0, "proyek yang sedang berjalan tetap di portnya");
+            now = S();
+            gudang.FixedPorts = false;
+            gudang.PortSets = [];
 
             // Proyek yang sudah berjalan sebelum fitur ini ada.
             var lama = add("Lama");

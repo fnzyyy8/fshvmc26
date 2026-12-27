@@ -9,7 +9,6 @@ namespace VmControl;
 /// <summary>Perintah docker yang sudah diterjemahkan ke VM. Dibuat tanpa menghubungi VM, supaya kesalahan ketik langsung terlihat.</summary>
 public class CliPlan
 {
-
     /// <summary>null jika perintahnya tidak memakai folder proyek.</summary>
     public ProjectMatch Match;
     public DockerCommandLine Command;
@@ -68,8 +67,12 @@ public class CliPlan
     {
         if (!Directory.Exists(p.WindowsDir))
             return null;
-        var files = Files(p, DockerCommandLine.Parse(new[] { "compose", "up" }), p.WindowsDir, new Dictionary<string, string>(), out _);
-        return SetOf(p, files, p.VmDir, ProjectConfig.Split(p.ComposeFiles).SelectMany(f => new[] { "-f", f }).Prepend("compose").ToList(), new Dictionary<string, string>());
+        try
+        {
+            var files = Files(p, DockerCommandLine.Parse(new[] { "compose", "up" }), p.WindowsDir, new Dictionary<string, string>(), out _);
+            return SetOf(p, files, p.VmDir, ProjectConfig.Split(p.ComposeFiles).SelectMany(f => new[] { "-f", f }).Prepend("compose").ToList(), new Dictionary<string, string>());
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; } // sedang dikunci program lain
     }
 
     static ComposeSet SetOf(ProjectConfig p, List<string> files, string dir, List<string> global, IReadOnlyDictionary<string, string> env)
