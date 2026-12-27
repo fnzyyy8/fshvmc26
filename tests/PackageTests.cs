@@ -60,6 +60,35 @@ static partial class Tests
         return d?.FullName ?? throw new Exception("Jalankan tes ini dari folder proyek.");
     }
 
+    static Task<CmdResult> Script(string name, string args) => ProcessRunner.Exec("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -File \"" + Path.Combine(RepoDir(), "installer", name) + "\" " + args, 60000, null, default);
+
+    /// <summary>Skrip yang dipakai alur rilis di GitHub.</summary>
+    static async Task Releasing()
+    {
+        Func<string, string, Task<CmdResult>> version = (name, tags) => Script("versi.ps1", "-Nama \"" + name + "\" -Tags \"" + tags + "\"");
+        var good = await Task.WhenAll(version("vmc-3.0.0", ""), version("vmc-3.10.0", "vmc-3.9.0 vmc-3.2.11 lain"), version("vmc-3.0.0", "vmc-3.0.0 vmc-2.9.9"));
+        Ok(string.Join(",", good.Select(r => r.Ok ? r.Out.Trim() : r.Message)) == "3.0.0,3.10.0,3.0.0", "nama rilis yang benar diterima: " + string.Join(",", good.Select(r => r.Out.Trim())));
+        var names = new[] { "vmc-3.0", "v3.0.0", "vmc-3.0.0-beta", "vmc-03.0.0", "VMC-3.0.0", "vmc-3.0.0;calc" };
+        var bad = await Task.WhenAll(names.Select(n => version(n, "")));
+        Ok(bad.All(r => !r.Ok && r.Message.Contains("vmc-x.x.x")), "nama rilis yang salah ditolak: " + string.Join(", ", names));
+        var old = await Task.WhenAll(version("vmc-3.0.0", "vmc-3.0.1"), version("vmc-3.9.0", "vmc-3.10.0"));
+        Ok(old.All(r => !r.Ok && r.Message.Contains("tidak lebih baru")), "versi yang lebih lama ditolak: " + old[1].Message);
+
+        var root = TempDir();
+        try
+        {
+            var setup = Path.Combine(root, "Setup.exe");
+            File.WriteAllText(setup, "installer");
+            var to = Path.Combine(root, "rilis baru");
+            var r = await Script("catatan.ps1", "-Versi 3.0.0 -Setup \"" + setup + "\" -Ke \"" + to + "\"");
+            var hash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(setup))).ToLowerInvariant();
+            var files = Directory.Exists(to) ? Directory.GetFiles(to).Select(Path.GetFileName).OrderBy(f => f, StringComparer.Ordinal).ToArray() : Array.Empty<string>();
+            Ok(files.SequenceEqual(new[] { "catatan.md", "vmc-3.0.0-setup.exe", "vmc-3.0.0-setup.exe.sha256" }), "file rilis: " + string.Join(", ", files) + " " + r.Message);
+            Ok(File.ReadAllText(Path.Combine(to, "vmc-3.0.0-setup.exe.sha256")) == hash + "  vmc-3.0.0-setup.exe\n" && File.ReadAllText(Path.Combine(to, "catatan.md")).Contains("`" + hash + "`"), "hash di catatan rilis sama dengan installernya");
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
     /// <summary>Skrip pembuat paket, dengan QEMU palsu.</summary>
     static async Task Packaging()
     {

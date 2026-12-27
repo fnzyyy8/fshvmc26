@@ -1,0 +1,93 @@
+# Membuat installer dan menerbitkannya sebagai rilis vmc-x.x.x.
+#   Lewat GitHub  : Actions > Rilis > Run workflow, isi versinya, misalnya 3.0.0.
+#   Lewat terminal: git tag vmc-3.0.0, lalu git push origin vmc-3.0.0
+name: Rilis
+
+on:
+  push:
+    tags: ['vmc-*']
+  workflow_dispatch:
+    inputs:
+      versi:
+        description: 'Versi baru, misalnya 3.0.0'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rilis
+  cancel-in-progress: false
+
+jobs:
+  versi:
+    name: Periksa versi
+    runs-on: windows-2025
+    timeout-minutes: 5
+    outputs:
+      versi: ${{ steps.periksa.outputs.versi }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # semua tag dibutuhkan untuk membandingkan versi
+          persist-credentials: false
+      - id: periksa
+        shell: powershell
+        env:
+          NAMA: ${{ github.event_name == 'push' && github.ref_name || format('vmc-{0}', inputs.versi) }}
+          BARU: ${{ github.event_name != 'push' }}
+        run: |
+          if ($env:BARU -eq 'true' -and $env:GITHUB_REF -ne 'refs/heads/main') { throw 'Rilis lewat tombol hanya boleh dari branch main.' }
+          $tags = (git tag --list 'vmc-*') -join ' '
+          if ($env:BARU -eq 'true' -and $tags -split ' ' -contains $env:NAMA) { throw "$env:NAMA sudah pernah dibuat. Pakai versi yang lebih baru." }
+          $versi = & .\installer\versi.ps1 -Nama $env:NAMA -Tags $tags
+          if ($LASTEXITCODE) { exit 1 }
+          Add-Content -Encoding ascii $env:GITHUB_OUTPUT "versi=$versi"
+
+  tes:
+    needs: versi
+    uses: ./.github/workflows/tes.yml
+
+  rilis:
+    name: Buat installer dan terbitkan
+    needs: [versi, tes]
+    runs-on: windows-2025
+    timeout-minutes: 45
+    permissions:
+      contents: write # hanya untuk membuat rilis
+    defaults:
+      run:
+        shell: powershell
+    env:
+      VERSI: ${{ needs.versi.outputs.versi }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ hashFiles('**/*.csproj', '.config/dotnet-tools.json') }}
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: qemu-unduhan
+          key: qemu-${{ hashFiles('installer/unduh-qemu.ps1') }}
+      - name: Ambil QEMU
+        run: .\installer\unduh-qemu.ps1 -Unduhan qemu-unduhan -Ke artifacts\qemu
+      - name: Buat installer
+        env:
+          HALAMAN: ${{ github.server_url }}/${{ github.repository }}/releases
+        run: .\build.ps1 -Pack -Qemu "$PWD\artifacts\qemu" -PackVersion $env:VERSI -PackReleases $env:HALAMAN
+      - name: Terbitkan rilis
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          .\installer\catatan.ps1 -Versi $env:VERSI -Setup artifacts\paket\rilis\VMControlApp-win-Setup.exe -Ke artifacts\rilis
+          $nama = "vmc-$env:VERSI"
+          gh release create $nama "artifacts\rilis\$nama-setup.exe" "artifacts\rilis\$nama-setup.exe.sha256" --title $nama --target $env:GITHUB_SHA --notes-file artifacts\rilis\catatan.md --generate-notes --latest
+          if ($LASTEXITCODE) { exit 1 }

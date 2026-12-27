@@ -8,7 +8,7 @@
 #   .\build.ps1 -Pack    membuat installer di artifacts\paket\rilis. Butuh folder QEMU, lihat README.md.
 #   .\build.ps1 -Format  merapikan kode C# sesuai .editorconfig
 param([switch]$Test, [switch]$TestVm, [switch]$TestUi, [switch]$TestLinks, [switch]$TestPower, [switch]$Format,
-    [switch]$Pack, [string]$Qemu = "$env:LOCALAPPDATA\qemu-ubuntu\qemu", [string]$PackId = 'VMControlApp', [string]$PackTitle = 'VM Control', [string]$PackVersion)
+    [switch]$Pack, [string]$Qemu = "$env:LOCALAPPDATA\qemu-ubuntu\qemu", [string]$PackId = 'VMControlApp', [string]$PackTitle = 'VM Control', [string]$PackVersion, [string]$PackReleases)
 $ErrorActionPreference = 'Stop'
 
 # SDK di folder akun (tanpa admin) didahulukan, lalu yang ada di PATH.
@@ -62,8 +62,9 @@ if ($Pack) {
     if (Test-Path $out) { Remove-Item -Recurse -Force $out }
     $project = [xml](Get-Content "$PSScriptRoot\src\VmControl.csproj")
     $version = if ($PackVersion) { $PackVersion } else { $project.SelectSingleNode('//Version').InnerText }
-    if (-not $project.SelectSingleNode('//ReleasesUrl').InnerText) { Write-Warning 'ReleasesUrl di src\VmControl.csproj masih kosong, jadi tombol halaman rilis tidak tampil.' }
-    & $dotnet publish "$PSScriptRoot\src\VmControl.csproj" -c Release -r win-x64 --self-contained -v quiet "-p:Version=$version" -o "$out\app"
+    $releases = if ($PackReleases) { $PackReleases } else { $project.SelectSingleNode('//ReleasesUrl').InnerText }
+    if (-not $releases) { Write-Warning 'ReleasesUrl di src\VmControl.csproj masih kosong, jadi tombol halaman rilis tidak tampil.' }
+    & $dotnet publish "$PSScriptRoot\src\VmControl.csproj" -c Release -r win-x64 --self-contained -v quiet "-p:Version=$version" "-p:ReleasesUrl=$releases" -o "$out\app"
     if ($LASTEXITCODE) { exit 1 }
     & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\installer\siapkan.ps1" -App "$out\app" -Qemu $Qemu -Daftar "$PSScriptRoot\installer\qemu.sha256" -Ke "$out\isi"
     if ($LASTEXITCODE) { exit 1 }

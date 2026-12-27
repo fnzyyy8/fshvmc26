@@ -22,6 +22,7 @@ static partial class Tests
         await Installer();
         Removal();
         await Packaging();
+        await Releasing();
         await DockerProgram();
     }
 

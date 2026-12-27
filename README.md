@@ -138,7 +138,8 @@ Butuh .NET 10 SDK (versinya dikunci di `global.json`). Tanpa admin, SDK dipasang
 | `src/Services/` | Semua yang berhubungan dengan VM, tanpa kode tampilan |
 | `cli/` | `docker.exe`: meneruskan perintah ke VM Control. Disimpan di dalam `VMControl.exe` |
 | `installer/` | Isi installer: daftar file QEMU beserta hash-nya, dan keterangan lisensi |
-| `tests/PackageTests.cs` | Tes pencopotan aplikasi dan isi installer |
+| `.github/workflows/` | Alur GitHub: `tes.yml` untuk build dan tes, `rilis.yml` untuk menerbitkan `vmc-x.x.x` |
+| `tests/PackageTests.cs` | Tes pencopotan aplikasi, isi installer, dan skrip rilis |
 | `tests/Tests.cs` | Tes service, tanpa VM dan ke VM |
 | `tests/LanguageTests.cs` | Kedua bahasa lengkap, dan tidak ada teks yang tertinggal di kode |
 | `tests/ViewModelTests.cs` | Tes isi dan tombol halaman, tanpa jendela |
@@ -173,15 +174,18 @@ Folder `siap` harus belum ada, dan boleh dihapus setelah selesai.
 
 `.\build.ps1 -Pack` menghasilkan `VMControlApp-win-Setup.exe` dengan [Velopack](https://velopack.io). Isinya VM Control, QEMU, dan lisensinya. Installer memasang ke `%LOCALAPPDATA%\VMControlApp` tanpa admin. Saat dicopot, `docker` dilepas dari PATH dan shortcut Startup dihapus, sedangkan setelan, VM, dan proyek dibiarkan.
 
-File QEMU diambil dari `%LOCALAPPDATA%\qemu-ubuntu\qemu`. Pakai `-Qemu <folder>` untuk folder lain, misalnya hasil mengekstrak `qemu-w64-setup-20261218.exe` dari [qemu.weilnetz.de](https://qemu.weilnetz.de/w64/2026/) dengan 7-Zip. Hanya file di `installer/qemu.sha256` yang diambil, dan isinya harus sama persis dengan installer resmi itu.
+File QEMU diambil dari `%LOCALAPPDATA%\qemu-ubuntu\qemu`. Pakai `-Qemu <folder>` untuk folder lain, misalnya hasil mengekstrak `qemu-w64-setup-20261218.exe` dari [qemu.weilnetz.de](https://qemu.weilnetz.de/w64/2026/) dengan 7-Zip. `installer/unduh-qemu.ps1` melakukannya otomatis. Hanya file di `installer/qemu.sha256` yang diambil, dan isinya harus sama persis dengan installer resmi itu.
 
 Untuk merilis versi baru:
 
-1. Naikkan `Version` di `src/VmControl.csproj`.
-2. Isi `ReleasesUrl` di file yang sama dengan alamat halaman rilis, misalnya `https://github.com/<akun>/<repo>/releases`. Cukup sekali. Selama kosong, tombol **Buka halaman rilis** di Setelan tidak tampil.
-3. Jalankan `.\build.ps1 -Pack`, lalu unggah `Setup.exe`-nya ke halaman rilis.
+1. Gabungkan perubahannya ke `main` dan tunggu **Build dan tes** di tab **Actions** lulus.
+2. Buka **Actions** > **Rilis** > **Run workflow**, isi versinya, misalnya `3.0.0`, lalu jalankan. Bisa juga dengan tag: `git tag vmc-3.0.0`, lalu `git push origin vmc-3.0.0`.
 
-Pengguna menekan **Setelan** > **Buka halaman rilis**, mengunduh installernya, menjalankannya, lalu menekan **Update**. Aplikasi tidak memeriksa versi baru sendiri, karena repo privat membutuhkan token yang tidak aman ditanam di aplikasi.
+GitHub lalu memeriksa nomornya, menjalankan tes, mengunduh QEMU, membuat installer, dan menerbitkan rilis `vmc-3.0.0` berisi `vmc-3.0.0-setup.exe` beserta hash-nya. Nama selain `vmc-x.x.x` dan versi yang tidak lebih baru ditolak. Nomor versi dan alamat halaman rilis diisi otomatis, jadi `src/VmControl.csproj` tidak perlu diubah. Tes yang membutuhkan VM tidak berjalan di GitHub: jalankan `-TestVm` dan `-TestUi` di laptop sebelum merilis.
+
+Installer yang dibuat sendiri dengan `-Pack` memakai `Version` dan `ReleasesUrl` dari `src/VmControl.csproj`. Selama `ReleasesUrl` kosong, tombol **Buka halaman rilis** di Setelan tidak tampil.
+
+Pengguna menekan **Setelan** > **Buka halaman rilis**, mengunduh installernya, menjalankannya, lalu menekan **Update**. Aplikasi belum memeriksa versi baru sendiri. Rencananya ada di [docs/rencana-pembaruan.md](docs/rencana-pembaruan.md).
 
 Untuk mencoba installer di laptop yang sudah memakai VM Control, beri nama lain supaya shortcut dan aplikasinya tidak tertimpa:
 

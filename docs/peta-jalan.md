@@ -42,7 +42,7 @@ Yang terpasang di `dist` adalah versi dengan perbaikan jam (`92fbe2c`), dipasang
 
 1. Memakai **Ambil juga perubahan dari VM** di satu proyek nyata selama beberapa hari (3.8).
 2. Melihat tampilan port di aplikasi yang terpasang (2.5).
-3. Membuat repo GitHub privat (P3), menggabungkan branch ke `main`, lalu memberikan alamat halaman rilisnya untuk `ReleasesUrl` di `src/VmControl.csproj`.
+3. Membuat repo GitHub publik (P3), menggabungkan branch ke `main`, lalu memberikan alamat halaman rilisnya untuk `ReleasesUrl` di `src/VmControl.csproj`.
 4. Menguji installer di laptop baru (0D) sebelum aplikasi dibagikan. Unduh lewat browser, supaya peringatan Windows untuk program tanpa tanda tangan ikut terlihat.
 5. Meminta satu developer yang belum mengenal aplikasi menjalankan satu proyek tanpa bantuan ([rencana-tampilan.md](rencana-tampilan.md), Task 15).
 
@@ -190,6 +190,7 @@ Task 1.1 sampai 1.9 sama dengan Task 1 sampai 9 di rencana tahap 1.
 - [ ] **5.4** (K) Laporan diagnosa
 - [ ] **5.5** (K) Siap sejak laptop dinyalakan
 - [ ] **5.6** (S) Pengujian akhir
+- [ ] **5.8** (S) Pengingat versi besar, dikerjakan sebelum 5.7: lihat [rencana-pembaruan.md](rencana-pembaruan.md)
 - [ ] **5.7** (K) Rilis 3.0.0
 
 ---
@@ -559,7 +560,7 @@ Hasil 27 Desember 2026, di laptop ini dengan nama, folder, dan setelan terpisah:
 - [x] Commit: `Tambah pembaruan aplikasi`
 - [ ] Isi `ReleasesUrl` setelah repo GitHub ada.
 
-Yang dibuat 27 Desember 2026 adalah cara repo privat. Pembaruan dari 2.0.0 ke 2.0.1 diuji dengan aplikasi terbuka: installer menampilkan dialog **Update** berbahasa Inggris, menutup aplikasi lama, dan memasang versi baru dalam 18 detik. Setelannya tetap, dan VM yang menyala tidak terganggu.
+Yang dibuat 27 Desember 2026 adalah cara repo privat, dan itu juga berjalan di repo publik yang kemudian dipilih. Pembaruan dari 2.0.0 ke 2.0.1 diuji dengan aplikasi terbuka: installer menampilkan dialog **Update** berbahasa Inggris, menutup aplikasi lama, dan memasang versi baru dalam 18 detik. Setelannya tetap, dan VM yang menyala tidak terganggu.
 
 Installer tidak memeriksa apakah ada pekerjaan yang berjalan, jadi petunjuk di Setelan meminta pengguna menunggu dulu.
 
@@ -646,13 +647,20 @@ Di laptop baru, dengan akun yang diterima developer:
 - [ ] Laptop dimatikan paksa saat container berjalan: VM menyala lagi dan datanya masih ada.
 - [ ] Seorang developer baru berhasil hanya dengan membaca Panduan.
 
+### Task 5.8: Pengingat versi besar
+
+Dikerjakan sebelum 5.7, supaya pengguna 3.0.0 sudah bisa diingatkan. Rinciannya di [rencana-pembaruan.md](rencana-pembaruan.md).
+
+- [x] Pilih tempat `versi.json`: satu repo publik.
+- [ ] Kerjakan Task 1 sampai 4 di rencana itu.
+
 ### Task 5.7: Rilis 3.0.0
 
 - [ ] Ubah versi menjadi 3.0.0, karena cara memakai aplikasinya berubah dari 2.0.0.
 - [ ] Tulis catatan rilis: isi, batasan, dan cara memperbarui dari versi lama.
 - [ ] Jalankan `-Test`, `-TestVm`, dan `-TestUi`, lalu buat paketnya.
 - [ ] Periksa isi paket sekali lagi, terutama tidak ada kunci atau disk VM Anda.
-- [ ] Unggah ke rilis GitHub, lalu pasang dari sana di satu laptop sebagai pemeriksaan terakhir.
+- [ ] Terbitkan lewat alur **Rilis** di GitHub (`vmc-3.0.0`), lalu pasang dari sana di satu laptop sebagai pemeriksaan terakhir.
 
 ---
 
@@ -672,7 +680,7 @@ Tidak diperlukan untuk mencapai tujuan. Pilih hanya jika tim benar-benar membutu
 | --- | --- |
 | Laptop baru memblokir program dari folder pengguna | Berhenti dan tinjau ulang seluruh pendekatan |
 | Sinkronisasi dua arah tidak cukup aman | Batasi menjadi tombol **Ambil dari VM** yang dijalankan manual |
-| Repo GitHub privat | Pembaruan aplikasi dilakukan manual |
+| Repo GitHub publik, dipilih 27 Desember 2026 | Pembaruan aplikasi dilakukan manual |
 
 Dua kemungkinan lain sudah terjawab: uji terminal 0A lulus, dan SSH.NET dipakai hanya untuk perintah latar.
 

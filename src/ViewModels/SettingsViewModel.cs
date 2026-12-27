@@ -73,7 +73,7 @@ public partial class SettingsViewModel : PageViewModel
 
     // ---------- pembaruan ----------
 
-    // Repo privat: installer barunya diunduh lewat browser yang sudah login. Token GitHub tidak pernah ditanam di aplikasi.
+    // Installer barunya diunduh lewat browser. Token GitHub tidak pernah ditanam di aplikasi.
     public string VersionText => T.InstalledVersion(AppRelease.Version);
     /// <summary>null: halaman rilisnya belum ada, jadi hanya versinya yang tampil.</summary>
     [ObservableProperty, NotifyPropertyChangedFor(nameof(CanUpdate))] public partial string ReleasesUrl { get; set; } = AppRelease.PageUrl;
