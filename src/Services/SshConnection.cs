@@ -65,7 +65,12 @@ public class SshConnection : IDisposable
                 return r;
             }
             catch (SshAuthenticationException e) { return output.Result(255, "Permission denied: " + e.Message); }
-            catch (Exception e) when (IsConnectionError(e)) { return output.Result(255, e.Message); }
+            catch (Exception e) when (IsConnectionError(e))
+            {
+                if (client != null && (e is SshConnectionException || e is SocketException))
+                    Forget(client);
+                return output.Result(255, e.Message);
+            }
             finally
             {
                 if (entered)
@@ -113,8 +118,9 @@ public class SshConnection : IDisposable
         try
         {
             var to = endpoint();
-            if (current != null && current.IsConnected && to == connectedTo)
-                return current;
+            var ready = current;
+            if (ready != null && ready.IsConnected && to == connectedTo)
+                return ready;
             _ = Drop();
             for (int attempt = 1; ; attempt++)
             {
@@ -183,6 +189,16 @@ public class SshConnection : IDisposable
                 _ = Drop();
         }
         finally { gate.Release(); }
+    }
+
+    /// <summary>
+    /// SSH.NET memberi tahu perintahnya lebih dulu, baru menandai koneksinya putus. Tanpa ini, perintah yang dikirim di antaranya memakai koneksi mati.
+    /// Koneksi baru yang sudah menggantikannya tidak tersentuh.
+    /// </summary>
+    void Forget(Renci.SshNet.SshClient client)
+    {
+        if (Interlocked.CompareExchange(ref current, null, client) == client)
+            _ = Task.Run(() => Quiet(client.Dispose));
     }
 
     Task Drop()

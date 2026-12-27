@@ -120,24 +120,40 @@ static partial class Tests
         r = await ssh.Run("echo pulih");
         Ok(r.Out == "pulih\n" && proxy.Connections == 2, "perintah berikutnya tersambung lagi sendiri: " + r.Code + " " + r.Message + ", koneksi " + proxy.Connections);
 
+        // Tepat setelah putus, koneksi lama sempat masih terlihat hidup.
+        int stale = 0;
+        for (int round = 0; round < 15; round++)
+        {
+            lines.Clear();
+            slow = ssh.Run("echo mulai; sleep 30", 40, false, lines.Enqueue);
+            await Eventually(() => lines.Contains("mulai"));
+            proxy.Drop();
+            await slow;
+            r = await ssh.Run("echo pulih");
+            if (r.Out != "pulih\n")
+                stale++;
+        }
+        Ok(stale == 0, "perintah tepat setelah koneksi putus tidak memakai koneksi mati: " + stale + " dari 15 gagal");
+        int before = proxy.Connections;
+
         t0.Restart();
         r = await ssh.Run("echo awal; sleep 20", 3);
         Ok(r.TimedOut && r.Out == "awal\n" && t0.Elapsed.TotalSeconds < 6, "batas waktu dihormati, keluaran sebelumnya tetap ada");
-        Ok((await ssh.Run("echo tetap")).Out == "tetap\n" && proxy.Connections == 2, "satu perintah yang habis waktu tidak memutus koneksi yang sehat");
+        Ok((await ssh.Run("echo tetap")).Out == "tetap\n" && proxy.Connections == before, "satu perintah yang habis waktu tidak memutus koneksi yang sehat");
 
         proxy.Frozen = true;
         r = await ssh.Run("true", 3);
         Ok(r.TimedOut, "jaringan diam: perintah habis waktu");
         await Task.Delay(SshConnection.ProbeSeconds * 1000 + 1000); // koneksi diperiksa, lalu dibuang
         proxy.Frozen = false;
-        Ok((await ssh.Run("echo pulih")).Out == "pulih\n" && proxy.Connections == 3, "koneksi yang diam diganti: " + proxy.Connections);
+        Ok((await ssh.Run("echo pulih")).Out == "pulih\n" && proxy.Connections == before + 1, "koneksi yang diam diganti: " + proxy.Connections);
 
         proxy.Held = true;
         _ = Task.Delay(18000).ContinueWith(_ => proxy.Held = false);
         t0.Restart();
         r = await ssh.Run("echo sabar", 45);
         proxy.Held = false;
-        Ok(r.Out == "sabar\n" && proxy.Connections == 3, "VM yang baru menjawab setelah " + (int)t0.Elapsed.TotalSeconds + " detik tetap ditunggu: " + r.Message);
+        Ok(r.Out == "sabar\n" && proxy.Connections == before + 1, "VM yang baru menjawab setelah " + (int)t0.Elapsed.TotalSeconds + " detik tetap ditunggu: " + r.Message);
 
         using (var stop = new CancellationTokenSource())
         {
