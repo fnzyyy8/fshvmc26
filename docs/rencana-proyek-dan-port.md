@@ -4,7 +4,7 @@
 
 **Tujuan:** status menghitung proyek, bukan container. Menghubungkan proyek cukup dengan memilih foldernya. Dua proyek yang memakai port sama bisa berjalan bersamaan.
 
-**Status:** Task A sampai E selesai di branch lokal `tahap-5-proyek-dan-port`, 27 Desember 2026. Sudah dipasang di laptop pengembang, belum digabung atau diunggah.
+**Status:** Task A sampai E selesai 27 Desember 2026 dan terbit di versi 3.0.0.
 
 **Batasan tetap:** file compose, `.env`, Dockerfile, dan kode proyek tidak pernah diubah. Semuanya berjalan tanpa hak admin.
 

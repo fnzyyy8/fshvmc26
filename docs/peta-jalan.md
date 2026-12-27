@@ -13,7 +13,7 @@
 | [rancangan-tampilan.md](rancangan-tampilan.md) | Rancangan pengalaman pengguna dan tampilan, disetujui 26 Desember 2026 |
 | [rencana-tampilan.md](rencana-tampilan.md) | Langkah rinci tampilan baru dan dua bahasa, termasuk Task 4.6 dan 5.2 |
 
-Status per 27 Desember 2026:
+Status per 28 Desember 2026:
 
 | Tahap | Keadaan | Branch lokal |
 | --- | --- | --- |
@@ -22,7 +22,7 @@ Status per 27 Desember 2026:
 | 2 | Selesai dan terpasang. Sisa: uji manual tampilan port (2.5) | `tahap-2-port-otomatis` |
 | 3 | Selesai dan terpasang, bawaannya mati. Sisa: masa percobaan di proyek nyata (3.8) | `tahap-3-sinkron-dua-arah` |
 | 4 | Task 4.1 sampai 4.6 selesai dan terpasang. [Rencana tampilan](rencana-tampilan.md) juga selesai, kecuali uji dengan orang. Installer (4.7) sudah dibuat, tinggal diuji di laptop baru (0D). Pembaruan aplikasi (4.8) juga sudah dibuat. Berikutnya Tahap 5 | `tahap-4-installer` |
-| 5 | Task 5.1, 5.3, 5.4, 5.5, 5.8, 5.9, dan 5.10 selesai dan terpasang. 5.6 lulus sejauh yang bisa diuji di laptop ini. 5.7 siap, menunggu izin terbit | `tahap-5-proyek-dan-port` |
+| 5 | Task 5.1, 5.3, 5.4, 5.5, 5.8, 5.9, dan 5.10 selesai dan terpasang. 5.6 lulus sejauh yang bisa diuji di laptop ini. 5.7 terbit sebagai `vmc-3.0.0`, tinggal dipasang dari sana di satu laptop | `tahap-5-proyek-dan-port` |
 
 Tampilan baru dengan WPF UI (di luar daftar task, diminta 26 Desember 2026) selesai di branch `tampilan-wpf-ui`, terpasang. Semua tombol sudah diuji, kecuali Start, Stop, dan Restart VM karena itu mematikan VM yang dipakai.
 
@@ -36,15 +36,14 @@ Jam VM yang tertinggal setelah laptop tidur (di luar daftar task, diminta 27 Des
 
 Halaman baru memakai gaya di `src/Views/Theme.xaml`.
 
-Yang terpasang di `dist` adalah versi 3.0.0 (`d54795d`), dipasang 27 Desember 2026 dari branch lokal, belum dirilis. Versi sebelumnya (`ef49b04`) disimpan di `artifacts/VMControl-jam-vm.exe`, dan setelannya di `artifacts/config-sebelum-3.0.0.json`. Pekerjaan sampai Task 5.3 sudah ada di `main` di <https://github.com/fnzyyy8/fshvmc26>. Task 5.4 sampai 5.10 masih di branch lokal `tahap-5-proyek-dan-port`, yang sudah memuat `tahap-5-akhir`.
+Yang terpasang di `dist` adalah versi 3.0.0 (`d54795d`), dipasang 27 Desember 2026 sebelum rilis. Rilisnya (`16b1b89`) menambah satu perbaikan port: port proyek dilepas jika kemudian dibutuhkan VM Control. Versi sebelumnya (`ef49b04`) disimpan di `artifacts/VMControl-jam-vm.exe`, dan setelannya di `artifacts/config-sebelum-3.0.0.json`. Semua pekerjaan sudah ada di `main` di <https://github.com/fnzyyy8/fshvmc26>, dan 3.0.0 terbit 28 Desember 2026 di <https://github.com/fnzyyy8/fshvmc26/releases/tag/vmc-3.0.0>.
 
 **Menunggu Anda:**
 
 1. Memakai **Ambil juga perubahan dari VM** di satu proyek nyata selama beberapa hari (3.8).
 2. Melihat tampilan port di aplikasi yang terpasang (2.5).
-3. Menguji installer di laptop baru (0D) sebelum aplikasi dibagikan. Unduh lewat browser, supaya peringatan Windows untuk program tanpa tanda tangan ikut terlihat.
+3. Menguji installer 3.0.0 dari halaman rilis di laptop baru (0D, 5.7) sebelum aplikasi dibagikan. Unduh lewat browser, supaya peringatan Windows untuk program tanpa tanda tangan ikut terlihat.
 4. Meminta satu developer yang belum mengenal aplikasi menjalankan satu proyek tanpa bantuan ([rencana-tampilan.md](rencana-tampilan.md), Task 15).
-5. Mengizinkan penggabungan ke `main` dan penerbitan 3.0.0 (5.7).
 
 ## 1. Cara mencicil
 
@@ -52,7 +51,7 @@ Yang terpasang di `dist` adalah versi 3.0.0 (`d54795d`), dipasang 27 Desember 20
 2. Satu tahap satu branch lokal, dengan satu commit atau lebih untuk tiap task. Branch tahap berikutnya dimulai dari branch sebelumnya, dan digabungkan ke `main` setelah disetujui.
 3. Tulis tesnya dulu, lalu kodenya. Tes tanpa VM: `.\build.ps1 -Test`. Tes dengan VM: `.\build.ps1 -TestVm`. Lulus berarti baris terakhir `SEMUA LULUS`.
 4. Centang task di dokumen ini, dan sertakan perubahannya di commit yang sama.
-5. Untuk melanjutkan bersama Claude di sesi baru, cukup tulis: `Kerjakan Task 5.7 dari docs/peta-jalan.md`.
+5. Untuk melanjutkan bersama Claude di sesi baru, sebutkan nomor task-nya, misalnya: `Kerjakan Task 3.8 dari docs/peta-jalan.md`.
 
 **Titik berhenti yang aman:** setelah tahap mana pun, hasilnya sudah berguna walaupun tahap berikutnya belum dikerjakan.
 
@@ -193,7 +192,7 @@ Task 1.1 sampai 1.9 sama dengan Task 1 sampai 9 di rencana tahap 1.
 - [ ] **5.8** (S) Pengingat versi besar. Sudah dibuat, sisa uji dengan rilis sungguhan: lihat [rencana-pembaruan.md](rencana-pembaruan.md)
 - [x] **5.10** (K) Pilihan simpan atau hapus data saat aplikasi dicopot
 - [x] **5.9** (B) Jumlah proyek, port otomatis, dan koneksi proyek: lihat [rencana-proyek-dan-port.md](rencana-proyek-dan-port.md)
-- [ ] **5.7** (K) Rilis 3.0.0. Paketnya sudah dibuat dan diperiksa, tinggal diterbitkan
+- [ ] **5.7** (K) Rilis 3.0.0. Sudah terbit, tinggal dipasang dari sana di satu laptop
 
 ---
 
@@ -698,7 +697,8 @@ Belum diuji: mencopot saat VM sungguhan menyala.
 - [x] Tulis catatan rilis: isi, batasan, dan cara memperbarui dari versi lama. Lihat [rilis/3.0.0.md](rilis/3.0.0.md).
 - [x] Jalankan `-Test`, `-TestVm`, dan `-TestUi`, lalu buat paketnya. Semua bagian lulus 27 Desember 2026.
 - [x] Periksa isi paket sekali lagi, terutama tidak ada kunci atau disk VM Anda: 116 file, tidak ada temuan.
-- [ ] Terbitkan lewat alur **Rilis** di GitHub (`vmc-3.0.0`), lalu pasang dari sana di satu laptop sebagai pemeriksaan terakhir.
+- [x] Terbitkan lewat alur **Rilis** di GitHub (`vmc-3.0.0`). Installer yang diunduh dari sana cocok dengan SHA-256-nya, isinya 123 file tanpa temuan, dan programnya terbuka dengan setelan kosong.
+- [ ] Pasang dari sana di satu laptop sebagai pemeriksaan terakhir.
 
 ---
 
