@@ -4,7 +4,7 @@
     <AssemblyName>VMControl</AssemblyName>
     <AssemblyTitle>VM Control</AssemblyTitle>
     <Product>VM Control</Product>
-    <Version>2.0.0</Version>
+    <Version>3.0.0</Version>
     <!-- Halaman rilis di GitHub, misalnya https://github.com/<akun>/<repo>/releases. Selama kosong, tombolnya tidak tampil. -->
     <ReleasesUrl>https://github.com/fnzyyy8/fshvmc26/releases</ReleasesUrl>
     <UseWPF>true</UseWPF>
