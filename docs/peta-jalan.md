@@ -21,7 +21,7 @@ Status per 26 Desember 2026:
 | 1 | Selesai dan terpasang | `tahap-1-perintah-docker` |
 | 2 | Selesai dan terpasang. Sisa: uji manual tampilan port (2.5) | `tahap-2-port-otomatis` |
 | 3 | Selesai dan terpasang, bawaannya mati. Sisa: masa percobaan di proyek nyata (3.8) | `tahap-3-sinkron-dua-arah` |
-| 4 | Task 4.1 sampai 4.6 selesai, belum dipasang. [Rencana tampilan](rencana-tampilan.md) juga selesai, kecuali mengulang tes `cli` dengan charger terpasang dan uji dengan orang. Berikutnya installer (4.7) | `tahap-4-penyiapan` |
+| 4 | Task 4.1 sampai 4.6 selesai, belum dipasang. [Rencana tampilan](rencana-tampilan.md) juga selesai, kecuali uji dengan orang. Berikutnya installer (4.7) | `tahap-4-penyiapan` |
 | 5 | Belum dimulai | |
 
 Tampilan baru dengan WPF UI (di luar daftar task, diminta 26 Desember 2026) selesai di branch `tampilan-wpf-ui`, belum dipasang. Semua tombol sudah diuji, kecuali Start, Stop, dan Restart VM karena itu mematikan VM yang dipakai.
