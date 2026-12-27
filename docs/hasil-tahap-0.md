@@ -6,6 +6,8 @@ Langkah ujinya ada di [rencana-tahap-0-dan-1.md](rencana-tahap-0-dan-1.md).
 
 Status: selesai.
 
+Proyek ujinya disebut BUKU di dokumen ini; itu nama contoh.
+
 Diukur 25 Desember 2026 di Intel Core Ultra 7 255H, VM 2 CPU dan RAM 6 GB, dengan container BUKU dan Portainer tetap berjalan.
 
 ### Step 1: perintah SSH

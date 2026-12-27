@@ -31,7 +31,7 @@ Pengingatnya:
 
 Diputuskan pengguna, 27 Desember 2026: **satu repo publik** untuk kode dan rilis. Aplikasi membaca `versi.json` tanpa login, jadi tidak ada token yang disimpan di aplikasi maupun di GitHub.
 
-Akibatnya, kode, dokumen, seluruh riwayat Git, dan installer bisa dibaca siapa pun. Riwayatnya sudah diperiksa pada tanggal itu: tidak ada kunci, token, email pribadi, atau path laptop. Yang terlihat adalah nama pembuat commit dan nama proyek BUKU di beberapa tes dan dokumen.
+Akibatnya, kode, dokumen, seluruh riwayat Git, dan installer bisa dibaca siapa pun. Riwayatnya sudah diperiksa pada tanggal itu: tidak ada kunci, token, email pribadi, atau path laptop. Nama proyek pengguna di tes dan dokumen sudah diganti dengan nama contoh BUKU, termasuk di riwayat Git. Yang terlihat adalah nama pembuat commit.
 
 ## Batasan
 

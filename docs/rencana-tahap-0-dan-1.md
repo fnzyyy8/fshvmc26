@@ -124,7 +124,7 @@ Spesifikasinya sama dengan laptop saat ini, jadi yang diuji adalah izin menjalan
 
 # Tahap 1: perintah `docker`
 
-**Prasyarat:** perubahan uji tampilan yang belum di-commit (`tests/Tests.cs`, `tests/UiTests.cs`, `tests/UiActionTests.cs`) diselesaikan dan disimpan dulu, karena rencana ini juga mengubah `tests/Tests.cs`. Setelah itu buat branch `tahap-1-perintah-docker`. Semua commit di bawah bersifat lokal; tidak ada push. Nomor baris mengacu ke commit `37e07b0`.
+**Prasyarat:** perubahan uji tampilan yang belum di-commit (`tests/Tests.cs`, `tests/UiTests.cs`, `tests/UiActionTests.cs`) diselesaikan dan disimpan dulu, karena rencana ini juga mengubah `tests/Tests.cs`. Setelah itu buat branch `tahap-1-perintah-docker`. Semua commit di bawah bersifat lokal; tidak ada push. Nomor baris mengacu ke commit `1edfdb6`.
 
 Setiap tes unit dijalankan dengan `.\build.ps1 -Test`. Lulus berarti baris terakhir `SEMUA LULUS`.
 

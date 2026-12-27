@@ -36,7 +36,7 @@ Jam VM yang tertinggal setelah laptop tidur (di luar daftar task, diminta 27 Des
 
 Halaman baru memakai gaya di `src/Views/Theme.xaml`.
 
-Yang terpasang di `dist` adalah versi dengan perbaikan jam (`92fbe2c`), dipasang 27 Desember 2026. Versi sebelumnya (`a7642b5`) disimpan di `artifacts/VMControl-tampilan-baru.exe`. Semua branch masih lokal: belum ada yang digabungkan ke `main` atau di-push, karena repo GitHub-nya belum ada (P3).
+Yang terpasang di `dist` adalah versi dengan perbaikan jam (`ef49b04`), dipasang 27 Desember 2026. Versi sebelumnya (`f1dbd35`) disimpan di `artifacts/VMControl-tampilan-baru.exe`. Semua branch masih lokal: belum ada yang digabungkan ke `main` atau di-push, karena repo GitHub-nya belum ada (P3).
 
 **Menunggu Anda:**
 
