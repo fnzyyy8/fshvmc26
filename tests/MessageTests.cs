@@ -32,7 +32,7 @@ static partial class Tests
                         used.Add(m.Groups[1].Value);
         Ok(used.Count > 50, "pesan kesalahan yang diperiksa: " + used.Count);
         // Bukan kesalahan, atau alasan yang ditempel ke pesan lain yang sudah menyebut tindakannya.
-        used.ExceptWith(new[] { "CopyDeclined", "DockerIsReady", "ErrorCode", "Both", "ExitedWith" });
+        used.ExceptWith(new[] { "CopyDeclined", "DockerIsReady", "ErrorCode", "Both", "ExitedWith", "DataDeleted" });
         // Bagian depan dari FailedBecause, yang menutup dengan tindakannya.
         used.RemoveWhere(k => id.TryGetValue(k, out var t) && t.StartsWith("Gagal ") && !t.Contains('{') && !t.EndsWith("."));
         const string act = @"\b(tekan|coba|tunggu|tutup|buka|pakai|pilih|pindahkan|kembalikan|nyalakan|periksa|lihat|jalankan|ganti|hapus|matikan|pasang|bangun|awali)\b";

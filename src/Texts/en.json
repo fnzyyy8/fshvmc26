@@ -581,5 +581,13 @@
   "CheckUpdate": "Check now",
   "RemindLater": "Later",
   "UpdateCheckFailed": "Couldn't check for the latest version. {0}",
-  "VersionUnreadable": "The answer isn't a version number. Try again later, or use another network."
+  "VersionUnreadable": "The answer isn't a version number. Try again later, or use another network.",
+  "AskDeleteData": "VM Control has been uninstalled. Delete all of its data too?\n\nThis deletes ({0} GB): all containers and the databases in them, settings, and backup copies of files. Project folders in Windows aren't touched.\n\nIf you keep the data, everything is ready to use when you reinstall VM Control.",
+  "DeleteAllData": "Delete all data",
+  "KeepData": "Keep data",
+  "AskDeleteForever": "Permanently delete {0} GB of data? Databases that aren't backed up will be lost and can't be recovered.",
+  "DeleteForever": "Delete permanently",
+  "DataDeleted": "All VM Control data has been deleted. Your project folders in Windows are still there.",
+  "DataLeft": "Some data couldn't be deleted:\n{0}\n\nClose any program that is using it, then delete it yourself.",
+  "DataKeptStillOn": "Your data was kept, but Docker is still running. Restart the laptop to turn it off."
 }

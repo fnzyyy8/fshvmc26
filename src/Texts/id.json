@@ -581,5 +581,13 @@
   "CheckUpdate": "Periksa sekarang",
   "RemindLater": "Nanti",
   "UpdateCheckFailed": "Versi terbaru belum bisa diperiksa. {0}",
-  "VersionUnreadable": "Jawabannya bukan nomor versi. Coba lagi nanti, atau pakai jaringan lain."
+  "VersionUnreadable": "Jawabannya bukan nomor versi. Coba lagi nanti, atau pakai jaringan lain.",
+  "AskDeleteData": "VM Control sudah dicopot. Hapus juga semua datanya?\n\nYang dihapus ({0} GB): semua container dan database di dalamnya, setelan, dan salinan cadangan file. Folder proyek di Windows tidak disentuh.\n\nJika disimpan, semuanya bisa langsung dipakai lagi setelah VM Control dipasang ulang.",
+  "DeleteAllData": "Hapus semua data",
+  "KeepData": "Simpan data",
+  "AskDeleteForever": "Hapus {0} GB data untuk selamanya? Database yang belum dicadangkan ikut hilang dan tidak bisa dikembalikan.",
+  "DeleteForever": "Hapus selamanya",
+  "DataDeleted": "Semua data VM Control sudah dihapus. Folder proyek di Windows tetap ada.",
+  "DataLeft": "Sebagian data belum terhapus:\n{0}\n\nTutup program yang memakainya, lalu hapus sendiri.",
+  "DataKeptStillOn": "Data disimpan, tetapi Docker masih menyala. Nyalakan ulang laptop untuk mematikannya."
 }

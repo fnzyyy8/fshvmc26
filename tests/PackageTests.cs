@@ -29,7 +29,9 @@ static partial class Tests
             Ok(!cli.Enabled && !start.Enabled, "mencopot tanpa docker dan shortcut tidak gagal");
 
             key.SetValue("Path", @"C:\a", RegistryValueKind.ExpandString);
+            Ok(removal.OwnsData(other), "tanpa pemilik lain, pertanyaan data ditampilkan");
             cli.Enabled = true;
+            Ok(!removal.OwnsData(other) && removal.OwnsData(Environment.ProcessPath), "data yang dipakai VM Control lain tidak ditawarkan untuk dihapus");
             start.Enabled = true;
             Ok(string.Equals(start.Target, Environment.ProcessPath, StringComparison.OrdinalIgnoreCase), "tujuan shortcut Startup terbaca: " + start.Target);
             removal.Detach(other);
@@ -50,6 +52,80 @@ static partial class Tests
             Registry.CurrentUser.DeleteSubKeyTree(name, false);
             Directory.Delete(root, true);
         }
+    }
+
+    /// <summary>Pilihan simpan atau hapus data setelah aplikasi dicopot.</summary>
+    static async Task Leftovers()
+    {
+        var root = TempDir();
+        string data = Path.Combine(root, "setelan"), vmRoot = Path.Combine(root, "vm saya"), project = Path.Combine(root, "proyek"), outside = Path.Combine(root, "luar");
+        void write(params string[] path)
+        {
+            var file = Path.Combine(path);
+            Directory.CreateDirectory(Path.GetDirectoryName(file));
+            File.WriteAllText(file, "isi");
+        }
+        AppConfig fill()
+        {
+            foreach (var f in new[] { "config.json", "config.json.bak", "app.log", "known_hosts", "pembaruan.json", @"bin\docker.exe", @"cache\ubuntu.img", @"sync\a.json", @"pulih\Toko\a.txt" })
+                write(data, f);
+            foreach (var f in new[] { @"vm\ubuntu.qcow2", @"vm\id_ed25519", @"vm\id_ed25519.pub", @"vm\console.log", @"qemu\qemu-system-x86_64.exe", @"qemu\share\bios.bin" })
+                write(vmRoot, f);
+            write(project, "kode.txt");
+            write(outside, "penting.txt");
+            var c = new AppConfig { QemuDir = vmRoot, FilePath = Path.Combine(data, "config.json") };
+            c.Projects.Add(new ProjectConfig { Name = "Toko", WindowsDir = project, VmDir = "/home/dev/toko" });
+            return c;
+        }
+        string all() => string.Join("|", Directory.GetFileSystemEntries(root, "*", SearchOption.AllDirectories).Order());
+        try
+        {
+            var c = fill();
+            var before = all();
+            int gentle = 0, force = 0;
+            bool off = true;
+            async Task<FakeDialogs> ask(params bool[] answers)
+            {
+                var ui = new FakeDialogs();
+                foreach (var a in answers)
+                    ui.Answers.Enqueue(a);
+                await new Farewell(c, ui)
+                {
+                    TurnOff = () => Task.FromResult(++gentle > 0 && off),
+                    ForceOff = () => Task.FromResult(++force)
+                }.Run();
+                return ui;
+            }
+
+            var keep = await ask(false);
+            Ok(all() == before && keep.Asked.Count == 1 && gentle == 1 && force == 0 && keep.Notified.Count == 0, "simpan data: tidak ada yang berubah, Docker dimatikan dengan rapi");
+            Ok(keep.Buttons[0] == "Hapus semua data | Simpan data | bahaya", "pilihannya jelas, dan menutup jendela berarti menyimpan: " + keep.Buttons[0]);
+            var unsure = await ask(true, false);
+            Ok(all() == before && unsure.Asked.Count == 2 && force == 0, "ragu di pertanyaan kedua: data tetap ada");
+            off = false;
+            Ok((await ask(false)).Notified.Single().Contains("masih menyala") && all() == before, "Docker yang tidak mau mati dijelaskan");
+
+            write(vmRoot, "skrip-saya.ps1");
+            write(vmRoot, "vm", "seed", "punya-pengguna.txt");
+            write(data, "catatan-saya.txt");
+            var link = Path.Combine(data, "cache", "tautan");
+            var made = await ProcessRunner.Exec("cmd.exe", "/d /c mklink /J \"" + link + "\" \"" + outside + "\"", 10000, null, default);
+            var gone = await ask(true, true);
+            var rest = Directory.GetFiles(root, "*", SearchOption.AllDirectories).Select(f => Path.GetRelativePath(root, f)).Order(StringComparer.Ordinal).ToList();
+            Ok(made.Ok && force == 1 && string.Join("|", rest) == @"luar\penting.txt|proyek\kode.txt|setelan\catatan-saya.txt|vm saya\skrip-saya.ps1|vm saya\vm\seed\punya-pengguna.txt", "hapus semua: proyek, isi tautan, dan file lain milik pengguna tetap ada: " + string.Join("|", rest));
+            Ok(gone.Notified.Single().StartsWith("Semua data VM Control sudah dihapus."), "hasilnya dikabarkan");
+            Ok((await ask(true, true)).Asked.Count == 0, "tanpa data yang tertinggal tidak ada pertanyaan");
+
+            Directory.Delete(data, true);
+            Directory.Delete(vmRoot, true);
+            c = fill();
+            using (new FileStream(Path.Combine(vmRoot, "vm", "ubuntu.qcow2"), FileMode.Open, FileAccess.Read, FileShare.Read))
+                Ok(new LeftoverData(c).Delete(2).Single().EndsWith("ubuntu.qcow2") && !Directory.Exists(data), "file yang sedang dipakai dilaporkan, yang lain tetap dihapus");
+            Ok(new LeftoverData(c).Delete().Count == 0 && !Directory.Exists(vmRoot), "folder yang sudah kosong ikut dihapus");
+            c.QemuDir = "";
+            Ok(new LeftoverData(c).Existing().Count == 0, "letak VM yang kosong tidak menunjuk ke folder lain");
+        }
+        finally { await DeleteSoon(root); }
     }
 
     static string RepoDir()

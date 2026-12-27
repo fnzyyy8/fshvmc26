@@ -27,6 +27,11 @@ static class Program
         // Harus yang pertama: saat dipasang atau dicopot, installer menjalankan program ini sebentar tanpa jendela.
         VelopackApp.Build().OnBeforeUninstallFastCallback(_ => Detach()).Run();
         var path = Path.GetFullPath(Arg(args, "--config") ?? AppConfig.DefaultPath());
+        if (args.Contains(Farewell.Argument))
+        {
+            AskAboutData(path);
+            return;
+        }
         var id = CliProtocol.InstanceId(path);
         using (var mutex = new Mutex(true, "Local\\" + id, out bool first))
         using (var show = new EventWaitHandle(false, EventResetMode.AutoReset, "Local\\" + id + "-show"))
@@ -54,9 +59,49 @@ static class Program
     {
         try
         {
-            new Removal(new CliInstaller(Path.GetDirectoryName(AppConfig.DefaultPath())), new Autostart()).Detach(Environment.ProcessPath);
+            // Variabelnya hanya untuk menguji installer tanpa menyentuh setelan pengguna.
+            var trial = Environment.GetEnvironmentVariable("VMCONTROL_CONFIG");
+            var path = trial ?? AppConfig.DefaultPath();
+            var removal = new Removal(new CliInstaller(Path.GetDirectoryName(path)), trial == null ? new Autostart() : new Autostart(trial + ".lnk"));
+            bool ask = removal.OwnsData(Environment.ProcessPath);
+            removal.Detach(Environment.ProcessPath);
+            if (ask)
+                Farewell.Launch(Environment.ProcessPath, path);
         }
         catch (Exception) { } // pencopotan tetap dilanjutkan
+    }
+
+    /// <summary>Kuncinya sama dengan aplikasi, jadi VM Control lain tidak bisa dibuka selama datanya dihapus.</summary>
+    static void AskAboutData(string path)
+    {
+        using var mutex = new Mutex(false, "Local\\" + CliProtocol.InstanceId(path));
+        try
+        {
+            bool mine;
+            try
+            {
+                mine = mutex.WaitOne(TimeSpan.FromSeconds(20));
+            }
+            catch (AbandonedMutexException) { mine = true; } // aplikasi yang dicopot dihentikan paksa oleh installer
+            if (!mine || !File.Exists(path))
+                return; // masih dipakai VM Control lain, atau memang belum pernah dipakai
+            var config = AppConfig.Load(path);
+            Lang.Use(Lang.Parse(config.Language));
+            var app = CreateApplication();
+            var dialogs = new Dialogs { OnNotify = (text, good) => MessageBox.Show(text, "VM Control", MessageBoxButton.OK, good ? MessageBoxImage.Information : MessageBoxImage.Warning) };
+            app.Startup += async (o, e) =>
+            {
+                try
+                {
+                    await new Farewell(config, dialogs).Run();
+                }
+                catch (Exception x) { MessageBox.Show(x.Message, "VM Control", MessageBoxButton.OK, MessageBoxImage.Error); }
+                app.Shutdown();
+            };
+            app.Run();
+        }
+        catch (Exception) { } // setelannya rusak: datanya dibiarkan
+        finally { Farewell.RemoveCopy(Environment.ProcessPath); }
     }
 
     internal static Application CreateApplication()

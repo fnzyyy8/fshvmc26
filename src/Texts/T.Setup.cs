@@ -80,4 +80,12 @@ public static partial class T
     public static string DockerFailedHint => Lang.Text();
     public static string DockerSettingUp => Lang.Text();
     public static string DockerSettingUpHint => Lang.Text();
+    public static string AskDeleteData(string gb) => Lang.Text([gb]);
+    public static string DeleteAllData => Lang.Text();
+    public static string KeepData => Lang.Text();
+    public static string AskDeleteForever(string gb) => Lang.Text([gb]);
+    public static string DeleteForever => Lang.Text();
+    public static string DataDeleted => Lang.Text();
+    public static string DataLeft(string paths) => Lang.Text([paths]);
+    public static string DataKeptStillOn => Lang.Text();
 }

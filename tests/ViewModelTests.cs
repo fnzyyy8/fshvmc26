@@ -13,11 +13,13 @@ static partial class Tests
         public bool Answer; public string Folder, Copied; public List<string> Asked = new List<string>(), Notified = new List<string>();
         /// <summary>"ya | tidak", ditambah "bahaya".</summary>
         public readonly List<string> Buttons = new List<string>();
+        /// <summary>Jawaban berurutan, sebelum memakai Answer.</summary>
+        public readonly Queue<bool> Answers = new Queue<bool>();
         public bool Ask(string q, string yes, string no = null, bool danger = false)
         {
             Buttons.Add(yes + " | " + (no ?? VmControl.T.Cancel) + (danger ? " | bahaya" : ""));
             Asked.Add(q);
-            return Answer;
+            return Answers.TryDequeue(out var next) ? next : Answer;
         }
         public void Notify(string m, bool good = false) => Notified.Add(m);
         public string PickFolder(string start) => Folder;

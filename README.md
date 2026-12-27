@@ -172,7 +172,7 @@ Folder `siap` harus belum ada, dan boleh dihapus setelah selesai.
 
 ### Membuat installer
 
-`.\build.ps1 -Pack` menghasilkan `VMControlApp-win-Setup.exe` dengan [Velopack](https://velopack.io). Isinya VM Control, QEMU, dan lisensinya. Installer memasang ke `%LOCALAPPDATA%\VMControlApp` tanpa admin. Saat dicopot, `docker` dilepas dari PATH dan shortcut Startup dihapus, sedangkan setelan, VM, dan proyek dibiarkan.
+`.\build.ps1 -Pack` menghasilkan `VMControlApp-win-Setup.exe` dengan [Velopack](https://velopack.io). Isinya VM Control, QEMU, dan lisensinya. Installer memasang ke `%LOCALAPPDATA%\VMControlApp` tanpa admin. Saat dicopot, `docker` dilepas dari PATH dan shortcut Startup dihapus, lalu muncul pilihan **Simpan data** atau **Hapus semua data**. Hapus meminta persetujuan dua kali, dan tidak menyentuh folder proyek di Windows. Pertanyaan itu tidak muncul jika VM Control lain memakai data yang sama.
 
 File QEMU diambil dari `%LOCALAPPDATA%\qemu-ubuntu\qemu`. Pakai `-Qemu <folder>` untuk folder lain, misalnya hasil mengekstrak `qemu-w64-setup-20261218.exe` dari [qemu.weilnetz.de](https://qemu.weilnetz.de/w64/2026/) dengan 7-Zip. `installer/unduh-qemu.ps1` melakukannya otomatis. Hanya file di `installer/qemu.sha256` yang diambil, dan isinya harus sama persis dengan installer resmi itu.
 
@@ -232,6 +232,7 @@ Service utama:
 | `ProjectFinder`, `DockerCommandLine`, `ComposeEnvironment` | Menerjemahkan folder, argumen, dan variabel perintah docker ke VM |
 | `CliInstaller` | Memasang `docker.exe` dan PATH pengguna |
 | `Removal` | Yang dilepas saat aplikasi dicopot |
+| `Farewell`, `LeftoverData` | Pilihan simpan atau hapus data setelah dicopot |
 | `AppRelease` | Versi aplikasi dan alamat halaman rilis |
 | `SetupService` | Menyiapkan VM baru dari awal sampai Docker siap, bisa dilanjutkan jika terputus |
 | `LaptopCheck`, `ComponentDownload`, `VmIdentity`, `SeedIso` | Langkah penyiapan: memeriksa laptop, mengunduh Ubuntu, membuat kunci, dan membuat ISO booting pertama |

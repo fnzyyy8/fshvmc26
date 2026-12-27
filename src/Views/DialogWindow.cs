@@ -50,6 +50,9 @@ public class DialogWindow : Ui.FluentWindow
             Owner = owner;
             Icon = owner.Icon;
         }
+        // Tanpa jendela utama, misalnya setelah dicopot: jangan tersembunyi di belakang Setelan Windows.
+        if (owner == null)
+            ShowInTaskbar = Topmost = true;
         WindowStartupLocation = shown && owner.IsVisible ? WindowStartupLocation.CenterOwner : WindowStartupLocation.CenterScreen;
         return ShowDialog() == true;
     }
