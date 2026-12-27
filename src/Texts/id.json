@@ -555,5 +555,7 @@
   "InstalledVersion": "Versi terpasang: {0}",
   "UpdateHint": "Unduh installer terbaru dari halaman rilis, jalankan, lalu tekan Update. VM Control ditutup dan dibuka lagi. Setelan dan proyek tetap ada, dan Docker tetap menyala. Tunggu dulu sampai pekerjaan yang berjalan selesai.",
   "OpenReleases": "Buka halaman rilis",
-  "PageNotOpened": "Halaman tidak bisa dibuka. {1} Buka alamat ini di browser: {0}"
+  "PageNotOpened": "Halaman tidak bisa dibuka. {1} Buka alamat ini di browser: {0}",
+  "ClockFixed": "Jam VM tertinggal {0} (jam:menit:detik), sudah dicocokkan dengan jam Windows.",
+  "ClockNotFixed": "Jam VM tertinggal dan belum bisa dicocokkan: {0}"
 }

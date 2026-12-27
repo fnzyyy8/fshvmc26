@@ -37,7 +37,10 @@ static partial class Tests
             await EventGathering();
             await WebPorts();
             await Setup();
+            await ClockSuite();
         }
+        else if (a[0] == "jam")
+            await ClockSuite();
         else if (a[0] == "kerangka")
         {
             await ShellSuite();
@@ -61,6 +64,12 @@ static partial class Tests
             await SetupLive(a[1], a.Length > 2 && a[2] != "-" ? a[2] : null, a.Length > 3 ? a[3] : null);
         else if (a[0] == "vm-baru")
             await NewVm(a[1], a[2]);
+        else if (a[0] == "jam-vm")
+        {
+            await NewVm(a[1], a[2], ClockLive);
+            if (fail == 0)
+                Directory.Delete(a[1], true);
+        }
         else if (a[0] == "gambar")
             RunPictures(a[1]);
         else if (a[0] == "snapshot")

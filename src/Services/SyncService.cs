@@ -16,6 +16,9 @@ public class SyncService : IDisposable
     /// <summary>Hanya diganti oleh tes, yang tidak punya VM.</summary>
     public Func<ProjectConfig, IVmFiles> Files = _ => null;
 
+    /// <summary>Dijalankan sebelum file dibandingkan, karena yang dibandingkan adalah waktunya.</summary>
+    public Func<Task> Ready = () => Task.CompletedTask;
+
     public SyncService(SshClient ssh, Action<string> log)
     {
         this.ssh = ssh;
@@ -41,14 +44,22 @@ public class SyncService : IDisposable
     public Task<SyncResult> Full(ProjectConfig p, bool force)
     {
         var s = Of(p);
-        return Task.Run(() => s.Full(force));
+        return Task.Run(async () =>
+        {
+            await Ready();
+            return await s.Full(force);
+        });
     }
 
     /// <summary>Memastikan isi VM sama dengan Windows sebelum perintah docker berjalan.</summary>
     public Task<SyncResult> Flush(ProjectConfig p, System.Threading.CancellationToken ct = default)
     {
         var s = Of(p);
-        return Task.Run(() => s.Flush(ct));
+        return Task.Run(async () =>
+        {
+            await Ready();
+            return await s.Flush(ct);
+        });
     }
 
     /// <summary>File yang dihapus di VM dalam jumlah besar dan menunggu jawaban pengguna.</summary>
@@ -73,7 +84,11 @@ public class SyncService : IDisposable
     {
         var s = Of(p);
         s.Watch();
-        return Task.Run(() => s.Pump());
+        return Task.Run(async () =>
+        {
+            await Ready();
+            await s.Pump();
+        });
     }
 
     public void Drop(ProjectConfig p) { if (syncs.Remove(p, out ProjectSync s)) s.Dispose(); }

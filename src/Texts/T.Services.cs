@@ -60,4 +60,6 @@ public static partial class T
     public static string QemuStuck => Lang.Text();
     public static string StopVmForSnapshot => Lang.Text();
     public static string SnapshotNameRule => Lang.Text();
+    public static string ClockFixed(string behind) => Lang.Text([behind]);
+    public static string ClockNotFixed(string reason) => Lang.Text([reason]);
 }

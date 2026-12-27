@@ -220,6 +220,7 @@ Service utama:
 | `TunnelService`, `PortOwner` | Membuka port VM di Windows, dan menjelaskan port yang bentrok |
 | `DockerPorts`, `WebProbe` | Membaca port container, dan mengenali yang bisa dibuka di browser |
 | `DockerEvents` | Memberi tahu begitu ada container yang menyala atau mati |
+| `VmClock` | Mencocokkan jam VM dengan jam Windows setelah laptop tidur |
 | `SyncService`, `ProjectSync` | Menyalin file proyek ke VM |
 | `SyncPlan`, `SyncRecord`, `GitIgnore` | Menentukan arah tiap file, mencatat keadaan terakhir, dan memilih folder yang dilewati |
 | `VmReader`, `VmWatcher`, `RecoveryStore` | Mengambil file dari VM, memantau perubahannya, dan menyimpan cadangan |

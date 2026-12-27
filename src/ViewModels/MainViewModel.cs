@@ -313,6 +313,7 @@ public partial class MainViewModel : ObservableObject
         if (!App.Status.SshOk || pumping || NeedsSetup)
             return;
         pumping = true;
+        await App.Clock.Ready(); // juga tanpa proyek yang disinkronkan: container ikut memakai jam VM
         bool failed = false;
         foreach (var p in App.Config.Projects.Where(x => x.AutoSync).ToList())
         {

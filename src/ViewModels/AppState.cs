@@ -38,6 +38,7 @@ public partial class AppState : ObservableObject
     public SystemService System { get; }
     public TunnelService Tunnels { get; }
     public SyncService Sync { get; }
+    public VmClock Clock { get; }
 
     public AppState(AppConfig config, IDialogs dialogs)
     {
@@ -48,7 +49,8 @@ public partial class AppState : ObservableObject
         Docker = new DockerService(Ssh);
         System = new SystemService(Ssh);
         Tunnels = new TunnelService(config, Ssh);
-        Sync = new SyncService(Ssh, Log) { Changed = () => OnUi(Config.Save) };
+        Clock = new VmClock((script, root) => Ssh.Run(script, 15, root), Log);
+        Sync = new SyncService(Ssh, Log) { Changed = () => OnUi(Config.Save), Ready = Clock.Ready };
         status = new StatusService(config, Ssh, Qemu);
         events = new DockerEvents(Ssh, ContainersChanged);
         StatusText = T.Ready;

@@ -240,6 +240,7 @@ static partial class Tests
         var p = new ProjectConfig { Name = "Dua", WindowsDir = src, VmDir = "/home/dev/dua", Exclude = ".git", FirstCopyOnly = "", UseGitIgnore = true, TwoWay = true };
         var vm = new global::FakeVm();
         app.Sync.Files = _ => vm;
+        app.Sync.Ready = () => Task.CompletedTask;
         app.Config.Projects.Add(p);
         await app.Sync.Full(p, false);
         vm.Files.Clear();

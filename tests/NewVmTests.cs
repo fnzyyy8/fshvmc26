@@ -10,7 +10,8 @@ using VmControl;
 static partial class Tests
 {
     /// <param name="image">Image Ubuntu yang sudah diunduh. Hanya dibaca.</param>
-    static async Task NewVm(string dir, string image)
+    /// <param name="instead">Dijalankan di VM itu sebagai ganti pemeriksaan penyiapan.</param>
+    static async Task NewVm(string dir, string image, Func<SshClient, Process, Task> instead = null)
     {
         var own = AppConfig.Load(AppConfig.DefaultPath());
         var tools = Path.Combine(own.QemuDir, "qemu");
@@ -62,6 +63,11 @@ static partial class Tests
             Ok(ready, "login dengan kunci baru setelah " + (int)t.Elapsed.TotalSeconds + " detik, kernel panic " + panics + " kali");
             if (!ready)
                 return;
+            if (instead != null)
+            {
+                await instead(ssh, vm);
+                return;
+            }
             Func<string, Task<string>> run = async s => { var r = await ssh.Run(s, 60); return (r.Out + r.Err).Trim(); };
             Ok((await run("cloud-id")).EndsWith("nocloud"), "cloud-init membaca ISO");
             var who = await run("id -nG; sudo -n passwd -S dev | cut -d' ' -f2; sudo -n sshd -T | grep -i ^passwordauth");
