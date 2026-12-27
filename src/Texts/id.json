@@ -550,5 +550,10 @@
   "GuideHelpPrune": "Lalu buka {0}, {1}, dan pilih {2}. Yang dihapus hanya cache build dan image tanpa nama. Container, volume, dan database tidak disentuh.",
   "GuideHelpFilesTitle": "File buatan container tidak muncul di Windows",
   "GuideHelpFiles": "Bawaannya, file hanya dikirim dari Windows ke VM. Buka menu ⋯ di proyek itu, pilih {0}, buka {1}, lalu centang \"{2}\". Folder yang dilewati, misalnya vendor, tetap tidak ikut.",
-  "ToggleContainers": "Buka atau tutup daftar container"
+  "ToggleContainers": "Buka atau tutup daftar container",
+  "Updates": "Pembaruan",
+  "InstalledVersion": "Versi terpasang: {0}",
+  "UpdateHint": "Unduh installer terbaru dari halaman rilis, jalankan, lalu tekan Update. VM Control ditutup dan dibuka lagi. Setelan dan proyek tetap ada, dan Docker tetap menyala. Tunggu dulu sampai pekerjaan yang berjalan selesai.",
+  "OpenReleases": "Buka halaman rilis",
+  "PageNotOpened": "Halaman tidak bisa dibuka. {1} Buka alamat ini di browser: {0}"
 }

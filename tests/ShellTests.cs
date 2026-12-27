@@ -193,7 +193,7 @@ static partial class Tests
     }
 
     /// <summary>Yang boleh dipakai selama pekerjaan berjalan: tidak ada yang mengubah VM, Docker, file, atau setelan.</summary>
-    static readonly string[] AlwaysAllowed = { "OpenLink", "Toggle", "Copy", "LoadLog", "OpenRecovery", "Terminal", "RootTerminal", "OpenShell", "Portainer", "RemoteDesktop", "Cancel", "ToggleDetails", "ToggleAdvanced", "DismissFailure", "TogglePortProblems", "CopyStart", "Learn" };
+    static readonly string[] AlwaysAllowed = { "OpenLink", "Toggle", "Copy", "LoadLog", "OpenRecovery", "Terminal", "RootTerminal", "OpenShell", "Portainer", "RemoteDesktop", "Cancel", "ToggleDetails", "ToggleAdvanced", "DismissFailure", "TogglePortProblems", "CopyStart", "Learn", "OpenReleases" };
 
     static List<(string Name, IRelayCommand Command)> AllCommands(params object[] owners) =>
         owners.SelectMany(o => o.GetType().GetProperties().Where(p => typeof(IRelayCommand).IsAssignableFrom(p.PropertyType))

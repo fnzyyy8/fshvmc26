@@ -255,6 +255,7 @@ static partial class Tests
                     main.Guide.Open("mulai");
                     main.SelectedPage = Page.Settings;
                     main.Settings.ShowAdvanced = true;
+                    main.Settings.ReleasesUrl = "https://contoh.id/rilis";
                     draw("setelan-lanjutan.png", body, 1180); // menyusun isinya, supaya bisa digulir
                     for (var opened = System.Diagnostics.Stopwatch.StartNew(); opened.ElapsedMilliseconds < 600;) // sampai animasinya selesai
                         idle();
@@ -262,6 +263,11 @@ static partial class Tests
                     scroll.ScrollToEnd();
                     idle();
                     draw("setelan-lanjutan.png", body, 1180);
+                    main.Settings.ReleasesUrl = null;
+                    idle();
+                    scroll.ScrollToEnd();
+                    idle();
+                    draw("setelan-tanpa-rilis.png", body, 1180);
                     scroll.ScrollToHome();
                     main.Settings.ShowAdvanced = false;
                     main.SelectedPage = Page.Projects;
@@ -930,7 +936,7 @@ static partial class Tests
             var window = Find<Button>(w.Bar).ToHashSet(); // kecilkan, besarkan, tutup: milik jendelanya
             Ok(Find<RadioButton>(w.Menu).All(b => b.IsEnabled), "menu tetap bisa dipakai selama proses berjalan");
             // Yang mengubah sesuatu terkunci di tiap halaman; membaca, terminal, dan pencarian tetap bisa.
-            var reads = new[] { "Terminal", "Shell", "Terminal VM", "Terminal root", "Portainer", "Desktop Ubuntu", "Salin", "Muat ulang", "Lihat", "Pelajari" };
+            var reads = new[] { "Terminal", "Shell", "Terminal VM", "Terminal root", "Portainer", "Desktop Ubuntu", "Salin", "Muat ulang", "Lihat", "Pelajari", "Buka halaman rilis" };
             Ok(main.Setup == null && !Find<SetupPage>(w).Any(), "VM sudah ada: halaman Siapkan tidak dibuat");
             for (int i = 0; i < (int)Page.Setup; i++)
             {

@@ -8,7 +8,7 @@
 #   .\build.ps1 -Pack    membuat installer di artifacts\paket\rilis. Butuh folder QEMU, lihat README.md.
 #   .\build.ps1 -Format  merapikan kode C# sesuai .editorconfig
 param([switch]$Test, [switch]$TestVm, [switch]$TestUi, [switch]$TestLinks, [switch]$TestPower, [switch]$Format,
-    [switch]$Pack, [string]$Qemu = "$env:LOCALAPPDATA\qemu-ubuntu\qemu", [string]$PackId = 'VMControlApp', [string]$PackTitle = 'VM Control')
+    [switch]$Pack, [string]$Qemu = "$env:LOCALAPPDATA\qemu-ubuntu\qemu", [string]$PackId = 'VMControlApp', [string]$PackTitle = 'VM Control', [string]$PackVersion)
 $ErrorActionPreference = 'Stop'
 
 # SDK di folder akun (tanpa admin) didahulukan, lalu yang ada di PATH.
@@ -60,7 +60,10 @@ if ($Pack) {
     if ($PackId -eq 'VMControl') { throw 'PackId tidak boleh VMControl: setelan pengguna bisa ikut terhapus.' }
     $out = "$PSScriptRoot\artifacts\paket"
     if (Test-Path $out) { Remove-Item -Recurse -Force $out }
-    & $dotnet publish "$PSScriptRoot\src\VmControl.csproj" -c Release -r win-x64 --self-contained -v quiet -o "$out\app"
+    $project = [xml](Get-Content "$PSScriptRoot\src\VmControl.csproj")
+    $version = if ($PackVersion) { $PackVersion } else { $project.SelectSingleNode('//Version').InnerText }
+    if (-not $project.SelectSingleNode('//ReleasesUrl').InnerText) { Write-Warning 'ReleasesUrl di src\VmControl.csproj masih kosong, jadi tombol halaman rilis tidak tampil.' }
+    & $dotnet publish "$PSScriptRoot\src\VmControl.csproj" -c Release -r win-x64 --self-contained -v quiet "-p:Version=$version" -o "$out\app"
     if ($LASTEXITCODE) { exit 1 }
     & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\installer\siapkan.ps1" -App "$out\app" -Qemu $Qemu -Daftar "$PSScriptRoot\installer\qemu.sha256" -Ke "$out\isi"
     if ($LASTEXITCODE) { exit 1 }
@@ -69,7 +72,6 @@ if ($Pack) {
     $null = $try.Handle
     if (-not $try.WaitForExit(30000)) { $try.Kill(); throw 'QEMU di dalam paket tidak bisa berjalan. Periksa installer\qemu.sha256.' }
     if ($try.ExitCode) { throw "QEMU di dalam paket tidak bisa berjalan (kode $($try.ExitCode)). Periksa installer\qemu.sha256." }
-    $version = ([xml](Get-Content "$PSScriptRoot\src\VmControl.csproj")).SelectSingleNode('//Version').InnerText
     Push-Location $PSScriptRoot
     try {
         & $dotnet tool restore

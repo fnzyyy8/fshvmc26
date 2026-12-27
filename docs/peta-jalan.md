@@ -21,7 +21,7 @@ Status per 27 Desember 2026:
 | 1 | Selesai dan terpasang | `tahap-1-perintah-docker` |
 | 2 | Selesai dan terpasang. Sisa: uji manual tampilan port (2.5) | `tahap-2-port-otomatis` |
 | 3 | Selesai dan terpasang, bawaannya mati. Sisa: masa percobaan di proyek nyata (3.8) | `tahap-3-sinkron-dua-arah` |
-| 4 | Task 4.1 sampai 4.6 selesai dan terpasang. [Rencana tampilan](rencana-tampilan.md) juga selesai, kecuali uji dengan orang. Installer (4.7) sudah dibuat, tinggal diuji di laptop baru (0D). Berikutnya pembaruan aplikasi (4.8) | `tahap-4-installer` |
+| 4 | Task 4.1 sampai 4.6 selesai dan terpasang. [Rencana tampilan](rencana-tampilan.md) juga selesai, kecuali uji dengan orang. Installer (4.7) sudah dibuat, tinggal diuji di laptop baru (0D). Pembaruan aplikasi (4.8) juga sudah dibuat, tombolnya menunggu alamat repo (P3). Berikutnya Tahap 5 | `tahap-4-installer` |
 | 5 | Belum dimulai | |
 
 Tampilan baru dengan WPF UI (di luar daftar task, diminta 26 Desember 2026) selesai di branch `tampilan-wpf-ui`, terpasang. Semua tombol sudah diuji, kecuali Start, Stop, dan Restart VM karena itu mematikan VM yang dipakai.
@@ -40,7 +40,7 @@ Yang terpasang di `dist` adalah versi tampilan baru (`a7642b5`), dipasang 27 Des
 
 1. Memakai **Ambil juga perubahan dari VM** di satu proyek nyata selama beberapa hari (3.8).
 2. Melihat tampilan port di aplikasi yang terpasang (2.5).
-3. Membuat repo GitHub privat (P3), lalu menggabungkan branch ke `main`.
+3. Membuat repo GitHub privat (P3), menggabungkan branch ke `main`, lalu memberikan alamat halaman rilisnya untuk `ReleasesUrl` di `src/VmControl.csproj`.
 4. Menguji installer di laptop baru (0D) sebelum aplikasi dibagikan. Unduh lewat browser, supaya peringatan Windows untuk program tanpa tanda tangan ikut terlihat.
 5. Meminta satu developer yang belum mengenal aplikasi menjalankan satu proyek tanpa bantuan ([rencana-tampilan.md](rencana-tampilan.md), Task 15).
 
@@ -50,7 +50,7 @@ Yang terpasang di `dist` adalah versi tampilan baru (`a7642b5`), dipasang 27 Des
 2. Satu tahap satu branch lokal, dengan satu commit atau lebih untuk tiap task. Branch tahap berikutnya dimulai dari branch sebelumnya, dan digabungkan ke `main` setelah disetujui.
 3. Tulis tesnya dulu, lalu kodenya. Tes tanpa VM: `.\build.ps1 -Test`. Tes dengan VM: `.\build.ps1 -TestVm`. Lulus berarti baris terakhir `SEMUA LULUS`.
 4. Centang task di dokumen ini, dan sertakan perubahannya di commit yang sama.
-5. Untuk melanjutkan bersama Claude di sesi baru, cukup tulis: `Kerjakan Task 4.8 dari docs/peta-jalan.md`.
+5. Untuk melanjutkan bersama Claude di sesi baru, cukup tulis: `Kerjakan Task 5.1 dari docs/peta-jalan.md`.
 
 **Titik berhenti yang aman:** setelah tahap mana pun, hasilnya sudah berguna walaupun tahap berikutnya belum dikerjakan.
 
@@ -178,7 +178,7 @@ Task 1.1 sampai 1.9 sama dengan Task 1 sampai 9 di rencana tahap 1.
 - [x] **4.5** (B) Rangkaian penyiapan
 - [x] **4.6** (S) Halaman Siapkan, lewat Task 11 di [rencana-tampilan.md](rencana-tampilan.md)
 - [ ] **4.7** (S) Installer. Sudah dibuat dan diuji di laptop ini, sisa uji di laptop baru
-- [ ] **4.8** (K) Pembaruan aplikasi
+- [ ] **4.8** (K) Pembaruan aplikasi. Sudah dibuat dan diuji, sisa mengisi alamat halaman rilis setelah repo ada
 
 ### Tahap 5: final
 
@@ -547,14 +547,19 @@ Hasil 27 Desember 2026, di laptop ini dengan nama, folder, dan setelan terpisah:
 
 ### Task 4.8: Pembaruan aplikasi
 
-**File:** buat `src/Services/UpdateService.cs`; ubah `src/ViewModels/SettingsViewModel.cs`, `src/Views/SettingsPage.xaml`
+**File:** buat `src/Services/AppRelease.cs`; ubah `src/ViewModels/SettingsViewModel.cs`, `src/Views/SettingsPage.xaml`
 
 - Repo atau halaman rilis **publik**: aplikasi memeriksa versi baru lewat `GithubSource` tanpa token, dan memasangnya setelah pengguna setuju.
 - Repo **privat**: cukup tombol **Buka halaman rilis**, lalu jalankan `Setup.exe` baru. Token GitHub tidak ditanam di aplikasi, karena bisa diambil siapa pun yang memilikinya.
 - Pembaruan tidak dipasang selama ada perintah terminal atau pekerjaan yang berjalan. VM tetap menyala.
 
-- [ ] Uji: perbarui dari versi uji lama ke versi baru saat VM menyala.
-- [ ] Commit: `Tambah pembaruan aplikasi`
+- [x] Uji: perbarui dari versi uji lama ke versi baru saat VM menyala.
+- [x] Commit: `Tambah pembaruan aplikasi`
+- [ ] Isi `ReleasesUrl` setelah repo GitHub ada.
+
+Yang dibuat 27 Desember 2026 adalah cara repo privat. Pembaruan dari 2.0.0 ke 2.0.1 diuji dengan aplikasi terbuka: installer menampilkan dialog **Update** berbahasa Inggris, menutup aplikasi lama, dan memasang versi baru dalam 18 detik. Setelannya tetap, dan VM yang menyala tidak terganggu.
+
+Installer tidak memeriksa apakah ada pekerjaan yang berjalan, jadi petunjuk di Setelan meminta pengguna menunggu dulu.
 
 ---
 

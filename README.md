@@ -9,7 +9,7 @@ Berjalan sebagai akun Windows biasa. Akses root hanya berlaku di dalam VM.
 | --- | --- |
 | Proyek | Daftar proyek dan container-nya. Pilih salah satu untuk melihat Log, Info, dan Pemakaian (CPU, RAM) serta tombol kendalinya |
 | Panduan | Cara mulai bekerja, perintah harian, GitHub, yang berbeda di laptop ini, dan masalah umum |
-| Setelan | CPU, RAM, bahasa, notifikasi, akses Docker, dan snapshot disk |
+| Setelan | CPU, RAM, bahasa, notifikasi, akses Docker, snapshot disk, dan versi aplikasi |
 | Lanjutan, VM | Status VM, beban CPU, terminal, aktivitas, log booting dan log Ubuntu. Tombol Portainer dan desktop Ubuntu hanya ada jika VM-nya memilikinya |
 | Lanjutan, Konsol | Jalankan perintah di VM, bisa sebagai root |
 | Lanjutan, Sistem | Layanan Ubuntu, pembaruan paket, dan pembersihan cache Docker |
@@ -175,6 +175,14 @@ Folder `siap` harus belum ada, dan boleh dihapus setelah selesai.
 
 File QEMU diambil dari `%LOCALAPPDATA%\qemu-ubuntu\qemu`. Pakai `-Qemu <folder>` untuk folder lain, misalnya hasil mengekstrak `qemu-w64-setup-20261218.exe` dari [qemu.weilnetz.de](https://qemu.weilnetz.de/w64/2026/) dengan 7-Zip. Hanya file di `installer/qemu.sha256` yang diambil, dan isinya harus sama persis dengan installer resmi itu.
 
+Untuk merilis versi baru:
+
+1. Naikkan `Version` di `src/VmControl.csproj`.
+2. Isi `ReleasesUrl` di file yang sama dengan alamat halaman rilis, misalnya `https://github.com/<akun>/<repo>/releases`. Cukup sekali. Selama kosong, tombol **Buka halaman rilis** di Setelan tidak tampil.
+3. Jalankan `.\build.ps1 -Pack`, lalu unggah `Setup.exe`-nya ke halaman rilis.
+
+Pengguna menekan **Setelan** > **Buka halaman rilis**, mengunduh installernya, menjalankannya, lalu menekan **Update**. Aplikasi tidak memeriksa versi baru sendiri, karena repo privat membutuhkan token yang tidak aman ditanam di aplikasi.
+
 Untuk mencoba installer di laptop yang sudah memakai VM Control, beri nama lain supaya shortcut dan aplikasinya tidak tertimpa:
 
 ```powershell
@@ -218,6 +226,7 @@ Service utama:
 | `ProjectFinder`, `DockerCommandLine`, `ComposeEnvironment` | Menerjemahkan folder, argumen, dan variabel perintah docker ke VM |
 | `CliInstaller` | Memasang `docker.exe` dan PATH pengguna |
 | `Removal` | Yang dilepas saat aplikasi dicopot |
+| `AppRelease` | Versi aplikasi dan alamat halaman rilis |
 | `SetupService` | Menyiapkan VM baru dari awal sampai Docker siap, bisa dilanjutkan jika terputus |
 | `LaptopCheck`, `ComponentDownload`, `VmIdentity`, `SeedIso` | Langkah penyiapan: memeriksa laptop, mengunduh Ubuntu, membuat kunci, dan membuat ISO booting pertama |
 

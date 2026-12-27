@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -67,6 +68,28 @@ public partial class SettingsViewModel : PageViewModel
         OnPropertyChanged(nameof(CpuHint));
         OnPropertyChanged(nameof(MemoryHint));
         OnPropertyChanged(nameof(DockerWarning));
+        OnPropertyChanged(nameof(VersionText));
+    }
+
+    // ---------- pembaruan ----------
+
+    // Repo privat: installer barunya diunduh lewat browser yang sudah login. Token GitHub tidak pernah ditanam di aplikasi.
+    public string VersionText => T.InstalledVersion(AppRelease.Version);
+    /// <summary>null: halaman rilisnya belum ada, jadi hanya versinya yang tampil.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanUpdate))] public partial string ReleasesUrl { get; set; } = AppRelease.PageUrl;
+    public Action<string> OpenPage { get; init; } = Desktop.OpenUrl;
+    public bool CanUpdate => ReleasesUrl != null;
+
+    [RelayCommand]
+    void OpenReleases()
+    {
+        if (ReleasesUrl == null)
+            return;
+        try
+        {
+            OpenPage(ReleasesUrl);
+        }
+        catch (Exception e) when (e is Win32Exception || e is IOException) { app.StatusText = T.PageNotOpened(ReleasesUrl, e.Message); }
     }
 
     public LanguageChoice[] Languages => LanguageChoice.All;

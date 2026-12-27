@@ -46,6 +46,16 @@
       </WrapPanel>
         </StackPanel>
       </Border>
+      <Border Style="{DynamicResource Card}" Margin="0,0,0,12">
+        <StackPanel>
+          <TextBlock Style="{DynamicResource H}" Text="{v:Text Updates}"/>
+          <TextBlock Text="{Binding VersionText}"/>
+          <StackPanel Visibility="{Binding CanUpdate, Converter={StaticResource Show}}">
+            <TextBlock Style="{DynamicResource Hint}" Margin="0,8,0,0" Text="{v:Text UpdateHint}"/>
+            <ui:Button Command="{Binding OpenReleasesCommand}" HorizontalAlignment="Left" Margin="0,8,0,0" Content="{v:Text OpenReleases}"/>
+          </StackPanel>
+        </StackPanel>
+      </Border>
       <Expander Header="{v:Text Advanced}" IsExpanded="{Binding ShowAdvanced}" Margin="0,0,0,12">
         <StackPanel>
           <CheckBox IsChecked="{Binding DockerTunnel}" IsEnabled="{Binding IsIdle}" Content="{v:Text DockerTunnelLabel}"/>

@@ -37,4 +37,9 @@ public static partial class T
     public static string RamGb => Lang.Text();
     public static string DockerTunnelWarning => Lang.Text();
     public static string SettingsNotSaved(string message) => Lang.Text([message]);
+    public static string Updates => Lang.Text();
+    public static string InstalledVersion(string version) => Lang.Text([version]);
+    public static string UpdateHint => Lang.Text();
+    public static string OpenReleases => Lang.Text();
+    public static string PageNotOpened(string url, string message) => Lang.Text([url, message]);
 }

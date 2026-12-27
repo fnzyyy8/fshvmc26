@@ -29,6 +29,7 @@ static partial class Tests
             var broken = new SettingsViewModel(app, new Autostart(Path.Combine(dir, "tidak-ada", "uji.lnk")), cli) { OpenAtLogin = true };
             Ok(!broken.OpenAtLogin && app.StatusText.StartsWith("Pengaturan gagal disimpan."), "buka saat masuk Windows yang gagal dipasang kembali mati: " + app.StatusText);
             await Memory(app, s);
+            Updates(app, link, cli);
             ServiceButtons(app);
             app.Shutdown();
         }
@@ -38,6 +39,32 @@ static partial class Tests
             Registry.CurrentUser.DeleteSubKeyTree(regName, false);
             await DeleteSoon(dir);
         }
+    }
+
+    static void Updates(AppState app, string link, CliInstaller cli)
+    {
+        Ok(Version.TryParse(AppRelease.Version, out var v) && v.Major >= 2, "versi aplikasi terbaca: " + AppRelease.Version);
+        Ok(new[] { null, "", " ", "http://contoh.id/rilis", "file:///C:/x.exe", "C:\\x.exe", "bukan alamat" }.All(x => AppRelease.Page(x) == null), "alamat rilis yang kosong atau bukan https tidak dipakai");
+        Ok(AppRelease.Page(" https://contoh.id/rilis ") == "https://contoh.id/rilis", "alamat rilis https dipakai");
+
+        var opened = new System.Collections.Generic.List<string>();
+        var none = new SettingsViewModel(app, new Autostart(link), cli) { ReleasesUrl = null, OpenPage = opened.Add };
+        Ok(!none.CanUpdate && none.VersionText == "Versi terpasang: " + AppRelease.Version, "tanpa alamat rilis hanya versinya yang tampil: " + none.VersionText);
+        none.OpenReleasesCommand.Execute(null);
+        Ok(opened.Count == 0, "tanpa alamat rilis tidak ada yang dibuka");
+
+        var s = new SettingsViewModel(app, new Autostart(link), cli) { ReleasesUrl = "https://contoh.id/rilis", OpenPage = opened.Add };
+        s.OpenReleasesCommand.Execute(null);
+        Ok(s.CanUpdate && opened.SequenceEqual(new[] { "https://contoh.id/rilis" }), "tombol membuka halaman rilis");
+        s = new SettingsViewModel(app, new Autostart(link), cli) { ReleasesUrl = "https://contoh.id/rilis", OpenPage = _ => throw new System.ComponentModel.Win32Exception("tidak ada browser") };
+        s.OpenReleasesCommand.Execute(null);
+        Ok(app.StatusText.Contains("https://contoh.id/rilis") && app.StatusText.Contains("tidak ada browser"), "browser yang gagal dibuka dijelaskan beserta alamatnya: " + app.StatusText);
+
+        var changed = new System.Collections.Generic.List<string>();
+        s.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+        Lang.Use(Language.English);
+        Ok(changed.Contains("VersionText") && s.VersionText == "Installed version: " + AppRelease.Version, "versi mengikuti bahasa: " + s.VersionText);
+        Lang.Use(Language.Indonesian);
     }
 
     static async Task SavedAtOnce(AppState app, SettingsViewModel s, CliInstaller cli, string link, Action addExe)
