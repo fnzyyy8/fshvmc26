@@ -190,6 +190,7 @@ Task 1.1 sampai 1.9 sama dengan Task 1 sampai 9 di rencana tahap 1.
 - [ ] **5.5** (K) Siap sejak laptop dinyalakan
 - [ ] **5.6** (S) Pengujian akhir
 - [ ] **5.8** (S) Pengingat versi besar, dikerjakan sebelum 5.7: lihat [rencana-pembaruan.md](rencana-pembaruan.md)
+- [ ] **5.9** (B) Jumlah proyek, port otomatis, dan koneksi proyek, menunggu persetujuan: lihat [rencana-proyek-dan-port.md](rencana-proyek-dan-port.md)
 - [ ] **5.7** (K) Rilis 3.0.0
 
 ---
