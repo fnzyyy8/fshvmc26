@@ -10,7 +10,7 @@
 
 **Spec:** [rancangan-tampilan.md](rancangan-tampilan.md), disetujui 26 Desember 2026.
 
-Status per 27 Desember 2026: Task 1 sampai 15 (dua bahasa, menu, status, penguncian, halaman Proyek, halaman Siapkan, dialog, Ubah proyek, Setelan, Panduan, dan pemeriksaan akhir) selesai di branch lokal `tampilan-dua-bahasa`, belum dipasang. Yang tersisa hanya uji dengan orang (Task 15, Step 5).
+Status per 27 Desember 2026: Task 1 sampai 15 (dua bahasa, menu, status, penguncian, halaman Proyek, halaman Siapkan, dialog, Ubah proyek, Setelan, Panduan, dan pemeriksaan akhir) selesai di branch lokal `tampilan-dua-bahasa`, dan sudah dipasang. Yang tersisa hanya uji dengan orang (Task 15, Step 5).
 
 | Kelompok | Task | Langkah di rancangan |
 | --- | --- | --- |
