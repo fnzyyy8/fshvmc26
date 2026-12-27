@@ -142,7 +142,8 @@ public partial class AppState : ObservableObject
                 published = DockerPorts.Of(s.Containers);
             if (s.SshOk)
             {
-                ShowPorts(await Task.Run(() => Tunnels.Ensure(published)));
+                var owners = published.ToDictionary(p => p.Port, p => OwnerOf(p.Port)); // dibaca di thread tampilan
+                ShowPorts(await Task.Run(() => Tunnels.Ensure(published, owners.GetValueOrDefault)));
                 await Task.Run(events.Ensure);
             }
             RaiseRefreshed();
@@ -163,7 +164,7 @@ public partial class AppState : ObservableObject
             using (var limit = new CancellationTokenSource(5000))
             {
                 var ports = await WaitPorts(Ports.Select(p => p.Port).ToHashSet(), limit.Token);
-                var open = ports.Where(p => p.Open).Select(p => p.Port).ToHashSet();
+                var open = ports.Where(p => p.Open).ToDictionary(p => p.Port, p => p.Local);
                 if (await Web.Update(Status.Containers, open) && !Quitting)
                     RaiseRefreshed();
             }
@@ -194,7 +195,7 @@ public partial class AppState : ObservableObject
         while (true)
         {
             var listening = await Task.Run(TunnelService.Listening);
-            var now = Ports.Where(p => ports.Contains(p.Port)).Select(p => p with { Open = p.Problem == null && listening.Contains(p.Port) }).ToList();
+            var now = Ports.Where(p => ports.Contains(p.Port)).Select(p => p with { Open = p.Problem == null && listening.Contains(p.Local) }).ToList();
             if (limit.IsCancellationRequested || now.All(p => p.Open || p.Problem != null))
                 return now;
             await Task.Delay(100);
@@ -206,6 +207,41 @@ public partial class AppState : ObservableObject
         foreach (var p in ports.Where(p => p.Problem != null && Ports.All(o => o.Problem != p.Problem)))
             Log(p.Problem);
         Ports = ports;
+        RememberPorts();
+    }
+
+    /// <summary>Proyek yang container-nya membuka port VM ini, atau yang menyebut port ini di setelannya.</summary>
+    public ProjectConfig OwnerOf(int vmPort)
+    {
+        var c = Status.Containers.FirstOrDefault(c => c.Running && DockerPorts.Parse(c.Ports).Any(p => p.Port == vmPort));
+        return c != null ? Config.Projects.FirstOrDefault(p => p.Owns(c.WorkingDir)) : Config.Projects.LastOrDefault(p => p.WebLinks(x => x).Any(l => l.Key == vmPort));
+    }
+
+    /// <summary>Port di Windows untuk port VM ini.</summary>
+    public int LocalPort(int vmPort) => Ports.FirstOrDefault(p => p.Port == vmPort)?.Local ?? OwnerOf(vmPort)?.LocalPort(vmPort) ?? vmPort;
+
+    /// <summary>Port pengganti tetap dipakai besok, supaya bookmark tidak berganti isi.</summary>
+    void RememberPorts()
+    {
+        bool changed = false;
+        foreach (var p in Ports.Where(p => p.Problem == null))
+        {
+            var owner = OwnerOf(p.Port);
+            if (owner == null || owner.FixedPorts || owner.PortMap.GetValueOrDefault(p.Port, 0) == (p.Local == p.Port ? 0 : p.Local))
+                continue;
+            var map = new Dictionary<int, int>(owner.PortMap);
+            map.Remove(p.Port);
+            if (p.Local != p.Port)
+            {
+                map[p.Port] = p.Local;
+                if (p.Holder != null)
+                    Log(T.PortMoved(p.Port, p.Holder, owner.Name, p.Local));
+            }
+            owner.PortMap = map;
+            changed = true;
+        }
+        if (changed)
+            Config.Save();
     }
 
     /// <summary>Melaporkan perubahan yang tidak disengaja. Selama terminal menjalankan down atau stop, container yang hilang memang disengaja.</summary>

@@ -590,5 +590,13 @@
   "DataLeft": "Sebagian data belum terhapus:\n{0}\n\nTutup program yang memakainya, lalu hapus sendiri.",
   "DataKeptStillOn": "Data disimpan, tetapi Docker masih menyala. Nyalakan ulang laptop untuk mematikannya.",
   "ProjectsRunning": "{0} proyek berjalan",
-  "NoProjectsRunning": "Tidak ada proyek yang berjalan."
+  "NoProjectsRunning": "Tidak ada proyek yang berjalan.",
+  "PortMoved": "Port {0} dipakai {1}. {2} memakai {3}.",
+  "ReservedByWindows": "Windows",
+  "PortNote": "localhost:{0}, diminta {1}",
+  "PortNoteUsed": "localhost:{0}, diminta {1}, dipakai {2}",
+  "RestorePort": "Kembalikan ke {0}",
+  "AlwaysOwnPorts": "Selalu pakai port asli",
+  "AlwaysOwnPortsTip": "Untuk aplikasi yang menulis portnya sendiri, misalnya Vite, APP_URL, dan login Google. Bentrok port dijelaskan, tidak dialihkan.",
+  "AddressAsked": "{0} (diminta {1})"
 }

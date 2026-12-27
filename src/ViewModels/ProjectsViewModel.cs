@@ -25,13 +25,14 @@ public partial class ProjectsViewModel : PageViewModel
         Buttons = ProjectButtons.For(true, 0, 0, 0);
         OpenLinks = new List<WebLink>();
         PortProblems = new List<string>();
+        PortMoves = new List<PortMove>();
         EnsureVm = app.EnsureVm;
         Up = app.Up;
         Log = new LogViewModel(app);
         app.Refreshed += Refresh;
         app.PropertyChanged += (s, e) => { if (e.PropertyName == nameof(AppState.WindowVisible)) LoadDetail(); if (e.PropertyName == nameof(AppState.IsIdle)) RefreshTips(); };
         app.Every(5000, () => { if (Showing(UsageTab)) _ = LoadUsage(); });
-        LockWhileBusy(RunMainCommand, AddCommand, EditSelectedCommand, RemoveCommand, RunComposeCommand, RunContainerCommand, SyncCommand, CopyDependenciesCommand, EnableDockerCommand);
+        LockWhileBusy(RunMainCommand, AddCommand, EditSelectedCommand, RemoveCommand, RunComposeCommand, RunContainerCommand, SyncCommand, CopyDependenciesCommand, EnableDockerCommand, RestorePortCommand);
         Refresh();
     }
 
@@ -154,30 +155,38 @@ public partial class ProjectsViewModel : PageViewModel
     /// <summary>Tombol di daftar kiri: yang diisi manual, atau paling banyak dua port web yang dikenali. Selebihnya ada di panel kanan.</summary>
     List<WebLink> LinksOf(ProjectConfig p)
     {
-        var manual = p.WebLinks().Where(l => app.Web.Of(l.Key) != WebKind.Other).Select(l => new WebLink(":" + l.Key, l.Value)).ToList();
+        var manual = p.WebLinks(app.LocalPort).Where(l => app.Web.Of(l.Key) != WebKind.Other).Select(l => new WebLink(":" + app.LocalPort(l.Key), l.Value)).ToList();
         if (manual.Count > 0)
             return manual;
-        return DockerPorts.Of(app.ContainersOf(p)).Where(x => WebUrl(x.Port) != null).Take(2).Select(x => new WebLink(":" + x.Port, WebUrl(x.Port))).ToList();
+        return DockerPorts.Of(app.ContainersOf(p)).Where(x => WebUrl(x.Port) != null).Take(2).Select(x => new WebLink(":" + app.LocalPort(x.Port), WebUrl(x.Port))).ToList();
     }
 
     string WebUrl(int port)
     {
         var kind = app.Web.Of(port);
-        return kind == WebKind.Http ? "http://localhost:" + port + "/" : kind == WebKind.Https ? "https://localhost:" + port + "/" : null;
+        return kind == WebKind.Http ? "http://localhost:" + app.LocalPort(port) + "/" : kind == WebKind.Https ? "https://localhost:" + app.LocalPort(port) + "/" : null;
     }
 
     /// <param name="p">null untuk satu container saja, tanpa port yang diisi manual.</param>
     List<PortRow> PortsOf(ProjectConfig p, IEnumerable<ContainerInfo> containers)
     {
-        var manual = p == null ? new List<KeyValuePair<int, string>>() : p.WebLinks();
+        var manual = p == null ? new List<KeyValuePair<int, string>>() : p.WebLinks(app.LocalPort);
         return DockerPorts.Of(containers).Select(x => x.Port).Union(manual.Select(l => l.Key)).Order().Select(port =>
         {
             var problem = app.Ports.FirstOrDefault(x => x.Port == port)?.Problem;
             // Alamat aplikasi bisa menunjuk halaman tertentu, jadi didahulukan.
             bool own = Uri.TryCreate(p?.Url, UriKind.Absolute, out var address) && address.Port == port && app.Web.Of(port) != WebKind.Other;
             var url = (own ? manual.FirstOrDefault(l => l.Key == port).Value : null) ?? WebUrl(port) ?? (app.Web.Of(port) == WebKind.Other ? null : manual.FirstOrDefault(l => l.Key == port).Value);
-            return new PortRow("localhost:" + port, problem == null ? url : null, problem);
+            return new PortRow("localhost:" + app.LocalPort(port), problem == null ? url : null, problem);
         }).ToList();
+    }
+
+    /// <summary>Port proyek ini yang tidak memakai nomor aslinya.</summary>
+    List<PortMove> MovesOf(ProjectConfig p)
+    {
+        var mine = DockerPorts.Of(app.ContainersOf(p)).Select(x => x.Port).Union(p.WebLinks(x => x).Select(l => l.Key)).ToHashSet();
+        return app.Ports.Where(x => mine.Contains(x.Port) && x.Problem == null && x.Local != x.Port)
+            .Select(x => new PortMove(x.Port, x.Holder == null ? T.PortNote(x.Local, x.Port) : T.PortNoteUsed(x.Local, x.Port, x.Holder), x.Holder == null ? T.RestorePort(x.Port) : null)).ToList();
     }
 
     /// <summary>Mengubah daftar seperlunya, supaya pilihan, fokus, dan posisi gulir tidak hilang.</summary>
@@ -249,6 +258,8 @@ public partial class ProjectsViewModel : PageViewModel
     [ObservableProperty] public partial List<PortRow> Ports { get; set; }
     /// <summary>Port yang tampil di bawah tombol.</summary>
     [ObservableProperty] public partial List<PortRow> ShownPorts { get; set; }
+    /// <summary>Port yang dialihkan karena nomor aslinya dipakai program lain.</summary>
+    [ObservableProperty] public partial List<PortMove> PortMoves { get; private set; }
     /// <summary>Tiap kalimat menyebut port, penyebab, dan sarannya.</summary>
     [ObservableProperty] public partial List<string> PortProblems { get; private set; }
     /// <summary>Kosong jika semua port terbuka.</summary>
@@ -302,8 +313,12 @@ public partial class ProjectsViewModel : PageViewModel
         // Alamat web proyek sudah punya tombol Buka.
         var shown = p == null ? ports.ToList() : ports.Where(x => x.Url == null).ToList();
         shown.RemoveAll(x => x.Problem != null); // sudah disebut di ringkasannya
+        var moves = running && p != null ? MovesOf(p) : new List<PortMove>();
+        shown.RemoveAll(x => moves.Any(m => x.Text == "localhost:" + app.LocalPort(m.Port)));
         if (ShownPorts == null || !ShownPorts.SequenceEqual(shown))
             ShownPorts = shown;
+        if (!PortMoves.SequenceEqual(moves))
+            PortMoves = moves;
         var problems = ports.Where(x => x.Problem != null).Select(x => x.Problem).Distinct().ToList();
         if (!PortProblems.SequenceEqual(problems))
             PortProblems = problems;
@@ -427,7 +442,7 @@ public partial class ProjectsViewModel : PageViewModel
         if (p.TwoWay)
             add(T.LastConflict, app.Sync.LastConflict(p));
         add(T.Container, string.Join("\n", app.ContainersOf(p).Select(c => c.Name + "  ·  " + c.Status)));
-        add(T.AppAddress, p.Url);
+        add(T.AppAddress, p.LocalUrl);
         add(T.ExtraPorts, p.Ports);
         add(T.WindowsFolder, p.WindowsDir);
         add(T.VmFolder, p.VmDir);
@@ -570,6 +585,18 @@ public partial class ProjectsViewModel : PageViewModel
     bool VmReady() => app.Status.SshOk;
     /// <summary>Perintah yang mengubah VM juga menunggu pekerjaan yang berjalan.</summary>
     bool CanChange() => IsIdle && VmReady();
+
+    /// <summary>Kembali ke port aslinya. Jika ternyata baru saja dipakai lagi, dipilihkan port lain.</summary>
+    [RelayCommand(CanExecute = nameof(IsIdle))]
+    async Task RestorePort(PortMove move)
+    {
+        var p = Project;
+        if (p == null)
+            return;
+        p.PortMap = new Dictionary<int, int>(p.PortMap) { [move.Port] = move.Port };
+        app.Config.Save();
+        await app.Refresh(false, true);
+    }
 
     /// <summary>Pelajari di pesan port ditekan.</summary>
     public event Action LearnAsked;

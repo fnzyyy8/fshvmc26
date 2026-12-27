@@ -10,6 +10,10 @@ public record WebLink(string Text, string Url);
 /// <param name="Problem">Alasan port tidak bisa dibuka, atau null.</param>
 public record PortRow(string Text, string Url, string Problem);
 
+/// <summary>Port yang dialihkan.</summary>
+/// <param name="Restore">Tulisan tombol untuk kembali ke port asli, atau null jika port itu masih dipakai.</param>
+public record PortMove(int Port, string Text, string Restore);
+
 /// <summary>Satu baris di daftar kiri: proyek, grup Lainnya, atau container.</summary>
 public partial class NavRow : ObservableObject
 {

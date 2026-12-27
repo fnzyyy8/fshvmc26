@@ -171,12 +171,28 @@ public class CliHost : IDisposable
             // Tanpa proyek: hanya port yang baru muncul karena perintah ini.
             var ports = p != null ? DockerPorts.Of(app.ContainersOf(p)) : DockerPorts.Of(app.Status.Containers).Except(before);
             var states = await app.WaitPorts(ports.Select(x => x.Port).ToHashSet(), limit.Token);
-            var open = states.Where(x => x.Problem == null).Select(x => x.Open ? "localhost:" + x.Port : T.StillConnecting("localhost:" + x.Port)).ToList();
-            if (open.Count > 0)
-                info(T.Addresses(string.Join(", ", open)));
-            foreach (var x in states.Where(x => x.Problem != null))
-                info(x.Problem);
+            foreach (var line in AddressLines(states, port => app.OwnerOf(port)?.Name))
+                info(line);
         }
+    }
+
+    /// <summary>Port yang berpindah, alamat yang bisa dibuka, lalu port yang bermasalah.</summary>
+    public static List<string> AddressLines(IReadOnlyList<PortState> states, Func<int, string> project)
+    {
+        var good = states.Where(x => x.Problem == null).ToList();
+        var lines = good.Where(x => x.Holder != null).Select(x => T.PortMoved(x.Port, x.Holder, project(x.Port), x.Local)).ToList();
+        if (good.Count > 0)
+            lines.Add(T.Addresses(string.Join(", ", good.Select(Address))));
+        lines.AddRange(states.Where(x => x.Problem != null).Select(x => x.Problem));
+        return lines;
+    }
+
+    static string Address(PortState x)
+    {
+        var text = "localhost:" + x.Local;
+        if (x.Local != x.Port && x.Holder == null)
+            text = T.AddressAsked(text, x.Port);
+        return x.Open ? text : T.StillConnecting(text);
     }
 
     /// <summary>Folder baru dan besar disalin hanya setelah disetujui.</summary>

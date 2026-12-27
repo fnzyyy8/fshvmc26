@@ -174,9 +174,9 @@ static partial class Tests
         using var late = new FakeServer(s => Task.CompletedTask); // aplikasinya belum siap: tunnel menerima lalu memutus
         var c = new[] { Publishing("a", "web", (http.Port, 80), (https.Port, 443), (greeting.Port, 9999), (database.Port, 5432), (late.Port, 3000)) };
         c[0].Status = "Up 5 seconds";
-        var open = new HashSet<int> { http.Port, https.Port, greeting.Port, database.Port, late.Port };
+        var open = new[] { http.Port, https.Port, greeting.Port, database.Port, late.Port }.ToDictionary(p => p);
         var probe = new WebProbe();
-        Ok(!await probe.Update(c, new HashSet<int>()) && http.Connections == 0, "port yang belum terbuka tidak dihubungi");
+        Ok(!await probe.Update(c, new Dictionary<int, int>()) && http.Connections == 0, "port yang belum terbuka tidak dihubungi");
         Ok(await probe.Update(c, open) && probe.Of(http.Port) == WebKind.Http && probe.Of(https.Port) == WebKind.Https, "HTTP dan HTTPS dibedakan, halaman error tetap web");
         Ok(probe.Of(greeting.Port) == WebKind.Other && probe.Of(late.Port) == WebKind.Unknown, "layanan lain bukan web, dan yang belum menjawab belum diputuskan");
         Ok(probe.Of(database.Port) == WebKind.Other && database.Connections == 0, "port database tidak pernah dihubungi");
@@ -242,6 +242,17 @@ static partial class Tests
         }
         Ok(await Until(5, closed), "port ditutup saat aplikasi ditutup");
         Ok(session != "" && await ended(session), "sesi SSH di VM ikut berakhir saat aplikasi ditutup: " + session);
+        // Port 18765 dipakai program Windows: port VM yang sama dibuka di nomor berikutnya.
+        var taken = new TcpListener(IPAddress.Any, port);
+        taken.Start();
+        try
+        {
+            using var t = new TunnelService(cfg, new SshClient(cfg));
+            var s = t.Ensure(one, _ => p).Single();
+            Ok(s.Local > port && await Until(20, () => StatusService.CheckUrl("http://localhost:" + s.Local + "/live.txt")), "port dialihkan, halamannya terbuka di " + s.Local + ", dipakai " + s.Holder);
+            Ok(t.Ensure(one, _ => p).Single() is { Open: true } again && again.Local == s.Local, "tunnel yang dialihkan dibiarkan terbuka");
+        }
+        finally { taken.Stop(); }
         // Aplikasi mati mendadak: ssh.exe yang tertinggal akan terus memegang port.
         cfg.Save();
         using (var child = Process.Start(ProcessRunner.Hidden(Environment.ProcessPath, "tunnel \"" + cfg.FilePath + "\" " + port)))

@@ -33,6 +33,7 @@ public partial class ProjectEditViewModel : ObservableObject
         AutoSync = p.AutoSync;
         TwoWay = p.TwoWay;
         AutoStart = p.AutoStart;
+        FixedPorts = p.FixedPorts;
     }
 
     public string Title { get; }
@@ -48,6 +49,7 @@ public partial class ProjectEditViewModel : ObservableObject
     [ObservableProperty] public partial bool AutoSync { get; set; }
     [ObservableProperty] public partial bool TwoWay { get; set; }
     [ObservableProperty] public partial bool AutoStart { get; set; }
+    [ObservableProperty] public partial bool FixedPorts { get; set; }
     [ObservableProperty] public partial string Error { get; set; }
     /// <summary>Pengaturan lain terbuka.</summary>
     [ObservableProperty] public partial bool ShowMore { get; set; }
@@ -91,6 +93,9 @@ public partial class ProjectEditViewModel : ObservableObject
         p.AutoSync = AutoSync;
         p.TwoWay = TwoWay;
         p.AutoStart = AutoStart;
+        p.FixedPorts = FixedPorts;
+        if (FixedPorts)
+            p.PortMap = new();
         p.NewVmDir |= original == null || p.VmDir != original.VmDir;
         var others = config.Projects.Where(x => x != original).ToList();
         Error = p.Validate(config.User);

@@ -438,6 +438,10 @@ static partial class Tests
         draw("dua-port.png");
         main.Projects.TogglePortProblemsCommand.Execute(null);
         draw("dua-port-rinci.png");
+        main.App.ShowPorts(new List<PortState> { new PortState(8000, true, null, 8001) { Holder = "httpd" }, new PortState(3307, true, null, 3308) });
+        main.App.ShowStatus(main.App.Status);
+        draw("port-beralih.png");
+        p.PortMap = new();
         main.App.ShowPorts(new List<PortState>());
         main.App.ShowStatus(new VmStatus());
         draw("docker-mati.png");

@@ -119,9 +119,9 @@ Masing-masing punya tes di task pemiliknya:
 - `PortState` mendapat `int Local`: port di Windows. `Port` tetap port di VM.
 - `ProjectConfig` mendapat `Dictionary<int, int> PortMap` dan `bool FixedPorts`. Setelan lama tanpa isian ini berarti kosong dan mati.
 
-- [ ] Tes `Pick`: bebas, terpakai, diingat, dan 100 port terpakai.
-- [ ] Tes: port 8000 dipakai program tiruan, alamat di terminal, halaman proyek, dan tombol **Buka** semuanya 8001.
-- [ ] Commit: `Alihkan port yang dipakai program lain`
+- [x] Tes `Pick`: bebas, terpakai, diingat, dan 100 port terpakai.
+- [x] Tes: port 8000 dipakai program tiruan, alamat di terminal, halaman proyek, dan tombol **Buka** semuanya 8001.
+- [x] Commit: `Alihkan port yang dipakai program lain`
 
 ## Task C: Alihkan port yang sama antarproyek
 

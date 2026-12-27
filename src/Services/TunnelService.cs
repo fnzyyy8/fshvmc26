@@ -16,7 +16,14 @@ namespace VmControl;
 
 /// <param name="Open">Sudah menerima koneksi di Windows.</param>
 /// <param name="Problem">Penjelasan untuk pengguna, atau null. Belum terbuka tanpa masalah berarti masih disambungkan.</param>
-public record PortState(int Port, bool Open, string Problem);
+/// <param name="Port">Port di VM.</param>
+/// <param name="Local">Port di Windows. Berbeda dari Port jika port itu dipakai program lain.</param>
+public record PortState(int Port, bool Open, string Problem, int Local)
+{
+    public PortState(int port, bool open, string problem) : this(port, open, problem, port) { }
+    /// <summary>Pemakai port aslinya di Windows sekarang. null jika tidak dialihkan, atau port aslinya sudah bebas.</summary>
+    public string Holder { get; init; }
+}
 
 /// <summary>
 /// Membuka port VM di laptop ini lewat SSH, satu ssh.exe untuk tiap port. Penerus port QEMU menolak koneksi yang datang bersamaan,
@@ -30,9 +37,13 @@ public class TunnelService : IDisposable
     const int CloseMs = 3000;
     /// <summary>Portainer dan Remote Desktop, diteruskan langsung oleh QEMU.</summary>
     const int Portainer = 9443, Desktop = 3390;
+    /// <summary>Tidak pernah dipilih sebagai port pengganti, walaupun sedang tidak dipakai.</summary>
+    static readonly int[] Reserved = { DockerPort, Portainer, Desktop };
+    const string AppName = "VM Control";
 
     readonly AppConfig Cfg;
     readonly SshClient ssh;
+    /// <summary>Kuncinya port di Windows.</summary>
     readonly Dictionary<int, Tunnel> open = new Dictionary<int, Tunnel>();
     readonly SafeFileHandle job = NewJob();
     bool disposed;
@@ -63,8 +74,9 @@ public class TunnelService : IDisposable
     public static HashSet<int> Listening() => new HashSet<int>(IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Select(e => e.Port));
 
     /// <summary>Membuka port container dan port yang diisi manual, dan menutup yang tidak dipakai lagi.</summary>
+    /// <param name="owner">Proyek pemilik port VM ini, atau null. Hanya port milik proyek yang dialihkan, karena hanya di sana port barunya bisa diingat.</param>
     /// <returns>Keadaan tiap port, berurutan.</returns>
-    public List<PortState> Ensure(IEnumerable<PublishedPort> wanted)
+    public List<PortState> Ensure(IEnumerable<PublishedPort> wanted, Func<int, ProjectConfig> owner = null)
     {
         lock (open)
         {
@@ -76,42 +88,85 @@ public class TunnelService : IDisposable
             if (Cfg.DockerTunnel)
                 own.Add(DockerPort);
             var want = new SortedDictionary<int, string>();
-            foreach (var p in Manual().Where(p => !own.Contains(p)))
+            var owners = new Dictionary<int, ProjectConfig>();
+            foreach (var (p, project) in Manual().Where(m => !own.Contains(m.Port)))
+            {
                 want[p] = "127.0.0.1:" + p;
+                owners[p] = project;
+            }
             foreach (var p in wanted)
+            {
                 want[p.Port] = (p.Host.Contains(':') ? "[" + p.Host + "]" : p.Host) + ":" + p.Port;
+                owners[p.Port] = owner?.Invoke(p.Port);
+            }
+            Func<int, bool> movable = p => owners.GetValueOrDefault(p) is ProjectConfig o && !o.FixedPorts;
             var problems = new Dictionary<int, string>();
             foreach (var p in want.Keys.Where(own.Contains).ToList())
-                problems[p] = p == Portainer ? null : T.PortReserved(p);
-            foreach (var p in want.Keys.Where(p => !own.Contains(p)).Skip(MaxPorts))
+                if (p == Portainer || !movable(p))
+                    problems[p] = p == Portainer ? null : T.PortReserved(p);
+            foreach (var p in want.Keys.Where(p => !problems.ContainsKey(p)).Skip(MaxPorts))
                 problems[p] = T.TooManyPorts(p, MaxPorts);
 
-            var targets = want.Where(w => !problems.ContainsKey(w.Key)).ToDictionary(w => w.Key, w => w.Value);
-            if (Cfg.DockerTunnel)
-                targets[DockerPort] = "/var/run/docker.sock";
-            Close(open.Keys.Where(port => open[port].Process.HasExited || !targets.TryGetValue(port, out var to) || to != open[port].To).ToList());
-            var used = Listening();
-            foreach (var t in targets.Where(t => !open.ContainsKey(t.Key)))
+            // Yang sudah terbuka dan masih sesuai dibiarkan.
+            var local = new Dictionary<int, int>();
+            foreach (var p in want.Keys.Where(p => !problems.ContainsKey(p)))
             {
-                var problem = used.Contains(t.Key) ? Taken(t.Key) : CanBind(IPAddress.Loopback, t.Key) ? null
-                    : T.PortRefused(t.Key);
-                if (problem == null)
-                    Open(t.Key, t.Value);
-                else
-                    problems[t.Key] = problem;
+                int now = open.FirstOrDefault(t => t.Value.To == want[p] && !t.Value.Process.HasExited).Key;
+                if (now != 0 && (movable(p) ? owners[p].PortMap.GetValueOrDefault(p, now) == now : now == p))
+                    local[p] = now;
             }
-            return want.Keys.Select(p => new PortState(p, used.Contains(p) && problems.GetValueOrDefault(p) == null, problems.GetValueOrDefault(p))).ToList();
+            var keep = local.Values.ToHashSet();
+            if (Cfg.DockerTunnel && open.TryGetValue(DockerPort, out var socket) && !socket.Process.HasExited)
+                keep.Add(DockerPort);
+            Close(open.Keys.Where(port => !keep.Contains(port)).ToList());
+
+            var used = Listening();
+            foreach (var p in want.Keys.Where(p => !problems.ContainsKey(p) && !local.ContainsKey(p)))
+            {
+                var problem = own.Contains(p) ? T.PortReserved(p) : used.Contains(p) ? Taken(p) : CanBind(IPAddress.Loopback, p) ? null : T.PortRefused(p);
+                int to = p;
+                if (movable(p) && problem != T.PortHeldByOldVm(p))
+                {
+                    var o = owners[p];
+                    Func<int, bool> free = x => !own.Contains(x) && !used.Contains(x) && !local.ContainsValue(x) && CanBind(IPAddress.Loopback, x) &&
+                        (x == p || !Reserved.Contains(x) && !want.ContainsKey(x) && Cfg.Projects.All(other => other == o || !other.PortMap.ContainsValue(x)));
+                    to = PortPlan.Pick(p, o.PortMap.TryGetValue(p, out int before) ? before : null, free);
+                    problem = to == 0 ? problem ?? T.PortRefused(p) : null;
+                }
+                if (problem == null)
+                {
+                    local[p] = to;
+                    Open(to, want[p]);
+                }
+                else
+                    problems[p] = problem;
+            }
+            if (Cfg.DockerTunnel && !open.ContainsKey(DockerPort) && !used.Contains(DockerPort) && CanBind(IPAddress.Loopback, DockerPort))
+                Open(DockerPort, "/var/run/docker.sock");
+            return want.Keys.Select(p => new PortState(p, problems.GetValueOrDefault(p) == null && used.Contains(local.GetValueOrDefault(p, p)), problems.GetValueOrDefault(p), local.GetValueOrDefault(p, p))
+            { Holder = local.TryGetValue(p, out int at) && at != p ? Holder(p, own, used, local, owners) : null }).ToList();
         }
     }
 
-    IEnumerable<int> Manual()
+    /// <summary>Pemakai port ini di Windows, atau null jika bebas.</summary>
+    static string Holder(int port, HashSet<int> own, HashSet<int> used, Dictionary<int, int> local, Dictionary<int, ProjectConfig> owners)
+    {
+        if (own.Contains(port))
+            return AppName;
+        var mine = local.Where(l => l.Value == port).Select(l => owners.GetValueOrDefault(l.Key)?.Name).FirstOrDefault();
+        if (mine != null)
+            return mine;
+        return used.Contains(port) ? PortOwner.Find(port) ?? T.AnotherProgram : CanBind(IPAddress.Loopback, port) ? null : T.ReservedByWindows;
+    }
+
+    IEnumerable<(int Port, ProjectConfig Project)> Manual()
     {
         foreach (var p in Cfg.Projects)
         {
             foreach (var port in p.PortList())
-                yield return port;
+                yield return (port, p);
             if (Uri.TryCreate(p.Url, UriKind.Absolute, out Uri u) && u.IsLoopback)
-                yield return u.Port;
+                yield return (u.Port, p);
         }
     }
 
@@ -127,7 +182,7 @@ public class TunnelService : IDisposable
     public static int FreePort(int from)
     {
         var used = Listening();
-        used.UnionWith(new[] { DockerPort, Portainer, Desktop });
+        used.UnionWith(Reserved);
         for (int p = from; p <= 65535; p++)
             if (!used.Contains(p) && CanBind(IPAddress.Loopback, p))
                 return p;

@@ -590,5 +590,13 @@
   "DataLeft": "Some data couldn't be deleted:\n{0}\n\nClose any program that is using it, then delete it yourself.",
   "DataKeptStillOn": "Your data was kept, but Docker is still running. Restart the laptop to turn it off.",
   "ProjectsRunning": "{0} {0:?project|projects} running",
-  "NoProjectsRunning": "No projects are running."
+  "NoProjectsRunning": "No projects are running.",
+  "PortMoved": "Port {0} is used by {1}. {2} uses {3} instead.",
+  "ReservedByWindows": "Windows",
+  "PortNote": "localhost:{0}, asked for {1}",
+  "PortNoteUsed": "localhost:{0}, asked for {1}, used by {2}",
+  "RestorePort": "Go back to {0}",
+  "AlwaysOwnPorts": "Always use the original ports",
+  "AlwaysOwnPortsTip": "For apps that hard-code their port, such as Vite, APP_URL, and Google sign-in. Port conflicts are explained, not worked around.",
+  "AddressAsked": "{0} (asked for {1})"
 }

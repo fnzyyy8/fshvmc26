@@ -96,7 +96,7 @@ public class StatusService
         var checks = Cfg.Projects.Where(p => !string.IsNullOrWhiteSpace(p.Url) &&
             s.Containers.Any(c => p.Owns(c.WorkingDir) && c.Running)).ToList();
         bool skip = hurry != null && hurry.IsCompleted;
-        var results = checks.Select(p => skip ? null : Task.Run(() => CheckUrl(p.Url))).ToList();
+        var results = checks.Select(p => skip ? null : Task.Run(() => CheckUrl(p.LocalUrl))).ToList();
         if (!skip)
             await Task.WhenAny(Task.WhenAll(results), hurry ?? Task.Delay(-1));
         for (int i = 0; i < checks.Count; i++)

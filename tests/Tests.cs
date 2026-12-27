@@ -111,6 +111,8 @@ static partial class Tests
         KnownHostsRules();
         PortParsing();
         PortConflicts();
+        PortPicking();
+        PortShift();
         Ok(ProjectConfig.IsSafeVmDir("/home/dev/toko-1/api", "dev"), "folder diterima");
 
         var ex = ProjectConfig.Split(ProjectConfig.DefaultExclude);
@@ -147,7 +149,7 @@ static partial class Tests
         Ok(new[] { "Up Less than a second", "Up 45 seconds", "Up About a minute", "Up 9 minutes (healthy)" }.All(x => C("a", "running", x).Young) &&
             !new[] { "Up 10 minutes", "Up About an hour", "Up 2 hours", "Exited (1) 5 seconds ago" }.Any(x => C("a", "running", x).Young), "umur container dibaca benar");
 
-        Func<string, string, string> web = (url, ports) => string.Join(" ", new ProjectConfig { Url = url, Ports = ports }.WebLinks().Select(x => x.Value));
+        Func<string, string, string> web = (url, ports) => string.Join(" ", new ProjectConfig { Url = url, Ports = ports }.WebLinks(x => x).Select(x => x.Value));
         Ok(web("http://127.0.0.1:8000", "8000, 5173, 8443") == "http://127.0.0.1:8000/ http://127.0.0.1:5173/ https://127.0.0.1:8443/", "tombol browser: alamat, port, tanpa duplikat");
         Ok(web("", "3000") == "http://127.0.0.1:3000/" && web("", "") == "" && web("file:///C:/x.exe", "") == "", "tombol browser: hanya port, kosong, dan alamat bukan web");
         foreach (var early in new[] { "Connection reset by 127.0.0.1 port 2222", "Connection timed out during banner exchange\r\nConnection to 127.0.0.1 port 2222 timed out", "banner exchange: Connection to 127.0.0.1 port 2222: Connection refused", "ssh: connect to host 127.0.0.1 port 2222: Connection timed out" })

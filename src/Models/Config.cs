@@ -34,6 +34,24 @@ public class ProjectConfig
     /// <summary>Folder di VM belum pernah dipakai proyek ini. Jika ternyata sudah berisi file, tidak ada yang disalin ke sana.</summary>
     public bool NewVmDir { get; set; }
 
+    /// <summary>Port di VM dan port penggantinya di Windows, karena port aslinya dipakai program lain. Tidak pernah diubah di tempat, hanya diganti seluruhnya.</summary>
+    public Dictionary<int, int> PortMap { get; set => field = value ?? new(); } = new();
+    /// <summary>Port tidak pernah dialihkan. Untuk aplikasi yang menulis portnya sendiri.</summary>
+    public bool FixedPorts { get; set; }
+
+    /// <summary>Port di Windows untuk port VM ini.</summary>
+    public int LocalPort(int vmPort) => FixedPorts ? vmPort : PortMap.GetValueOrDefault(vmPort, vmPort);
+
+    /// <summary>Url dengan port yang benar-benar dibuka di laptop ini.</summary>
+    [JsonIgnore] public string LocalUrl => Uri.TryCreate(Url, UriKind.Absolute, out Uri u) ? LocalUrlOf(u, LocalPort) : Url;
+
+    string LocalUrlOf(Uri u, Func<int, int> local)
+    {
+        if (!u.IsLoopback || local(u.Port) == u.Port)
+            return Url;
+        return new UriBuilder(u) { Port = local(u.Port) }.Uri.AbsoluteUri;
+    }
+
     /// <summary>Nilai untuk isian yang tidak ada di setelan lama. Proyek baru memakai New.</summary>
     public ProjectConfig()
     {
@@ -70,15 +88,16 @@ public class ProjectConfig
         return r;
     }
 
-    /// <summary>Alamat browser: alamat aplikasi dulu, lalu tiap port yang ditentukan. Tanpa duplikat.</summary>
-    public List<KeyValuePair<int, string>> WebLinks()
+    /// <summary>Alamat browser: alamat aplikasi dulu, lalu tiap port yang ditentukan. Tanpa duplikat. Kuncinya port VM.</summary>
+    /// <param name="local">Port di Windows untuk port VM.</param>
+    public List<KeyValuePair<int, string>> WebLinks(Func<int, int> local)
     {
         var r = new List<KeyValuePair<int, string>>();
         if (Uri.TryCreate(Url, UriKind.Absolute, out Uri u) && (u.Scheme == "http" || u.Scheme == "https"))
-            r.Add(new KeyValuePair<int, string>(u.Port, u.AbsoluteUri));
+            r.Add(new KeyValuePair<int, string>(u.Port, !u.IsLoopback || local(u.Port) == u.Port ? u.AbsoluteUri : LocalUrlOf(u, local)));
         foreach (var p in PortList())
             if (r.All(x => x.Key != p))
-                r.Add(new KeyValuePair<int, string>(p, (p == 8443 || p == 9443 ? "https" : "http") + "://127.0.0.1:" + p + "/"));
+                r.Add(new KeyValuePair<int, string>(p, (p == 8443 || p == 9443 ? "https" : "http") + "://127.0.0.1:" + local(p) + "/"));
         return r;
     }
 

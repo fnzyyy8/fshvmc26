@@ -122,4 +122,9 @@ public static partial class T
     public static string HideDetails => Lang.Text();
     public static string ToggleContainers => Lang.Text();
     public static string PickedTooBroad(string folder) => Lang.Text([folder]);
+    public static string PortNote(int now, int asked) => Lang.Text([now, asked]);
+    public static string PortNoteUsed(int now, int asked, string owner) => Lang.Text([now, asked, owner]);
+    public static string RestorePort(int port) => Lang.Text([port]);
+    public static string AlwaysOwnPorts => Lang.Text();
+    public static string AlwaysOwnPortsTip => Lang.Text();
 }

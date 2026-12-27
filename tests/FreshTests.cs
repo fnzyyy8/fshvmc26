@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Text.Json;
 using System.Text;
 using VmControl;
 
@@ -40,7 +41,7 @@ static partial class Tests
             ui.Folder = root;
             add.BrowseCommand.Execute(null);
             add.SaveCommand.Execute(null);
-            var wrong = typeof(ProjectConfig).GetProperties().Where(x => !Equals(x.GetValue(add.Result), x.GetValue(found))).Select(x => x.Name).ToList();
+            var wrong = typeof(ProjectConfig).GetProperties().Where(x => JsonSerializer.Serialize(x.GetValue(add.Result)) != JsonSerializer.Serialize(x.GetValue(found))).Select(x => x.Name).ToList();
             Ok(add.Result != null && wrong.Count == 0, "tombol Tambah memakai aturan yang sama dengan pengenalan otomatis: " + string.Join(", ", wrong) + add.Error);
 
             var profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);

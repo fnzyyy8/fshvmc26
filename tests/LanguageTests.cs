@@ -170,7 +170,7 @@ static partial class Tests
         finally
         {
             Lang.Use(Language.Indonesian);
-            Directory.Delete(dir, true);
+            DeleteSoon(dir).Wait();
         }
     }
 

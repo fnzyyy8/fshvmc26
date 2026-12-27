@@ -27,4 +27,5 @@ public static partial class T
     public static string UnknownReply => Lang.Text();
     public static string SetupFirst => Lang.Text();
     public static string SetupRunning => Lang.Text();
+    public static string AddressAsked(string address, int asked) => Lang.Text([address, asked]);
 }

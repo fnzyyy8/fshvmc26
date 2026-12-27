@@ -63,4 +63,6 @@ public static partial class T
     public static string ClockNotFixed(string reason) => Lang.Text([reason]);
     public static string VmLoginRefused(string key) => Lang.Text([key]);
     public static string SnapshotBroken => Lang.Text();
+    public static string PortMoved(int asked, string owner, string project, int now) => Lang.Text([asked, owner, project, now]);
+    public static string ReservedByWindows => Lang.Text();
 }

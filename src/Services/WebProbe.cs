@@ -34,9 +34,9 @@ public class WebProbe
             return known.TryGetValue(port, out var e) ? e.Kind : WebKind.Unknown;
     }
 
-    /// <param name="open">Port yang sudah menerima koneksi di Windows.</param>
+    /// <param name="open">Port VM yang sudah bisa dibuka, dan port Windows-nya.</param>
     /// <returns>true jika ada yang berubah.</returns>
-    public async Task<bool> Update(IEnumerable<ContainerInfo> containers, ICollection<int> open)
+    public async Task<bool> Update(IEnumerable<ContainerInfo> containers, IReadOnlyDictionary<int, int> open)
     {
         var all = containers.Where(c => c.Running).SelectMany(c => DockerPorts.Parse(c.Ports).Select(p => (p.Port, p.Inner, c.Young, Owner: c.Name + " " + c.Image + " " + p.Inner)))
             .GroupBy(x => x.Port).Select(g => g.First()).ToList();
@@ -45,9 +45,9 @@ public class WebProbe
         {
             foreach (var port in known.Keys.Where(k => all.All(x => x.Port != k || x.Owner != known[k].Owner)).ToList())
                 changed |= known.Remove(port);
-            all.RemoveAll(x => !open.Contains(x.Port) || known.TryGetValue(x.Port, out var e) && (e.Kind != WebKind.Unknown || DateTime.UtcNow < e.Again));
+            all.RemoveAll(x => !open.ContainsKey(x.Port) || known.TryGetValue(x.Port, out var e) && (e.Kind != WebKind.Unknown || DateTime.UtcNow < e.Again));
         }
-        var found = await Task.WhenAll(all.Select(x => NotWeb.Contains(x.Inner) ? Task.FromResult(WebKind.Other) : Probe(x.Port))).ConfigureAwait(false);
+        var found = await Task.WhenAll(all.Select(x => NotWeb.Contains(x.Inner) ? Task.FromResult(WebKind.Other) : Probe(open[x.Port]))).ConfigureAwait(false);
         lock (known)
             for (int i = 0; i < all.Count; i++)
             {

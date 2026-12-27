@@ -49,7 +49,7 @@ static partial class Tests
                 Directory.Delete(dir, true);
                 return;
             }
-            catch (IOException) when (i < 50) { await Task.Delay(100); }
+            catch (Exception e) when (i < 50 && e is IOException or UnauthorizedAccessException) { await Task.Delay(100).ConfigureAwait(false); } // pemindai Windows
         }
     }
 
