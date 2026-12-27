@@ -20,6 +20,8 @@ static partial class Tests
         await Host();
         await SlowVm();
         await Installer();
+        Removal();
+        await Packaging();
         await DockerProgram();
     }
 

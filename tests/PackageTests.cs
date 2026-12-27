@@ -1,0 +1,107 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Threading.Tasks;
+using Microsoft.Win32;
+using VmControl;
+
+/// <summary>Mencopot aplikasi hasil installer, dan isi paketnya.</summary>
+static partial class Tests
+{
+    static void Removal()
+    {
+        var root = TempDir();
+        var name = @"Software\VMControlTes-" + Guid.NewGuid().ToString("N");
+        try
+        {
+            using var key = Registry.CurrentUser.CreateSubKey(name);
+            var bin = Path.Combine(root, "bin");
+            var link = Path.Combine(root, "uji.lnk");
+            var cli = new CliInstaller(bin, key, () => new MemoryStream(new byte[] { 1 }));
+            var start = new Autostart(link);
+            var other = Path.Combine(root, "aplikasi lain", "VMControl.exe");
+
+            Removal removal = new(cli, start);
+            removal.Detach(Environment.ProcessPath);
+            Ok(!cli.Enabled && !start.Enabled, "mencopot tanpa docker dan shortcut tidak gagal");
+
+            key.SetValue("Path", @"C:\a", RegistryValueKind.ExpandString);
+            cli.Enabled = true;
+            start.Enabled = true;
+            Ok(string.Equals(start.Target, Environment.ProcessPath, StringComparison.OrdinalIgnoreCase), "tujuan shortcut Startup terbaca: " + start.Target);
+            removal.Detach(other);
+            Ok(cli.Enabled && start.Enabled, "docker dan shortcut milik salinan aplikasi lain tidak dilepas");
+            removal.Detach(Environment.ProcessPath.ToUpperInvariant());
+            Ok(cli.Announced.IsCompleted, "Windows sudah diberi tahu sebelum programnya ditutup");
+            Ok(!cli.Enabled && !start.Enabled && (string)key.GetValue("Path") == @"C:\a", "docker dilepas dari PATH dan shortcut Startup dihapus: " + key.GetValue("Path"));
+
+            cli.Enabled = true;
+            start.Enabled = true;
+            File.Delete(Path.Combine(bin, "app.path"));
+            File.WriteAllText(link, "rusak");
+            removal.Detach(Environment.ProcessPath);
+            Ok(cli.Enabled && File.Exists(link), "yang pemiliknya tidak diketahui dibiarkan");
+        }
+        finally
+        {
+            Registry.CurrentUser.DeleteSubKeyTree(name, false);
+            Directory.Delete(root, true);
+        }
+    }
+
+    static string RepoDir()
+    {
+        var d = new DirectoryInfo(AppContext.BaseDirectory);
+        while (d != null && !File.Exists(Path.Combine(d.FullName, "VmControl.slnx")))
+            d = d.Parent;
+        return d?.FullName ?? throw new Exception("Jalankan tes ini dari folder proyek.");
+    }
+
+    /// <summary>Skrip pembuat paket, dengan QEMU palsu.</summary>
+    static async Task Packaging()
+    {
+        var root = TempDir();
+        try
+        {
+            var script = Path.Combine(RepoDir(), "installer", "siapkan.ps1");
+            string app = Path.Combine(root, "app"), qemu = Path.Combine(root, "qemu"), to = Path.Combine(root, "isi"), list = Path.Combine(root, "daftar.txt");
+            Directory.CreateDirectory(app);
+            Directory.CreateDirectory(Path.Combine(qemu, "share"));
+            File.WriteAllText(Path.Combine(app, "VMControl.exe"), "aplikasi");
+            File.WriteAllText(Path.Combine(qemu, "qemu-img.exe"), "img");
+            File.WriteAllText(Path.Combine(qemu, "share", "bios.bin"), "bios");
+            File.WriteAllText(Path.Combine(qemu, "qemu-system-arm.exe"), "tidak perlu");
+            Func<string, string> line = f => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(Path.Combine(qemu, f)))).ToLowerInvariant() + "  " + f.Replace('\\', '/');
+            File.WriteAllLines(list, new[] { line("qemu-img.exe"), line(@"share\bios.bin") });
+            Func<Task<CmdResult>> pack = () => ProcessRunner.Exec("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -File \"" + script + "\" -App \"" + app + "\" -Qemu \"" + qemu + "\" -Daftar \"" + list + "\" -Ke \"" + to + "\"", 60000, null, default);
+
+            var r = await pack();
+            var files = Directory.Exists(to) ? Directory.GetFiles(to, "*", SearchOption.AllDirectories).Select(f => Path.GetRelativePath(to, f)).OrderBy(f => f, StringComparer.Ordinal).ToArray() : Array.Empty<string>();
+            Ok(r.Ok && files.SequenceEqual(new[] { "LISENSI-QEMU.txt", "VMControl.exe", @"qemu\qemu-img.exe", @"qemu\share\bios.bin" }), "hanya file di daftar yang ikut: " + string.Join(", ", files) + " " + r.Message);
+
+            // Satu per satu, supaya tiap pola terbukti dikenali.
+            var seen = new List<string>();
+            foreach (var bad in new[] { "ubuntu.qcow2", "id_ed25519", "id_ed25519.pub", "known_hosts", "config.json", "config.json.bak", ".env" })
+            {
+                var f = Path.Combine(app, "dalam", bad);
+                Directory.CreateDirectory(Path.GetDirectoryName(f));
+                File.WriteAllText(f, "x");
+                r = await pack();
+                if (!r.Ok && r.Message.Contains(bad))
+                    seen.Add(bad);
+                File.Delete(f);
+            }
+            Ok(seen.Count == 7, "file pribadi menggagalkan pembuatan paket: " + string.Join(", ", seen));
+
+            File.WriteAllText(Path.Combine(qemu, "share", "bios.bin"), "diubah");
+            r = await pack();
+            Ok(!r.Ok && r.Message.Contains("bios.bin"), "file QEMU yang isinya berbeda ditolak: " + r.Message.Split('\n')[0]);
+            File.Delete(Path.Combine(qemu, "share", "bios.bin"));
+            r = await pack();
+            Ok(!r.Ok && r.Message.Contains("bios.bin"), "file QEMU yang hilang ditolak");
+        }
+        finally { Directory.Delete(root, true); }
+    }
+}

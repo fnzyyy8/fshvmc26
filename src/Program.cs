@@ -6,6 +6,7 @@ using System.Threading;
 using System.Windows;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using Velopack;
 
 namespace VmControl;
 
@@ -23,6 +24,8 @@ static class Program
     [STAThread]
     static void Main(string[] args)
     {
+        // Harus yang pertama: saat dipasang atau dicopot, installer menjalankan program ini sebentar tanpa jendela.
+        VelopackApp.Build().OnBeforeUninstallFastCallback(_ => Detach()).Run();
         var path = Path.GetFullPath(Arg(args, "--config") ?? AppConfig.DefaultPath());
         var id = CliProtocol.InstanceId(path);
         using (var mutex = new Mutex(true, "Local\\" + id, out bool first))
@@ -45,6 +48,15 @@ static class Program
             }
             catch (Exception e) { MessageBox.Show(e.Message, "VM Control", MessageBoxButton.OK, MessageBoxImage.Error); }
         }
+    }
+
+    static void Detach()
+    {
+        try
+        {
+            new Removal(new CliInstaller(Path.GetDirectoryName(AppConfig.DefaultPath())), new Autostart()).Detach(Environment.ProcessPath);
+        }
+        catch (Exception) { } // pencopotan tetap dilanjutkan
     }
 
     internal static Application CreateApplication()

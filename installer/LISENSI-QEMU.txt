@@ -1,0 +1,13 @@
+VM Control menyertakan QEMU untuk menjalankan mesin virtual.
+
+QEMU 11.2.0 untuk Windows, dari installer qemu-w64-setup-20261218.exe
+  Program    : https://qemu.weilnetz.de/w64/2026/
+  Kode sumber: https://download.qemu.org/qemu-11.2.0.tar.xz
+  Situs      : https://www.qemu.org/
+
+QEMU berlisensi GNU General Public License versi 2. Teks lengkapnya ada di
+qemu\COPYING dan qemu\COPYING.LIB. File QEMU disertakan tanpa perubahan, hanya
+yang dibutuhkan untuk mesin virtual x86_64. File DLL di folder qemu adalah
+pustaka yang dibawa installer QEMU itu, dengan lisensi masing-masing.
+
+VM Control menjalankan QEMU sebagai program terpisah.

@@ -13,7 +13,7 @@
 | [rancangan-tampilan.md](rancangan-tampilan.md) | Rancangan pengalaman pengguna dan tampilan, disetujui 26 Desember 2026 |
 | [rencana-tampilan.md](rencana-tampilan.md) | Langkah rinci tampilan baru dan dua bahasa, termasuk Task 4.6 dan 5.2 |
 
-Status per 26 Desember 2026:
+Status per 27 Desember 2026:
 
 | Tahap | Keadaan | Branch lokal |
 | --- | --- | --- |
@@ -21,7 +21,7 @@ Status per 26 Desember 2026:
 | 1 | Selesai dan terpasang | `tahap-1-perintah-docker` |
 | 2 | Selesai dan terpasang. Sisa: uji manual tampilan port (2.5) | `tahap-2-port-otomatis` |
 | 3 | Selesai dan terpasang, bawaannya mati. Sisa: masa percobaan di proyek nyata (3.8) | `tahap-3-sinkron-dua-arah` |
-| 4 | Task 4.1 sampai 4.6 selesai dan terpasang. [Rencana tampilan](rencana-tampilan.md) juga selesai, kecuali uji dengan orang. Berikutnya installer (4.7) | `tahap-4-penyiapan` |
+| 4 | Task 4.1 sampai 4.6 selesai dan terpasang. [Rencana tampilan](rencana-tampilan.md) juga selesai, kecuali uji dengan orang. Installer (4.7) sudah dibuat, tinggal diuji di laptop baru (0D). Berikutnya pembaruan aplikasi (4.8) | `tahap-4-installer` |
 | 5 | Belum dimulai | |
 
 Tampilan baru dengan WPF UI (di luar daftar task, diminta 26 Desember 2026) selesai di branch `tampilan-wpf-ui`, terpasang. Semua tombol sudah diuji, kecuali Start, Stop, dan Restart VM karena itu mematikan VM yang dipakai.
@@ -30,7 +30,7 @@ Dua bahasa, Indonesia dan Inggris (Task 1 sampai 6 di [rencana-tampilan.md](renc
 
 Menu baru, status Docker di atas, dan halaman yang tetap bisa dibaca saat proses berjalan (Task 7 dan 8) selesai di branch yang sama, terpasang. Menyalakan dan mematikan Docker sungguhan dari menu baru belum diuji, karena semua proyek ikut berhenti.
 
-Halaman **Siapkan** (4.6) selesai di branch `tampilan-dua-bahasa`, terpasang. Penyiapan sungguhan lewat halaman itu diuji di VM terpisah, termasuk VM yang mati paksa dan pembatalan. Program QEMU-nya baru dibawa oleh installer (4.7).
+Halaman **Siapkan** (4.6) selesai di branch `tampilan-dua-bahasa`, terpasang. Penyiapan sungguhan lewat halaman itu diuji di VM terpisah, termasuk VM yang mati paksa dan pembatalan. Program QEMU-nya dibawa oleh installer (4.7).
 
 Halaman baru memakai gaya di `src/Views/Theme.xaml`.
 
@@ -41,7 +41,7 @@ Yang terpasang di `dist` adalah versi tampilan baru (`a7642b5`), dipasang 27 Des
 1. Memakai **Ambil juga perubahan dari VM** di satu proyek nyata selama beberapa hari (3.8).
 2. Melihat tampilan port di aplikasi yang terpasang (2.5).
 3. Membuat repo GitHub privat (P3), lalu menggabungkan branch ke `main`.
-4. Menguji di laptop baru (0D) sebelum aplikasi dibagikan.
+4. Menguji installer di laptop baru (0D) sebelum aplikasi dibagikan. Unduh lewat browser, supaya peringatan Windows untuk program tanpa tanda tangan ikut terlihat.
 5. Meminta satu developer yang belum mengenal aplikasi menjalankan satu proyek tanpa bantuan ([rencana-tampilan.md](rencana-tampilan.md), Task 15).
 
 ## 1. Cara mencicil
@@ -50,7 +50,7 @@ Yang terpasang di `dist` adalah versi tampilan baru (`a7642b5`), dipasang 27 Des
 2. Satu tahap satu branch lokal, dengan satu commit atau lebih untuk tiap task. Branch tahap berikutnya dimulai dari branch sebelumnya, dan digabungkan ke `main` setelah disetujui.
 3. Tulis tesnya dulu, lalu kodenya. Tes tanpa VM: `.\build.ps1 -Test`. Tes dengan VM: `.\build.ps1 -TestVm`. Lulus berarti baris terakhir `SEMUA LULUS`.
 4. Centang task di dokumen ini, dan sertakan perubahannya di commit yang sama.
-5. Untuk melanjutkan bersama Claude di sesi baru, cukup tulis: `Kerjakan Task 4.7 dari docs/peta-jalan.md`.
+5. Untuk melanjutkan bersama Claude di sesi baru, cukup tulis: `Kerjakan Task 4.8 dari docs/peta-jalan.md`.
 
 **Titik berhenti yang aman:** setelah tahap mana pun, hasilnya sudah berguna walaupun tahap berikutnya belum dikerjakan.
 
@@ -87,7 +87,7 @@ Versi diperiksa di nuget.org pada 25 Desember 2026 (Lepo.i18n pada 26 Desember 2
 | [Lepo.i18n](https://www.nuget.org/packages/Lepo.i18n) | 2.1.0 | Menyimpan teks dua bahasa | Pilihan pengguna 26 Desember 2026. Penghubung ke tampilan dibuat sendiri, karena paketnya tidak mengganti teks di jendela yang terbuka | [Rencana tampilan](rencana-tampilan.md), Task 1 |
 | [Velopack](https://www.nuget.org/packages/Velopack) | 1.2.161 | Installer dan pembaruan | Menghasilkan `Setup.exe` yang memasang ke folder pengguna tanpa admin, dan bisa membaca rilis GitHub | Tahap 4 |
 
-Semua bisa dipakai di .NET 10 dan berlisensi MIT. Semuanya sudah dipakai, kecuali Velopack yang baru dibutuhkan di Task 4.7.
+Semua bisa dipakai di .NET 10 dan berlisensi MIT. Semuanya sudah dipakai.
 
 Catatan:
 
@@ -177,7 +177,7 @@ Task 1.1 sampai 1.9 sama dengan Task 1 sampai 9 di rencana tahap 1.
 - [x] **4.4** (S) Argumen QEMU untuk VM baru
 - [x] **4.5** (B) Rangkaian penyiapan
 - [x] **4.6** (S) Halaman Siapkan, lewat Task 11 di [rencana-tampilan.md](rencana-tampilan.md)
-- [ ] **4.7** (S) Installer
+- [ ] **4.7** (S) Installer. Sudah dibuat dan diuji di laptop ini, sisa uji di laptop baru
 - [ ] **4.8** (K) Pembaruan aplikasi
 
 ### Tahap 5: final
@@ -533,9 +533,17 @@ public static bool SetupService.Needed(AppConfig config); // true jika disk VM b
 - Pembuatan paket gagal jika isinya memuat `*.qcow2`, `id_ed25519*`, `known_hosts`, atau `config.json`.
 - Saat dicopot: lepaskan `docker` dari PATH dan hapus shortcut Startup. VM dan proyek dibiarkan.
 
-- [ ] Uji: pasang, jalankan, copot, lalu pasang lagi. Setelan, VM, dan proyek harus tetap ada.
+- [x] Uji: pasang, jalankan, copot, lalu pasang lagi. Setelan, VM, dan proyek harus tetap ada.
 - [ ] Uji hasil unduhan browser di laptop baru (0D).
-- [ ] Commit: `Buat installer tanpa admin`
+- [x] Commit: `Buat installer tanpa admin`
+
+Hasil 27 Desember 2026, di laptop ini dengan nama, folder, dan setelan terpisah:
+
+- `Setup.exe` berukuran 128 MB. Memasang tanpa admin sekitar 18 detik, dan bisa dicopot saat aplikasinya terbuka.
+- QEMU dipangkas dari 1,2 GB menjadi 114 file. `installer/qemu.sha256` dibuat dari `qemu-w64-setup-20261218.exe`, yang hash-nya cocok dengan situs resminya. `SDL3.dll` tidak terlihat di daftar impor tetapi wajib ada, jadi `-Pack` mencoba menjalankan QEMU di dalam paket.
+- Penyiapan dari disk kosong sampai `docker compose up -d` memakai QEMU hasil pangkasan itu berhasil dalam 12 menit, termasuk dua kali mati paksa dan satu kali batal. Image Ubuntu diambil dari cache.
+- Pencopotan hanya melepas `docker` dan shortcut Startup yang memakai aplikasi itu. Salinan VM Control lain di laptop yang sama tidak terganggu.
+- Installer belum bertanda tangan digital, jadi Windows bisa menampilkan peringatan saat pertama kali dibuka.
 
 ### Task 4.8: Pembaruan aplikasi
 

@@ -39,7 +39,7 @@ Pesan `[VM Control]` di terminal memakai bahasa yang sama. Keluaran Docker, log,
 
 VM Control memakai VM Ubuntu yang sudah ada di folder QEMU pada `config.json`.
 
-Penyiapan VM baru secara otomatis (unduh Ubuntu, buat disk dan kunci, pasang Docker) ada di halaman **Siapkan**, yang hanya tampil jika disk VM belum ada atau penyiapannya belum selesai. Selama itu, perintah `docker` di terminal ditolak dengan pesan yang menyebut alasannya. Program QEMU-nya baru dibawa oleh installer (Task 4.7), jadi halaman ini belum bisa dipakai di laptop lain. Disk dan kunci yang sudah ada tidak pernah ditimpa.
+Penyiapan VM baru secara otomatis (unduh Ubuntu, buat disk dan kunci, pasang Docker) ada di halaman **Siapkan**, yang hanya tampil jika disk VM belum ada atau penyiapannya belum selesai. Selama itu, perintah `docker` di terminal ditolak dengan pesan yang menyebut alasannya. Program QEMU-nya dibawa oleh installer, jadi di laptop lain pasang aplikasinya lewat installer. Disk dan kunci yang sudah ada tidak pernah ditimpa.
 
 Rencana dan kemajuannya ada di [docs/peta-jalan.md](docs/peta-jalan.md).
 
@@ -123,6 +123,7 @@ Butuh .NET 10 SDK (versinya dikunci di `global.json`). Tanpa admin, SDK dipasang
 .\build.ps1 -TestUi  # membuka aplikasi dan menekan tombolnya, sekitar 4 menit
 .\build.ps1 -TestLinks  # tombol yang membuka browser dan Remote Desktop
 .\build.ps1 -TestPower  # Matikan, Nyalakan, dan Nyalakan ulang Docker: semua proyek berhenti sekitar 12 menit
+.\build.ps1 -Pack    # membuat installer di artifacts\paket\rilis
 .\build.ps1 -Format  # merapikan kode sesuai .editorconfig
 .\assets\make-icon.ps1  # menggambar ulang logo, lalu jalankan build.ps1
 ```
@@ -136,6 +137,8 @@ Butuh .NET 10 SDK (versinya dikunci di `global.json`). Tanpa admin, SDK dipasang
 | `src/Models/` | Data: pengaturan, proyek, container, status VM |
 | `src/Services/` | Semua yang berhubungan dengan VM, tanpa kode tampilan |
 | `cli/` | `docker.exe`: meneruskan perintah ke VM Control. Disimpan di dalam `VMControl.exe` |
+| `installer/` | Isi installer: daftar file QEMU beserta hash-nya, dan keterangan lisensi |
+| `tests/PackageTests.cs` | Tes pencopotan aplikasi dan isi installer |
 | `tests/Tests.cs` | Tes service, tanpa VM dan ke VM |
 | `tests/LanguageTests.cs` | Kedua bahasa lengkap, dan tidak ada teks yang tertinggal di kode |
 | `tests/ViewModelTests.cs` | Tes isi dan tombol halaman, tanpa jendela |
@@ -165,6 +168,21 @@ Penyiapan VM diuji terpisah, di terminal yang sama setelah menjalankan `.\build.
 ```
 
 Folder `siap` harus belum ada, dan boleh dihapus setelah selesai.
+
+### Membuat installer
+
+`.\build.ps1 -Pack` menghasilkan `VMControlApp-win-Setup.exe` dengan [Velopack](https://velopack.io). Isinya VM Control, QEMU, dan lisensinya. Installer memasang ke `%LOCALAPPDATA%\VMControlApp` tanpa admin. Saat dicopot, `docker` dilepas dari PATH dan shortcut Startup dihapus, sedangkan setelan, VM, dan proyek dibiarkan.
+
+File QEMU diambil dari `%LOCALAPPDATA%\qemu-ubuntu\qemu`. Pakai `-Qemu <folder>` untuk folder lain, misalnya hasil mengekstrak `qemu-w64-setup-20261218.exe` dari [qemu.weilnetz.de](https://qemu.weilnetz.de/w64/2026/) dengan 7-Zip. Hanya file di `installer/qemu.sha256` yang diambil, dan isinya harus sama persis dengan installer resmi itu.
+
+Untuk mencoba installer di laptop yang sudah memakai VM Control, beri nama lain supaya shortcut dan aplikasinya tidak tertimpa:
+
+```powershell
+.\build.ps1 -Pack -PackId VMControlApp.Uji -PackTitle "VM Control Uji"
+.\artifacts\paket\rilis\VMControlApp.Uji-win-Setup.exe --silent --installto C:\Temp\uji-pasang
+```
+
+Buka aplikasi ujinya dengan `--config <file>`, karena tanpa itu ia memakai setelan Anda yang sebenarnya.
 
 | Ingin mengubah | Buka |
 | --- | --- |
@@ -199,6 +217,7 @@ Service utama:
 | `VmReader`, `VmWatcher`, `RecoveryStore` | Mengambil file dari VM, memantau perubahannya, dan menyimpan cadangan |
 | `ProjectFinder`, `DockerCommandLine`, `ComposeEnvironment` | Menerjemahkan folder, argumen, dan variabel perintah docker ke VM |
 | `CliInstaller` | Memasang `docker.exe` dan PATH pengguna |
+| `Removal` | Yang dilepas saat aplikasi dicopot |
 | `SetupService` | Menyiapkan VM baru dari awal sampai Docker siap, bisa dilanjutkan jika terputus |
 | `LaptopCheck`, `ComponentDownload`, `VmIdentity`, `SeedIso` | Langkah penyiapan: memeriksa laptop, mengunduh Ubuntu, membuat kunci, dan membuat ISO booting pertama |
 

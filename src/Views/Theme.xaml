@@ -232,8 +232,10 @@
       </Setter.Value>
     </Setter>
   </Style>
+  <!-- Perataan ditulis di sini: bawaan WPF mencarinya di daftar induk, dan gagal jika barisnya baru saja dilepas. -->
   <Style x:Key="NavItem" TargetType="ListBoxItem">
     <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+    <Setter Property="VerticalContentAlignment" Value="Center"/>
     <Setter Property="FocusVisualStyle" Value="{DynamicResource DefaultControlFocusVisualStyle}"/>
     <Setter Property="Template">
       <Setter.Value>
@@ -257,6 +259,8 @@
     </Setter>
   </Style>
   <Style x:Key="LogItem" TargetType="ListBoxItem">
+    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+    <Setter Property="VerticalContentAlignment" Value="Center"/>
     <Setter Property="AutomationProperties.Name" Value="{Binding Text}"/>
     <Setter Property="Template">
       <Setter.Value>

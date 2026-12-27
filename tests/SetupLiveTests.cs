@@ -14,10 +14,11 @@ using VmControl;
 static partial class Tests
 {
     /// <param name="cache">Folder berisi image Ubuntu yang sudah diunduh. null: diunduh dari internet.</param>
-    static async Task SetupLive(string dir, string cache)
+    /// <param name="qemuFolder">Folder QEMU sumber, misalnya dari isi installer. null: yang dipakai aplikasi terpasang.</param>
+    static async Task SetupLive(string dir, string cache, string qemuFolder)
     {
         const string name = @"Software\VMControl-tes-siap-vm";
-        var source = Path.Combine(AppConfig.Load(AppConfig.DefaultPath()).QemuDir, "qemu");
+        var source = qemuFolder ?? Path.Combine(AppConfig.Load(AppConfig.DefaultPath()).QemuDir, "qemu");
         if (Directory.Exists(dir))
             throw new Exception("Folder uji sudah ada: " + dir);
         var path = Path.Combine(dir, "data", "config.json");

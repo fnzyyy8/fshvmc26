@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Runtime.InteropServices;
 
 namespace VmControl;
 
@@ -20,6 +21,23 @@ public class Autostart
     readonly string link;
     public Autostart(string link) { this.link = link; }
     public Autostart() : this(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Startup), "VM Control.lnk")) { }
+
+    /// <summary>Program yang dibuka shortcut itu. null jika shortcutnya tidak ada atau tidak terbaca.</summary>
+    public string Target
+    {
+        get
+        {
+            if (!Enabled)
+                return null;
+            try
+            {
+                dynamic sh = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
+                string path = sh.CreateShortcut(link).TargetPath;
+                return string.IsNullOrEmpty(path) ? null : path;
+            }
+            catch (COMException) { return null; }
+        }
+    }
 
     public bool Enabled
     {

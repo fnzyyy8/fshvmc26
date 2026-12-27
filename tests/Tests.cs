@@ -58,7 +58,7 @@ static partial class Tests
         else if (a[0] == "penyiapan")
             await Setup();
         else if (a[0] == "siap")
-            await SetupLive(a[1], a.Length > 2 ? a[2] : null);
+            await SetupLive(a[1], a.Length > 2 && a[2] != "-" ? a[2] : null, a.Length > 3 ? a[3] : null);
         else if (a[0] == "vm-baru")
             await NewVm(a[1], a[2]);
         else if (a[0] == "gambar")

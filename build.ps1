@@ -5,8 +5,10 @@
 #   .\build.ps1 -TestUi  membuka aplikasi sungguhan dan menekan tombolnya (sekitar 4 menit)
 #   .\build.ps1 -TestLinks  tombol yang membuka browser dan Remote Desktop
 #   .\build.ps1 -TestPower  Stop, Start, dan Restart VM sungguhan. Semua proyek ikut berhenti sekitar 12 menit!
+#   .\build.ps1 -Pack    membuat installer di artifacts\paket\rilis. Butuh folder QEMU, lihat README.md.
 #   .\build.ps1 -Format  merapikan kode C# sesuai .editorconfig
-param([switch]$Test, [switch]$TestVm, [switch]$TestUi, [switch]$TestLinks, [switch]$TestPower, [switch]$Format)
+param([switch]$Test, [switch]$TestVm, [switch]$TestUi, [switch]$TestLinks, [switch]$TestPower, [switch]$Format,
+    [switch]$Pack, [string]$Qemu = "$env:LOCALAPPDATA\qemu-ubuntu\qemu", [string]$PackId = 'VMControlApp', [string]$PackTitle = 'VM Control')
 $ErrorActionPreference = 'Stop'
 
 # SDK di folder akun (tanpa admin) didahulukan, lalu yang ada di PATH.
@@ -50,6 +52,35 @@ if ($Test -or $TestVm -or $TestUi -or $TestLinks -or $TestPower) {
     $ui = @(); if ($TestUi) { $ui += 'gambar', 'snapshot', 'ui' }; if ($TestLinks) { $ui += 'links' }; if ($TestPower) { $ui += 'power' }
     foreach ($p in $ui) { & $exe $p "$PSScriptRoot\artifacts\ui"; if ($LASTEXITCODE) { $bad = 1 } }
     exit $bad
+}
+
+if ($Pack) {
+    # PackId bukan VMControl: Velopack memasang ke %LOCALAPPDATA%\<PackId> dan menghapus folder itu saat dicopot,
+    # sedangkan %LOCALAPPDATA%\VMControl berisi setelan pengguna.
+    if ($PackId -eq 'VMControl') { throw 'PackId tidak boleh VMControl: setelan pengguna bisa ikut terhapus.' }
+    $out = "$PSScriptRoot\artifacts\paket"
+    if (Test-Path $out) { Remove-Item -Recurse -Force $out }
+    & $dotnet publish "$PSScriptRoot\src\VmControl.csproj" -c Release -r win-x64 --self-contained -v quiet -o "$out\app"
+    if ($LASTEXITCODE) { exit 1 }
+    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\installer\siapkan.ps1" -App "$out\app" -Qemu $Qemu -Daftar "$PSScriptRoot\installer\qemu.sha256" -Ke "$out\isi"
+    if ($LASTEXITCODE) { exit 1 }
+    # DLL yang kurang tidak selalu terlihat dari daftar impornya, jadi dicoba sungguhan.
+    $try = Start-Process "$out\isi\qemu\qemu-system-x86_64.exe" -ArgumentList '--version' -WindowStyle Hidden -PassThru
+    $null = $try.Handle
+    if (-not $try.WaitForExit(30000)) { $try.Kill(); throw 'QEMU di dalam paket tidak bisa berjalan. Periksa installer\qemu.sha256.' }
+    if ($try.ExitCode) { throw "QEMU di dalam paket tidak bisa berjalan (kode $($try.ExitCode)). Periksa installer\qemu.sha256." }
+    $version = ([xml](Get-Content "$PSScriptRoot\src\VmControl.csproj")).SelectSingleNode('//Version').InnerText
+    Push-Location $PSScriptRoot
+    try {
+        & $dotnet tool restore
+        if ($LASTEXITCODE) { exit 1 }
+        $env:DOTNET_ROLL_FORWARD = 'Major' # vpk dibuat untuk .NET yang lebih lama
+        & $dotnet tool run vpk -- pack --packId $PackId --packTitle $PackTitle --packVersion $version --runtime win-x64 --packDir "$out\isi" --mainExe VMControl.exe --icon "$PSScriptRoot\assets\app.ico" --outputDir "$out\rilis" --noPortable
+        if ($LASTEXITCODE) { exit 1 }
+    }
+    finally { Pop-Location; $env:DOTNET_ROLL_FORWARD = $null }
+    Get-ChildItem "$out\rilis" | ForEach-Object { '{0}  {1:N0} MB' -f $_.FullName, ($_.Length / 1MB) }
+    exit 0
 }
 
 & $dotnet publish "$PSScriptRoot\src\VmControl.csproj" -c Release -r win-x64 --self-contained -v quiet -o "$PSScriptRoot\dist"

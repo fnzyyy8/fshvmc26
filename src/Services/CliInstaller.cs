@@ -28,6 +28,9 @@ public class CliInstaller
         () => Assembly.GetExecutingAssembly().GetManifestResourceStream("docker.exe"))
     { }
 
+    /// <summary>Selesai setelah Windows diberi tahu bahwa PATH berubah.</summary>
+    public Task Announced { get; private set; } = Task.CompletedTask;
+
     string UserPath => environment.GetValue("Path", "", RegistryValueOptions.DoNotExpandEnvironmentNames) as string ?? "";
 
     public bool Enabled
@@ -47,7 +50,17 @@ public class CliInstaller
                 environment.SetValue("Path", path, kind);
             else
                 environment.DeleteValue("Path", false);
-            _ = Task.Run(Announce);
+            Announced = Task.Run(Announce);
+        }
+    }
+
+    /// <summary>VM Control yang memasang docker.exe ini. null jika tidak diketahui.</summary>
+    public string Owner
+    {
+        get
+        {
+            var note = Path.Combine(binDir, "app.path");
+            return File.Exists(note) ? File.ReadAllText(note).Trim() : null;
         }
     }
 
