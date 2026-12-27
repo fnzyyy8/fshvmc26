@@ -32,11 +32,11 @@ Menu baru, status Docker di atas, dan halaman yang tetap bisa dibaca saat proses
 
 Halaman **Siapkan** (4.6) selesai di branch `tampilan-dua-bahasa`, terpasang. Penyiapan sungguhan lewat halaman itu diuji di VM terpisah, termasuk VM yang mati paksa dan pembatalan. Program QEMU-nya dibawa oleh installer (4.7).
 
-Jam VM yang tertinggal setelah laptop tidur (di luar daftar task, diminta 27 Desember 2026) dibetulkan di branch `perbaikan-jam-vm`, belum terpasang. Penghitung waktu QEMU kehilangan kelipatan 43 detik selama laptop tidur, dan Ubuntu baru mencocokkannya lewat internet sampai 34 menit kemudian. VM Control sekarang mencocokkannya dengan jam Windows begitu laptop bangun dan sebelum sinkron. Diuji di VM terpisah dengan membekukan QEMU (`Tests.exe jam-vm`), belum dengan laptop yang benar-benar tidur.
+Jam VM yang tertinggal setelah laptop tidur (di luar daftar task, diminta 27 Desember 2026) dibetulkan di branch `perbaikan-jam-vm`, terpasang. Penghitung waktu QEMU kehilangan kelipatan 43 detik selama laptop tidur, dan Ubuntu baru mencocokkannya lewat internet sampai 34 menit kemudian. VM Control sekarang mencocokkannya dengan jam Windows begitu laptop bangun dan sebelum sinkron. Diuji di VM terpisah dengan membekukan QEMU (`Tests.exe jam-vm`), belum dengan laptop yang benar-benar tidur.
 
 Halaman baru memakai gaya di `src/Views/Theme.xaml`.
 
-Yang terpasang di `dist` adalah versi tampilan baru (`a7642b5`), dipasang 27 Desember 2026. Versi sebelumnya (`cc3cfb0`) disimpan di `artifacts/VMControl-tahap-3.exe`. Semua branch masih lokal: belum ada yang digabungkan ke `main` atau di-push, karena repo GitHub-nya belum ada (P3).
+Yang terpasang di `dist` adalah versi dengan perbaikan jam (`92fbe2c`), dipasang 27 Desember 2026. Versi sebelumnya (`a7642b5`) disimpan di `artifacts/VMControl-tampilan-baru.exe`. Semua branch masih lokal: belum ada yang digabungkan ke `main` atau di-push, karena repo GitHub-nya belum ada (P3).
 
 **Menunggu Anda:**
 
@@ -45,7 +45,7 @@ Yang terpasang di `dist` adalah versi tampilan baru (`a7642b5`), dipasang 27 Des
 3. Membuat repo GitHub privat (P3), menggabungkan branch ke `main`, lalu memberikan alamat halaman rilisnya untuk `ReleasesUrl` di `src/VmControl.csproj`.
 4. Menguji installer di laptop baru (0D) sebelum aplikasi dibagikan. Unduh lewat browser, supaya peringatan Windows untuk program tanpa tanda tangan ikut terlihat.
 5. Meminta satu developer yang belum mengenal aplikasi menjalankan satu proyek tanpa bantuan ([rencana-tampilan.md](rencana-tampilan.md), Task 15).
-6. Setelah versi dengan perbaikan jam dipasang: tidurkan laptop beberapa menit, bangunkan, lalu lihat catatan "Jam VM tertinggal" di log aktivitas.
+6. Menguji perbaikan jam: tidurkan laptop beberapa menit, bangunkan, lalu lihat catatan "Jam VM tertinggal" di log aktivitas.
 
 ## 1. Cara mencicil
 
