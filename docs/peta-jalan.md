@@ -47,11 +47,11 @@ Yang terpasang di `dist` adalah versi dengan perbaikan jam (`ef49b04`), dipasang
 
 ## 1. Cara mencicil
 
-5. Kerjakan satu task sampai selesai, baru pindah. Tiap task berakhir dengan aplikasi yang tetap bisa dipakai.
-6. Satu tahap satu branch lokal, dengan satu commit atau lebih untuk tiap task. Branch tahap berikutnya dimulai dari branch sebelumnya, dan digabungkan ke `main` setelah disetujui.
-7. Tulis tesnya dulu, lalu kodenya. Tes tanpa VM: `.\build.ps1 -Test`. Tes dengan VM: `.\build.ps1 -TestVm`. Lulus berarti baris terakhir `SEMUA LULUS`.
-8. Centang task di dokumen ini, dan sertakan perubahannya di commit yang sama.
-9. Untuk melanjutkan bersama Claude di sesi baru, cukup tulis: `Kerjakan Task 5.4 dari docs/peta-jalan.md`.
+1. Kerjakan satu task sampai selesai, baru pindah. Tiap task berakhir dengan aplikasi yang tetap bisa dipakai.
+2. Satu tahap satu branch lokal, dengan satu commit atau lebih untuk tiap task. Branch tahap berikutnya dimulai dari branch sebelumnya, dan digabungkan ke `main` setelah disetujui.
+3. Tulis tesnya dulu, lalu kodenya. Tes tanpa VM: `.\build.ps1 -Test`. Tes dengan VM: `.\build.ps1 -TestVm`. Lulus berarti baris terakhir `SEMUA LULUS`.
+4. Centang task di dokumen ini, dan sertakan perubahannya di commit yang sama.
+5. Untuk melanjutkan bersama Claude di sesi baru, cukup tulis: `Kerjakan Task 5.4 dari docs/peta-jalan.md`.
 
 **Titik berhenti yang aman:** setelah tahap mana pun, hasilnya sudah berguna walaupun tahap berikutnya belum dikerjakan.
 
