@@ -99,6 +99,14 @@ public partial class AppState : ObservableObject
         RaiseRefreshed();
     }
 
+    static bool Missed(VmStatus s) => s.VmRunning && !(s.SshOk && s.DockerOk);
+
+    /// <summary>
+    /// Satu jawaban yang terlambat belum berarti VM atau Docker bermasalah: status baik terakhir tetap ditampilkan.
+    /// Tanpa ini, daftar container yang kosong membuat semua proyek tampak berhenti saat VM sedang sibuk.
+    /// </summary>
+    internal static bool StillGood(VmStatus last, VmStatus now) => Missed(now) && !now.Panic && (now.SshOk ? last.DockerOk : last.SshOk);
+
     /// <param name="watch">true untuk pengecekan berkala, false setelah aksi pengguna.</param>
     /// <param name="quick">true untuk pembaruan yang ditunggu: alamat aplikasi tidak dicek ulang.</param>
     public async Task Refresh(bool watch, bool quick = false)
@@ -121,10 +129,9 @@ public partial class AppState : ObservableObject
                 return;
             if (watch && IsBusy)
                 return; // aksi dimulai di tengah pengecekan
-            // Satu kegagalan koneksi belum berarti VM bermasalah: tampilkan status baik terakhir dulu.
-            misses = s.VmRunning && !s.SshOk ? misses + 1 : 0;
+            misses = Missed(s) ? misses + 1 : 0;
             WasOk = s.VmRunning && (WasOk || s.SshOk);
-            if (!(watch && misses == 1 && Status.SshOk && !s.Panic))
+            if (!(watch && misses == 1 && StillGood(Status, s)))
                 Status = s;
             Loaded = true;
             if (s.Problem != null && s.Problem != lastProblem)

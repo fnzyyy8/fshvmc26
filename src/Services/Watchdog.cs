@@ -7,7 +7,7 @@ namespace VmControl;
 public class Watchdog
 {
     VmStatus prev;
-    int sshFails;
+    int sshFails, dockerFails;
     readonly Dictionary<string, int> urlFails = new Dictionary<string, int>();
     readonly HashSet<string> urlWasOk = new HashSet<string>();
 
@@ -15,7 +15,7 @@ public class Watchdog
     public void Reset(VmStatus s)
     {
         prev = s;
-        sshFails = 0;
+        sshFails = dockerFails = 0;
         urlFails.Clear();
     }
 
@@ -39,10 +39,15 @@ public class Watchdog
             return m; // prev dipertahankan agar container dibandingkan dengan status baik terakhir
         }
         sshFails = 0;
+        if (old != null && old.SshOk && old.DockerOk && !s.DockerOk)
+        {
+            if (timed && ++dockerFails == 2) // sekali bisa hanya karena VM sedang sibuk
+                m.Add(T.DockerSilent);
+            return m;
+        }
+        dockerFails = 0;
         if (old != null && old.SshOk)
         {
-            if (old.DockerOk && !s.DockerOk)
-                m.Add(T.DockerSilent);
             if (old.DockerOk && s.DockerOk)
                 foreach (var o in old.Containers)
                 {

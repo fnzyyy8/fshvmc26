@@ -209,6 +209,9 @@ static partial class Tests
 
     static async Task ReadWhileBusy(AppState app, MainViewModel main)
     {
+        VmStatus vm(bool ssh, bool docker, bool running = true, bool panic = false) => new VmStatus { VmRunning = running, SshOk = ssh, DockerOk = docker, Panic = panic };
+        Ok(AppState.StillGood(vm(true, true), vm(true, false)) && AppState.StillGood(vm(true, true), vm(false, false)), "satu jawaban yang terlambat, dari VM atau Docker, tidak mengosongkan daftar");
+        Ok(!AppState.StillGood(vm(true, false), vm(true, false)) && !AppState.StillGood(vm(false, false), vm(false, false)) && !AppState.StillGood(vm(true, true), vm(false, false, panic: true)) && !AppState.StillGood(vm(true, true), vm(false, false, false)), "masalah yang nyata tetap langsung tampil");
         var status = S(In("toko", "toko-web", "running"), In("toko", "toko-db", "exited"), In("buku", "buku-app", "running")); // toko sebagian berjalan, supaya Jalankan tampil
         status.Urls["BUKU"] = false; // supaya tombol Lihat juga ikut diperiksa
         app.ShowStatus(status);
