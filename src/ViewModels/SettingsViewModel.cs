@@ -29,6 +29,7 @@ public partial class SettingsViewModel : PageViewModel
     {
         this.autostart = autostart;
         this.cli = cli;
+        Update = new UpdateNotice(app);
         app.Refreshed += RefreshTexts;
         LockWhileBusy(SaveCapacityCommand, SaveAdvancedCommand, CreateSnapshotCommand, RestoreSnapshotCommand, DeleteSnapshotCommand);
     }
@@ -79,6 +80,7 @@ public partial class SettingsViewModel : PageViewModel
     public string VersionText => T.InstalledVersion(AppRelease.Version);
     /// <summary>null: halaman rilisnya belum ada, jadi hanya versinya yang tampil.</summary>
     [ObservableProperty, NotifyPropertyChangedFor(nameof(CanUpdate))] public partial string ReleasesUrl { get; set; } = AppRelease.PageUrl;
+    public UpdateNotice Update { get; }
     public Action<string> OpenPage { get; init; } = Desktop.OpenUrl;
     public bool CanUpdate => ReleasesUrl != null;
 

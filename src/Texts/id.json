@@ -573,5 +573,13 @@
   "GuideHelpReportTitle": "Masalahnya belum selesai",
   "GuideHelpReport": "Tekan {0} di kiri bawah halaman ini, lalu kirim filenya ke orang yang membantu Anda. Daftar isinya ditampilkan sebelum disimpan, dan VM Control tidak mengirimnya ke mana pun.",
   "StartDockerAtLoginLabel": "Nyalakan Docker saat masuk Windows",
-  "StartDockerAtLoginHint": "Perintah docker pertama tidak perlu menunggu sekitar satu menit. Docker memakai RAM sejak laptop dinyalakan."
+  "StartDockerAtLoginHint": "Perintah docker pertama tidak perlu menunggu sekitar satu menit. Docker memakai RAM sejak laptop dinyalakan.",
+  "BigUpdate": "VM Control {0} sudah tersedia. Versi Anda {1}.",
+  "NewerVersion": "Versi {0} tersedia.",
+  "NewestInstalled": "Ini versi terbaru.",
+  "CheckedAt": "Diperiksa {0}.",
+  "CheckUpdate": "Periksa sekarang",
+  "RemindLater": "Nanti",
+  "UpdateCheckFailed": "Versi terbaru belum bisa diperiksa. {0}",
+  "VersionUnreadable": "Jawabannya bukan nomor versi. Coba lagi nanti, atau pakai jaringan lain."
 }

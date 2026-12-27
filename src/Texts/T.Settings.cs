@@ -44,4 +44,12 @@ public static partial class T
     public static string PageNotOpened(string url, string message) => Lang.Text([url, message]);
     public static string StartDockerAtLoginLabel => Lang.Text();
     public static string StartDockerAtLoginHint => Lang.Text();
+    public static string BigUpdate(string latest, string mine) => Lang.Text([latest, mine]);
+    public static string NewerVersion(string latest) => Lang.Text([latest]);
+    public static string NewestInstalled => Lang.Text();
+    public static string CheckedAt(string time) => Lang.Text([time]);
+    public static string CheckUpdate => Lang.Text();
+    public static string RemindLater => Lang.Text();
+    public static string UpdateCheckFailed(string reason) => Lang.Text([reason]);
+    public static string VersionUnreadable => Lang.Text();
 }

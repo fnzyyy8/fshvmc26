@@ -295,6 +295,7 @@ public partial class MainViewModel : ObservableObject
         UpdateCommand();
         Poll();
         App.Every(1000, Pump);
+        App.Every(60000, () => _ = Settings.Update.Tick());
     }
 
     /// <summary>Aplikasi bisa baru saja diperbarui atau dipindah, sedangkan docker.exe masih yang lama.</summary>

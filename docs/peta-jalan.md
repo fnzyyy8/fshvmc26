@@ -189,7 +189,7 @@ Task 1.1 sampai 1.9 sama dengan Task 1 sampai 9 di rencana tahap 1.
 - [x] **5.4** (K) Laporan diagnosa
 - [ ] **5.5** (K) Siap sejak laptop dinyalakan
 - [ ] **5.6** (S) Pengujian akhir
-- [ ] **5.8** (S) Pengingat versi besar, dikerjakan sebelum 5.7: lihat [rencana-pembaruan.md](rencana-pembaruan.md)
+- [ ] **5.8** (S) Pengingat versi besar. Sudah dibuat, sisa uji dengan rilis sungguhan: lihat [rencana-pembaruan.md](rencana-pembaruan.md)
 - [ ] **5.9** (B) Jumlah proyek, port otomatis, dan koneksi proyek, menunggu persetujuan: lihat [rencana-proyek-dan-port.md](rencana-proyek-dan-port.md)
 - [ ] **5.7** (K) Rilis 3.0.0
 
@@ -654,7 +654,8 @@ Di laptop baru, dengan akun yang diterima developer:
 Dikerjakan sebelum 5.7, supaya pengguna 3.0.0 sudah bisa diingatkan. Rinciannya di [rencana-pembaruan.md](rencana-pembaruan.md).
 
 - [x] Pilih tempat `versi.json`: satu repo publik.
-- [ ] Kerjakan Task 1 sampai 4 di rencana itu.
+- [x] Kerjakan Task 1 sampai 4 di rencana itu.
+- [ ] Pasang versi uji 2.9.0 dengan nama lain setelah 3.0.0 terbit, lalu pastikan pengingatnya muncul.
 
 ### Task 5.7: Rilis 3.0.0
 

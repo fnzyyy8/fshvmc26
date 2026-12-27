@@ -83,7 +83,8 @@ static partial class Tests
             var r = await Script("catatan.ps1", "-Versi 3.0.0 -Setup \"" + setup + "\" -Ke \"" + to + "\"");
             var hash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(setup))).ToLowerInvariant();
             var files = Directory.Exists(to) ? Directory.GetFiles(to).Select(Path.GetFileName).OrderBy(f => f, StringComparer.Ordinal).ToArray() : Array.Empty<string>();
-            Ok(files.SequenceEqual(new[] { "catatan.md", "vmc-3.0.0-setup.exe", "vmc-3.0.0-setup.exe.sha256" }), "file rilis: " + string.Join(", ", files) + " " + r.Message);
+            Ok(files.SequenceEqual(new[] { "catatan.md", "versi.json", "vmc-3.0.0-setup.exe", "vmc-3.0.0-setup.exe.sha256" }), "file rilis: " + string.Join(", ", files) + " " + r.Message);
+            Ok(ReleaseCheck.Parse(File.ReadAllText(Path.Combine(to, "versi.json"))) == new Version(3, 0, 0), "versi.json di rilis terbaca oleh aplikasi");
             Ok(File.ReadAllText(Path.Combine(to, "vmc-3.0.0-setup.exe.sha256")) == hash + "  vmc-3.0.0-setup.exe\n" && File.ReadAllText(Path.Combine(to, "catatan.md")).Contains("`" + hash + "`"), "hash di catatan rilis sama dengan installernya");
         }
         finally { Directory.Delete(root, true); }

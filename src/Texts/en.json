@@ -573,5 +573,13 @@
   "GuideHelpReportTitle": "The problem isn't solved",
   "GuideHelpReport": "Press {0} at the bottom left of this page, then send the file to the person helping you. Its contents are listed before it's saved, and VM Control doesn't send it anywhere.",
   "StartDockerAtLoginLabel": "Turn on Docker when I sign in to Windows",
-  "StartDockerAtLoginHint": "The first docker command doesn't have to wait about a minute. Docker uses RAM from the moment you sign in."
+  "StartDockerAtLoginHint": "The first docker command doesn't have to wait about a minute. Docker uses RAM from the moment you sign in.",
+  "BigUpdate": "VM Control {0} is available. You have {1}.",
+  "NewerVersion": "Version {0} is available.",
+  "NewestInstalled": "This is the latest version.",
+  "CheckedAt": "Checked {0}.",
+  "CheckUpdate": "Check now",
+  "RemindLater": "Later",
+  "UpdateCheckFailed": "Couldn't check for the latest version. {0}",
+  "VersionUnreadable": "The answer isn't a version number. Try again later, or use another network."
 }

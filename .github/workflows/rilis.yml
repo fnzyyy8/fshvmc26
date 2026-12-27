@@ -89,5 +89,5 @@ jobs:
         run: |
           .\installer\catatan.ps1 -Versi $env:VERSI -Setup artifacts\paket\rilis\VMControlApp-win-Setup.exe -Ke artifacts\rilis
           $nama = "vmc-$env:VERSI"
-          gh release create $nama "artifacts\rilis\$nama-setup.exe" "artifacts\rilis\$nama-setup.exe.sha256" --title $nama --target $env:GITHUB_SHA --notes-file artifacts\rilis\catatan.md --generate-notes --latest
+          gh release create $nama "artifacts\rilis\$nama-setup.exe" "artifacts\rilis\$nama-setup.exe.sha256" artifacts\rilis\versi.json --title $nama --target $env:GITHUB_SHA --notes-file artifacts\rilis\catatan.md --generate-notes --latest
           if ($LASTEXITCODE) { exit 1 }

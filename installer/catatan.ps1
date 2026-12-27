@@ -8,6 +8,8 @@ $target = Join-Path (Resolve-Path -LiteralPath $Ke) $file
 Copy-Item -LiteralPath $Setup -Destination $target -Force
 $hash = (Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash.ToLowerInvariant()
 [IO.File]::WriteAllText("$target.sha256", "$hash  $file`n")
+# Dibaca aplikasi di semua laptop untuk mengingatkan versi besar.
+[IO.File]::WriteAllText((Join-Path (Split-Path $target) 'versi.json'), "{`"versi`":`"$Versi`"}`n")
 $text = @"
 ## Memasang atau memperbarui
 

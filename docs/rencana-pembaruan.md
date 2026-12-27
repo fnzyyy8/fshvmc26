@@ -4,7 +4,7 @@
 
 **Tujuan:** VM Control di setiap laptop tahu ada versi baru di GitHub, dan mengingatkan pengguna hanya jika selisihnya besar.
 
-**Status:** rencana, 27 Desember 2026. Belum ada kode yang dibuat.
+**Status:** Task 1 sampai 4 dibuat 27 Desember 2026. Sisa: uji dengan rilis sungguhan, setelah rilis pertama terbit.
 
 **Cara kerja:** alur rilis di GitHub menulis file kecil `versi.json` di setiap rilis. Aplikasi membacanya sekali sehari, membandingkan nomor versinya, lalu menampilkan pengingat jika angka pertamanya naik.
 
@@ -22,7 +22,7 @@
 Pengingatnya:
 
 - **Baris di jendela utama:** "VM Control 4.0.0 sudah tersedia. Versi Anda 3.4.0." dengan tombol **Buka halaman rilis** dan **Nanti**.
-- **Pemberitahuan Windows:** satu kali untuk tiap versi, mengikuti setelan **Beri tahu kalau ada masalah**.
+- **Pemberitahuan Windows:** satu kali untuk tiap versi besar, mengikuti setelan **Beri tahu kalau ada masalah**.
 - **Nanti** menyembunyikan barisnya selama 7 hari.
 - Tidak ada pesan di terminal, supaya keluaran `docker` tidak berubah.
 - Tidak ada yang dipasang otomatis. Pengguna tetap menjalankan installernya sendiri.
@@ -58,9 +58,9 @@ Masing-masing punya tes di Task 2 atau 3:
 
 Isi filenya: `{"versi":"4.0.0"}`. Alamat tetapnya: `<halaman rilis>/latest/download/versi.json`. Alamat ini tidak memakai API GitHub, jadi tidak terkena batas jumlah permintaan per alamat IP.
 
-- [ ] Tes: `catatan.ps1 -Versi 4.0.0` menghasilkan `versi.json` yang berisi tepat `4.0.0`.
-- [ ] Unggah file itu bersama installer.
-- [ ] Commit: `Terbitkan nomor versi bersama rilis`
+- [x] Tes: `catatan.ps1 -Versi 4.0.0` menghasilkan `versi.json` yang berisi tepat `4.0.0`.
+- [x] Unggah file itu bersama installer.
+- [x] Commit: `Terbitkan nomor versi bersama rilis`
 
 ## Task 2: membaca dan membandingkan versi
 
@@ -70,8 +70,8 @@ Isi filenya: `{"versi":"4.0.0"}`. Alamat tetapnya: `<halaman rilis>/latest/downl
 - `static bool IsBig(Version mine, Version latest)` bernilai `latest.Major > mine.Major`.
 - `Task<Version> Latest(CancellationToken ct)` hanya memakai https, memakai proxy Windows, menunggu paling lama 15 detik, dan membaca paling banyak 4 KB.
 
-- [ ] Tes: seluruh tabel di atas, ditambah halaman HTML, isi kosong, isi lebih dari 4 KB, balasan 404, dan server yang diam.
-- [ ] Commit: `Baca versi terbaru dari halaman rilis`
+- [x] Tes: seluruh tabel di atas, ditambah halaman HTML, isi kosong, isi lebih dari 4 KB, balasan 404, dan server yang diam.
+- [x] Commit: `Baca versi terbaru dari halaman rilis`
 
 ## Task 3: jadwal dan pengingat
 
@@ -81,18 +81,18 @@ Isi filenya: `{"versi":"4.0.0"}`. Alamat tetapnya: `<halaman rilis>/latest/downl
 - Keadaannya disimpan di `pembaruan.json` di sebelah `config.json`: `Notified` (versi yang sudah diberitahukan) dan `Later` (versi dan waktu tombol **Nanti** ditekan). `config.json` tidak berubah.
 - Waktu **Nanti** yang berada di masa depan diabaikan.
 
-- [ ] Tes dengan jam dan server tiruan: kelima kejadian di atas, dan pemberitahuan hanya sekali per versi.
-- [ ] Tes: tanpa `ReleasesUrl`, tidak ada permintaan yang dikirim.
-- [ ] Tes gambar: baris pengingat dalam dua bahasa, terang dan gelap, tanpa teks terpotong.
-- [ ] Commit: `Ingatkan saat ada versi besar`
+- [x] Tes dengan jam dan server tiruan: kelima kejadian di atas, dan pemberitahuan hanya sekali per versi.
+- [x] Tes: tanpa `ReleasesUrl`, tidak ada permintaan yang dikirim.
+- [x] Tes gambar: baris pengingat dalam dua bahasa, terang dan gelap, tanpa teks terpotong.
+- [x] Commit: `Ingatkan saat ada versi besar`, menjadi satu commit untuk Task 1 sampai 4
 
 ## Task 4: Setelan dan dokumen
 
 **File:** ubah `src/ViewModels/SettingsViewModel.cs`, `src/Views/SettingsPage.xaml`, `README.md`, `docs/peta-jalan.md`
 
-- [ ] Bagian **Pembaruan** menulis versi terbaru dan kapan terakhir diperiksa, dengan tombol **Periksa sekarang**.
+- [x] Bagian **Pembaruan** menulis versi terbaru dan kapan terakhir diperiksa, dengan tombol **Periksa sekarang**.
 - [ ] Uji sungguhan: pasang versi uji 2.9.0 dengan nama lain, terbitkan 3.0.0, lalu pastikan pengingatnya muncul.
-- [ ] Commit: `Tampilkan versi terbaru di Setelan`
+- [x] Commit: `Tampilkan versi terbaru di Setelan`
 
 ## Belum termasuk
 

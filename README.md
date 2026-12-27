@@ -185,7 +185,7 @@ GitHub lalu memeriksa nomornya, menjalankan tes, mengunduh QEMU, membuat install
 
 Installer yang dibuat sendiri dengan `-Pack` memakai `Version` dan `ReleasesUrl` dari `src/VmControl.csproj`. Selama `ReleasesUrl` kosong, tombol **Buka halaman rilis** di Setelan tidak tampil.
 
-Pengguna menekan **Setelan** > **Buka halaman rilis**, mengunduh installernya, menjalankannya, lalu menekan **Update**. Aplikasi belum memeriksa versi baru sendiri. Rencananya ada di [docs/rencana-pembaruan.md](docs/rencana-pembaruan.md).
+Pengguna menekan **Setelan** > **Buka halaman rilis**, mengunduh installernya, menjalankannya, lalu menekan **Update**. Aplikasi memeriksa versi terbaru di GitHub sekali sehari, tanpa login dan tanpa mengirim data laptop. Pengingat hanya muncul jika angka pertama versinya naik, misalnya 3.4.0 ke 4.0.0. Pembaruan kecil cukup tertulis di Setelan.
 
 Untuk mencoba installer di laptop yang sudah memakai VM Control, beri nama lain supaya shortcut dan aplikasinya tidak tertimpa:
 

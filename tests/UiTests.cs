@@ -243,6 +243,19 @@ static partial class Tests
                                 ProjectMenus(main, body, idle, Path.Combine(dir, theme));
                         }
                     }
+                    main.Settings.Update.Read = _ => System.Threading.Tasks.Task.FromResult(new Version(9, 0, 0));
+                    main.Settings.Update.CheckNow().GetAwaiter().GetResult();
+                    main.SelectedPage = Page.Settings;
+                    idle();
+                    draw("pengingat.png", body, 980);
+                    var row = (FrameworkElement)window.FindName("UpdateRow");
+                    bool seen = row.Visibility == Visibility.Visible;
+                    main.Settings.Update.LaterCommand.Execute(null);
+                    idle();
+                    if (!seen || row.Visibility == Visibility.Visible)
+                        Ok(false, theme + "baris pengingat mengikuti tombol Nanti");
+                    File.Delete(Path.Combine(dir, "pembaruan.json"));
+                    main.Settings.Update.Forget();
                     main.SelectedPage = Page.Guide;
                     foreach (var section in main.Guide.Sections.ToList())
                     {

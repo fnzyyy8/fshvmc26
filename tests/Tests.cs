@@ -41,11 +41,14 @@ static partial class Tests
             FreshSuite();
             await MessageSuite();
             await ReportSuite();
+            await ReleaseSuite();
         }
         else if (a[0] == "kosong")
             FreshSuite();
         else if (a[0] == "pesan")
             await MessageSuite();
+        else if (a[0] == "versi")
+            await ReleaseSuite();
         else if (a[0] == "laporan")
             await ReportSuite();
         else if (a[0] == "jam")

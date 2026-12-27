@@ -193,7 +193,7 @@ static partial class Tests
     }
 
     /// <summary>Yang boleh dipakai selama pekerjaan berjalan: tidak ada yang mengubah VM, Docker, file, atau setelan.</summary>
-    static readonly string[] AlwaysAllowed = { "MakeReport", "OpenLink", "Toggle", "Copy", "LoadLog", "OpenRecovery", "Terminal", "RootTerminal", "OpenShell", "Portainer", "RemoteDesktop", "Cancel", "ToggleDetails", "ToggleAdvanced", "DismissFailure", "TogglePortProblems", "CopyStart", "Learn", "OpenReleases" };
+    static readonly string[] AlwaysAllowed = { "MakeReport", "CheckNow", "Later", "OpenLink", "Toggle", "Copy", "LoadLog", "OpenRecovery", "Terminal", "RootTerminal", "OpenShell", "Portainer", "RemoteDesktop", "Cancel", "ToggleDetails", "ToggleAdvanced", "DismissFailure", "TogglePortProblems", "CopyStart", "Learn", "OpenReleases" };
 
     static List<(string Name, IRelayCommand Command)> AllCommands(params object[] owners) =>
         owners.SelectMany(o => o.GetType().GetProperties().Where(p => typeof(IRelayCommand).IsAssignableFrom(p.PropertyType))
@@ -215,7 +215,7 @@ static partial class Tests
         app.WindowVisible = true;
         main.SelectedPage = Page.Projects;
         main.System.Selected = new ServiceRow { Name = "cron" }; // tombol layanan menunggu pilihan
-        var all = AllCommands(app, main, main.Projects, main.Projects.Log, main.Settings, main.Vm, main.Console, main.System, main.Guide);
+        var all = AllCommands(app, main, main.Projects, main.Projects.Log, main.Settings, main.Settings.Update, main.Vm, main.Console, main.System, main.Guide);
         bool allowed(string name) => AlwaysAllowed.Contains(name.Split('.')[1]);
         List<string> usable()
         {

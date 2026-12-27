@@ -52,8 +52,12 @@
           <TextBlock Style="{DynamicResource H}" Text="{v:Text Updates}"/>
           <TextBlock Text="{Binding VersionText}"/>
           <StackPanel Visibility="{Binding CanUpdate, Converter={StaticResource Show}}">
+            <TextBlock Text="{Binding Update.Summary}" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="{Binding Update.Summary, Converter={StaticResource ShowText}}"/>
             <TextBlock Style="{DynamicResource Hint}" Margin="0,8,0,0" Text="{v:Text UpdateHint}"/>
-            <ui:Button Command="{Binding OpenReleasesCommand}" HorizontalAlignment="Left" Margin="0,8,0,0" Content="{v:Text OpenReleases}"/>
+            <WrapPanel Margin="0,8,0,0">
+              <ui:Button Command="{Binding OpenReleasesCommand}" Content="{v:Text OpenReleases}"/>
+              <ui:Button Command="{Binding Update.CheckNowCommand}" Content="{v:Text CheckUpdate}"/>
+            </WrapPanel>
           </StackPanel>
         </StackPanel>
       </Border>
