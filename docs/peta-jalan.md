@@ -22,7 +22,7 @@ Status per 27 Desember 2026:
 | 2 | Selesai dan terpasang. Sisa: uji manual tampilan port (2.5) | `tahap-2-port-otomatis` |
 | 3 | Selesai dan terpasang, bawaannya mati. Sisa: masa percobaan di proyek nyata (3.8) | `tahap-3-sinkron-dua-arah` |
 | 4 | Task 4.1 sampai 4.6 selesai dan terpasang. [Rencana tampilan](rencana-tampilan.md) juga selesai, kecuali uji dengan orang. Installer (4.7) sudah dibuat, tinggal diuji di laptop baru (0D). Pembaruan aplikasi (4.8) juga sudah dibuat. Berikutnya Tahap 5 | `tahap-4-installer` |
-| 5 | Task 5.1, 5.3, 5.4, 5.5, 5.8, 5.9, dan 5.10 selesai, belum terpasang. 5.6 lulus sejauh yang bisa diuji di laptop ini. 5.7 siap, menunggu izin terbit | `tahap-5-proyek-dan-port` |
+| 5 | Task 5.1, 5.3, 5.4, 5.5, 5.8, 5.9, dan 5.10 selesai dan terpasang. 5.6 lulus sejauh yang bisa diuji di laptop ini. 5.7 siap, menunggu izin terbit | `tahap-5-proyek-dan-port` |
 
 Tampilan baru dengan WPF UI (di luar daftar task, diminta 26 Desember 2026) selesai di branch `tampilan-wpf-ui`, terpasang. Semua tombol sudah diuji, kecuali Start, Stop, dan Restart VM karena itu mematikan VM yang dipakai.
 
@@ -36,7 +36,7 @@ Jam VM yang tertinggal setelah laptop tidur (di luar daftar task, diminta 27 Des
 
 Halaman baru memakai gaya di `src/Views/Theme.xaml`.
 
-Yang terpasang di `dist` adalah versi dengan perbaikan jam (`ef49b04`), dipasang 27 Desember 2026. Versi sebelumnya (`f1dbd35`) disimpan di `artifacts/VMControl-tampilan-baru.exe`. Pekerjaan sampai Task 5.3 sudah ada di `main` di <https://github.com/fnzyyy8/fshvmc26>. Task 5.4 sampai 5.10 masih di branch lokal `tahap-5-proyek-dan-port`, yang sudah memuat `tahap-5-akhir`.
+Yang terpasang di `dist` adalah versi 3.0.0 (`d54795d`), dipasang 27 Desember 2026 dari branch lokal, belum dirilis. Versi sebelumnya (`ef49b04`) disimpan di `artifacts/VMControl-jam-vm.exe`, dan setelannya di `artifacts/config-sebelum-3.0.0.json`. Pekerjaan sampai Task 5.3 sudah ada di `main` di <https://github.com/fnzyyy8/fshvmc26>. Task 5.4 sampai 5.10 masih di branch lokal `tahap-5-proyek-dan-port`, yang sudah memuat `tahap-5-akhir`.
 
 **Menunggu Anda:**
 
