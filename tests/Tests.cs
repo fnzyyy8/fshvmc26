@@ -38,7 +38,10 @@ static partial class Tests
             await WebPorts();
             await Setup();
             await ClockSuite();
+            FreshSuite();
         }
+        else if (a[0] == "kosong")
+            FreshSuite();
         else if (a[0] == "jam")
             await ClockSuite();
         else if (a[0] == "kerangka")
@@ -198,6 +201,7 @@ static partial class Tests
         Directory.CreateDirectory(Path.Combine(src, "node_modules"));
         var cfg = AppConfig.Load(Path.Combine(root, "data", "config.json"));
         cfg.DockerTunnel = false;
+        cfg.Extras = AppConfig.Load(AppConfig.DefaultPath()).Extras; // VM yang diuji adalah VM pengguna
         var name = "vmc-test-" + Guid.NewGuid().ToString("N").Substring(0, 8);
         var p = new ProjectConfig { Name = "Uji", WindowsDir = src, VmDir = "/home/dev/" + name, Ports = "18765" };
         cfg.Projects.Add(p);

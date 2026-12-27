@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
+using System.Text;
 using System.Threading.Tasks;
 using Microsoft.Win32;
 using VmControl;
@@ -94,6 +95,18 @@ static partial class Tests
                 File.Delete(f);
             }
             Ok(seen.Count == 7, "file pribadi menggagalkan pembuatan paket: " + string.Join(", ", seen));
+
+            var profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            var leaked = new List<string>();
+            foreach (var encoding in new[] { Encoding.Latin1, Encoding.Unicode })
+            {
+                File.WriteAllBytes(Path.Combine(app, "VMControl.exe"), new byte[] { 0, 255, 7 }.Concat(encoding.GetBytes(profile.ToLowerInvariant() + @"\kode\x.pdb")).ToArray());
+                r = await pack();
+                if (!r.Ok && r.Message.Contains("VMControl.exe"))
+                    leaked.Add(encoding.WebName);
+            }
+            Ok(leaked.Count == 2, "path folder akun di dalam program menggagalkan pembuatan paket: " + string.Join(", ", leaked));
+            File.WriteAllText(Path.Combine(app, "VMControl.exe"), "aplikasi");
 
             File.WriteAllText(Path.Combine(qemu, "share", "bios.bin"), "diubah");
             r = await pack();

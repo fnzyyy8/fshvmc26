@@ -25,3 +25,13 @@ Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'LISENSI-QEMU.txt') -Destination
 $private = '*.qcow2', 'id_ed25519*', 'known_hosts*', 'config.json*', '.env*'
 $found = @(Get-ChildItem -LiteralPath $Ke -Recurse -Force -File | Where-Object { $n = $_.Name; $private | Where-Object { $n -like $_ } })
 if ($found) { Stop-Pack ('File pribadi tidak boleh ikut ke installer: ' + (($found | ForEach-Object { $_.Name }) -join ', ')) }
+
+# Path folder akun yang membangun bisa tertanam di program lewat informasi debug.
+foreach ($file in Get-ChildItem -LiteralPath $App -Recurse -Force -File) {
+    $text = [Text.Encoding]::GetEncoding(28591).GetString([IO.File]::ReadAllBytes($file.FullName))
+    foreach ($encoding in [Text.Encoding]::GetEncoding(28591), [Text.Encoding]::Unicode) {
+        # Teks UTF-16 bisa mulai di posisi ganjil, jadi yang dicari adalah bytenya.
+        $path = [Text.Encoding]::GetEncoding(28591).GetString($encoding.GetBytes($env:USERPROFILE))
+        if ($text.IndexOf($path, [StringComparison]::OrdinalIgnoreCase) -ge 0) { Stop-Pack "Path folder akun tertanam di dalam $($file.Name)" }
+    }
+}

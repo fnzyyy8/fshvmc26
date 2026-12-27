@@ -557,5 +557,6 @@
   "OpenReleases": "Open releases page",
   "PageNotOpened": "The page couldn't be opened. {1} Open this address in your browser: {0}",
   "ClockFixed": "The VM clock was {0} behind (hours:minutes:seconds). It now matches the Windows clock.",
-  "ClockNotFixed": "The VM clock is behind and couldn't be corrected: {0}"
+  "ClockNotFixed": "The VM clock is behind and couldn't be corrected: {0}",
+  "PickedTooBroad": "Folder {0} is too broad to be a project. Choose only the project folder."
 }

@@ -34,6 +34,7 @@ public class ProjectConfig
     /// <summary>Folder di VM belum pernah dipakai proyek ini. Jika ternyata sudah berisi file, tidak ada yang disalin ke sana.</summary>
     public bool NewVmDir { get; set; }
 
+    /// <summary>Nilai untuk isian yang tidak ada di setelan lama. Proyek baru memakai New.</summary>
     public ProjectConfig()
     {
         Name = "";
@@ -46,6 +47,9 @@ public class ProjectConfig
         Exclude = DefaultExclude;
         FirstCopyOnly = "/storage";
     }
+
+    /// <summary>Aturan proyek baru, baik yang ditambahkan sendiri maupun yang dikenali dari terminal.</summary>
+    public static ProjectConfig New() => new ProjectConfig { Exclude = ".git", FirstCopyOnly = "", UseGitIgnore = true, NewVmDir = true };
 
     public const string DefaultExclude = "/vendor, node_modules, .git, .idea, /public/build, /public/hot";
 
@@ -141,6 +145,7 @@ public class AppConfig
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
     };
 
+    /// <summary>Nilai untuk isian yang tidak ada di setelan lama. Aplikasi baru memakai New.</summary>
     public AppConfig()
     {
         QemuDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "qemu-ubuntu");
@@ -154,6 +159,9 @@ public class AppConfig
         Language = "id";
         Projects = new List<ProjectConfig>();
     }
+
+    /// <summary>Setelan aplikasi yang baru dipasang: tanpa port Docker yang terbuka tanpa password, dan tanpa layanan tambahan di VM.</summary>
+    static AppConfig New() => new AppConfig { DockerTunnel = false, Extras = false };
 
     public static string DefaultPath() => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VMControl", "config.json");
 
@@ -169,7 +177,7 @@ public class AppConfig
                 c.Projects = new List<ProjectConfig>();
         }
         else
-            c = new AppConfig();
+            c = New();
         c.FilePath = path;
         Directory.CreateDirectory(c.DataDir);
         return c;

@@ -45,7 +45,7 @@ Rencana dan kemajuannya ada di [docs/peta-jalan.md](docs/peta-jalan.md).
 
 ## Menambah proyek
 
-1. Di halaman Proyek, tekan **Tambah** lalu pilih foldernya. Proyek harus punya file Docker Compose.
+1. Di halaman Proyek, tekan **Tambah** lalu pilih foldernya. Proyek harus punya file Docker Compose. Drive, folder akun, dan folder seperti Documents ditolak, supaya isinya tidak ikut disalin ke VM.
 2. Tekan **Jalankan**. Port di bagian `ports:` file Compose dibuka otomatis di `localhost`, tanpa diisi manual. Port hanya bisa diakses dari laptop ini, selama VM Control berjalan (boleh tersembunyi di system tray).
 3. Tiap proyek harus memakai port yang berbeda jika dijalankan bersamaan.
 
@@ -85,7 +85,7 @@ Yang belum bisa:
 - Saat membandingkan semua file, file yang lebih baru di VM tidak ditimpa, kecuali lewat **Ganti file di VM dengan versi Windows** di menu **⋯** proyek.
 - File yang Anda simpan di Windows saat aplikasi berjalan langsung menggantikan versi di VM.
 - File yang dihapus di Windows ikut dihapus di VM. Tanpa pilihan **Lewati folder yang ada di .gitignore**, itu hanya terjadi jika aplikasi sedang berjalan.
-- Dengan pilihan itu, folder yang diabaikan `.gitignore` tidak disalin, sedangkan file seperti `.env` tetap disalin. Pilihan ini menyala untuk proyek yang didaftarkan lewat terminal.
+- Dengan pilihan itu, folder yang diabaikan `.gitignore` tidak disalin, sedangkan file seperti `.env` tetap disalin. Pilihan ini menyala untuk semua proyek baru, baik lewat **Tambah** maupun terminal. Proyek lama tidak berubah.
 
 ### Dua arah (uji coba)
 
@@ -103,7 +103,7 @@ Nyalakan per proyek lewat **⋯** > **Ubah proyek** > **Pengaturan lain**, pilih
 - Nyalakan VM lewat VM Control, bukan `Ubuntu VM.bat`. Penerus port QEMU yang dipakai skrip itu menolak sebagian koneksi bersamaan, sehingga halaman web bisa gagal dimuat.
 - Selama ada proses berjalan, halaman, log, dan terminal tetap bisa dibuka. Yang terkunci hanya tombol yang mengubah sesuatu. **Rincian** di bilah bawah membuka keluarannya, dan **Batal** menghentikannya. Pesan gagal tetap terlihat sampai ditutup atau proses berikutnya dimulai.
 - Tombol X hanya menyembunyikan aplikasi ke system tray. Untuk keluar, klik kanan ikonnya. Docker tetap berjalan.
-- Akses Docker di `127.0.0.1:2375` tidak memakai password: program apa pun di laptop ini bisa memakainya. Matikan di **Setelan** > **Lanjutan** jika tidak perlu.
+- Akses Docker di `127.0.0.1:2375` tidak memakai password: program apa pun di laptop ini bisa memakainya. Di aplikasi yang baru dipasang, akses ini mati. Atur di **Setelan** > **Lanjutan**.
 - Pengaturan dan log ada di `%LOCALAPPDATA%\VMControl`.
 
 ## Mengubah aplikasi

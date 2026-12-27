@@ -118,7 +118,7 @@ static partial class Tests
         r = await slow;
         Ok(r.Code == 255 && !r.TimedOut && r.Err != "" && t0.Elapsed.TotalSeconds < 10, "koneksi putus di tengah perintah dilaporkan, tidak diulang: " + r.Code + " " + r.Message);
         r = await ssh.Run("echo pulih");
-        Ok(r.Out == "pulih\n" && proxy.Connections == 2, "perintah berikutnya tersambung lagi sendiri");
+        Ok(r.Out == "pulih\n" && proxy.Connections == 2, "perintah berikutnya tersambung lagi sendiri: " + r.Code + " " + r.Message + ", koneksi " + proxy.Connections);
 
         t0.Restart();
         r = await ssh.Run("echo awal; sleep 20", 3);

@@ -19,6 +19,7 @@ static partial class Tests
     static AppConfig EmptyLaptop(string dir)
     {
         var c = AppConfig.Load(Path.Combine(dir, "data", "config.json"));
+        c.Extras = true;
         c.SshPort = 1; // tidak pernah menyentuh VM sungguhan
         c.QemuDir = Path.Combine(dir, "vm-baru");
         c.Projects.Clear();

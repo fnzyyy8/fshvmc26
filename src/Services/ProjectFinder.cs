@@ -32,7 +32,8 @@ public static class ProjectFinder
         if (TooBroad(root))
             throw new InvalidOperationException(T.FolderTooBroad(root));
 
-        var project = new ProjectConfig { WindowsDir = root, Exclude = ".git", FirstCopyOnly = "", UseGitIgnore = true, NewVmDir = true };
+        var project = ProjectConfig.New();
+        project.WindowsDir = root;
         Name(config, project, Path.GetFileName(root), taken ?? (_ => false));
         return new ProjectMatch(project, true, ToVm(project, dir));
     }
@@ -92,8 +93,10 @@ public static class ProjectFinder
         return null;
     }
 
-    static bool TooBroad(string root)
+    /// <summary>Drive, folder akun, dan folder sistem: bukan satu proyek, dan menyalinnya bisa membawa data pribadi ke VM.</summary>
+    public static bool TooBroad(string root)
     {
+        root = Clean(root);
         var profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         Func<Environment.SpecialFolder, string> special = Environment.GetFolderPath;
         // Drive, C:\Users, dan profil sendiri: semuanya memuat folder profil atau tidak punya induk.

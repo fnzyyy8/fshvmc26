@@ -162,6 +162,7 @@ static partial class Tests
             config.SshPort = 1; // pekerjaan contoh di bawah tidak boleh menyentuh VM sungguhan
             config.QemuDir = dir;
             FakeDisk(dir);
+            config.Extras = true;
             config.Projects.Clear();
             var p = new ProjectConfig { Name = "Toko", WindowsDir = dir, VmDir = "/home/dev/toko", TwoWay = true };
             config.Projects.Add(p);

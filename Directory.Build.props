@@ -6,6 +6,8 @@
     <!-- Hasil sementara di satu folder: artifacts\ -->
     <UseArtifactsOutput>true</UseArtifactsOutput>
     <ArtifactsPath>$(MSBuildThisFileDirectory)artifacts</ArtifactsPath>
+    <!-- Tanpa ini, path folder dan nama akun yang membangun ikut tertanam di program. Tes memerlukan path aslinya. -->
+    <PathMap Condition="'$(MSBuildProjectName)' != 'Tests'">$(MSBuildThisFileDirectory)=/_/</PathMap>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>
   <ItemGroup>

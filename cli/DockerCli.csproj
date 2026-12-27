@@ -11,6 +11,8 @@
     <PublishSingleFile>true</PublishSingleFile>
     <PublishTrimmed>true</PublishTrimmed>
     <DebugType>none</DebugType>
+    <!-- Tanpa ini, pemangkas menulis path folder pembangun ke pustaka yang dipangkasnya. -->
+    <TrimmerRemoveSymbols>true</TrimmerRemoveSymbols>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="..\src\Services\CliProtocol.cs" Link="CliProtocol.cs" />

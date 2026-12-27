@@ -40,6 +40,7 @@ static partial class Tests
         cfg.SshPort = 1; // tidak pernah menyentuh VM sungguhan
         cfg.QemuDir = root;
         cfg.DockerTunnel = false;
+        cfg.Extras = true;
         var me = Process.GetCurrentProcess().ProcessName;
         var used = new TcpListener(IPAddress.Any, 0);
         used.Start();

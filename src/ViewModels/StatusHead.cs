@@ -9,7 +9,7 @@ public enum DockerState { NotSetUp, SettingUp, Unknown, Off, Starting, Stopping,
 public enum HeadAction { None, TurnOn, Look, Restart }
 
 /// <summary>Status Docker di atas jendela.</summary>
-/// <param name="LookKey">Yang dipilih oleh tombol Lihat, misalnya "p:BUKU". Selain itu null.</param>
+/// <param name="LookKey">Yang dipilih oleh tombol Lihat, misalnya "p:Toko". Selain itu null.</param>
 public record StatusHead(DockerState State, Health Health, string Title, string Detail, HeadAction Action, string LookKey)
 {
     /// <param name="wasOk">VM pernah menjawab sejak dinyalakan, jadi diam berarti terputus, bukan masih booting.</param>

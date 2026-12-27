@@ -19,7 +19,7 @@ public partial class ProjectEditViewModel : ObservableObject
         this.config = config;
         this.original = original;
         this.dialogs = dialogs;
-        var p = original ?? new ProjectConfig();
+        var p = original ?? ProjectConfig.New();
         Title = original == null ? T.AddProject : T.EditProject(original.Name);
         Name = p.Name;
         WindowsDir = p.WindowsDir;
@@ -78,7 +78,7 @@ public partial class ProjectEditViewModel : ObservableObject
         // Isiannya tersembunyi, jadi harus mengikuti folder Windows yang diketik.
         if (original == null && (Trim(VmDir).Length == 0 || VmDir == givenVmDir) && Path.GetFileName(Trim(WindowsDir).TrimEnd('\\', '/')) is { Length: > 0 } folder)
             VmDir = givenVmDir = ProjectFinder.VmDirFor(config.User, folder);
-        var p = original == null ? new ProjectConfig() : original.Clone();
+        var p = original == null ? ProjectConfig.New() : original.Clone();
         p.Name = Trim(Name);
         p.WindowsDir = Trim(WindowsDir);
         p.VmDir = Trim(VmDir).TrimEnd('/');
@@ -94,6 +94,8 @@ public partial class ProjectEditViewModel : ObservableObject
         p.NewVmDir |= original == null || p.VmDir != original.VmDir;
         var others = config.Projects.Where(x => x != original).ToList();
         Error = p.Validate(config.User);
+        if (Error == null && original == null && p.WindowsDir.Length > 0 && ProjectFinder.TooBroad(p.WindowsDir))
+            Error = T.PickedTooBroad(p.WindowsDir);
         if (Error == null && others.Any(x => x.Name.Equals(p.Name, StringComparison.OrdinalIgnoreCase)))
             Error = T.NameTaken;
         if (Error == null && others.Any(x => ProjectFinder.Overlaps(x.VmDir, p.VmDir)))
@@ -101,7 +103,7 @@ public partial class ProjectEditViewModel : ObservableObject
         if (Error != null)
         {
             // Yang salah ada di isian tersembunyi: perlihatkan.
-            ShowMore |= Error != T.NameRequired && Error != T.NameTaken && Error != T.WindowsFolderMissing(p.WindowsDir);
+            ShowMore |= Error != T.NameRequired && Error != T.NameTaken && Error != T.PickedTooBroad(p.WindowsDir) && Error != T.WindowsFolderMissing(p.WindowsDir);
             return;
         }
         Result = p;

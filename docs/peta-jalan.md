@@ -22,7 +22,7 @@ Status per 27 Desember 2026:
 | 2 | Selesai dan terpasang. Sisa: uji manual tampilan port (2.5) | `tahap-2-port-otomatis` |
 | 3 | Selesai dan terpasang, bawaannya mati. Sisa: masa percobaan di proyek nyata (3.8) | `tahap-3-sinkron-dua-arah` |
 | 4 | Task 4.1 sampai 4.6 selesai dan terpasang. [Rencana tampilan](rencana-tampilan.md) juga selesai, kecuali uji dengan orang. Installer (4.7) sudah dibuat, tinggal diuji di laptop baru (0D). Pembaruan aplikasi (4.8) juga sudah dibuat, tombolnya menunggu alamat repo (P3). Berikutnya Tahap 5 | `tahap-4-installer` |
-| 5 | Belum dimulai | |
+| 5 | Task 5.1 selesai, belum terpasang. Berikutnya 5.3 | `tahap-5-final` |
 
 Tampilan baru dengan WPF UI (di luar daftar task, diminta 26 Desember 2026) selesai di branch `tampilan-wpf-ui`, terpasang. Semua tombol sudah diuji, kecuali Start, Stop, dan Restart VM karena itu mematikan VM yang dipakai.
 
@@ -32,7 +32,7 @@ Menu baru, status Docker di atas, dan halaman yang tetap bisa dibaca saat proses
 
 Halaman **Siapkan** (4.6) selesai di branch `tampilan-dua-bahasa`, terpasang. Penyiapan sungguhan lewat halaman itu diuji di VM terpisah, termasuk VM yang mati paksa dan pembatalan. Program QEMU-nya dibawa oleh installer (4.7).
 
-Jam VM yang tertinggal setelah laptop tidur (di luar daftar task, diminta 27 Desember 2026) dibetulkan di branch `perbaikan-jam-vm`, terpasang. Penghitung waktu QEMU kehilangan kelipatan 43 detik selama laptop tidur, dan Ubuntu baru mencocokkannya lewat internet sampai 34 menit kemudian. VM Control sekarang mencocokkannya dengan jam Windows begitu laptop bangun dan sebelum sinkron. Diuji di VM terpisah dengan membekukan QEMU (`Tests.exe jam-vm`), belum dengan laptop yang benar-benar tidur.
+Jam VM yang tertinggal setelah laptop tidur (di luar daftar task, diminta 27 Desember 2026) dibetulkan di branch `perbaikan-jam-vm`, terpasang. Penghitung waktu QEMU kehilangan kelipatan 43 detik selama laptop tidur, dan Ubuntu baru mencocokkannya lewat internet sampai 34 menit kemudian. VM Control sekarang mencocokkannya dengan jam Windows begitu laptop bangun dan sebelum sinkron. Diuji di VM terpisah dengan membekukan QEMU (`Tests.exe jam-vm`), lalu terbukti saat laptop tidur 3 menit pada 27 Desember 2026: jam dibetulkan 1 detik setelah laptop bangun.
 
 Halaman baru memakai gaya di `src/Views/Theme.xaml`.
 
@@ -45,7 +45,6 @@ Yang terpasang di `dist` adalah versi dengan perbaikan jam (`92fbe2c`), dipasang
 3. Membuat repo GitHub privat (P3), menggabungkan branch ke `main`, lalu memberikan alamat halaman rilisnya untuk `ReleasesUrl` di `src/VmControl.csproj`.
 4. Menguji installer di laptop baru (0D) sebelum aplikasi dibagikan. Unduh lewat browser, supaya peringatan Windows untuk program tanpa tanda tangan ikut terlihat.
 5. Meminta satu developer yang belum mengenal aplikasi menjalankan satu proyek tanpa bantuan ([rencana-tampilan.md](rencana-tampilan.md), Task 15).
-6. Menguji perbaikan jam: tidurkan laptop beberapa menit, bangunkan, lalu lihat catatan "Jam VM tertinggal" di log aktivitas.
 
 ## 1. Cara mencicil
 
@@ -53,7 +52,7 @@ Yang terpasang di `dist` adalah versi dengan perbaikan jam (`92fbe2c`), dipasang
 2. Satu tahap satu branch lokal, dengan satu commit atau lebih untuk tiap task. Branch tahap berikutnya dimulai dari branch sebelumnya, dan digabungkan ke `main` setelah disetujui.
 3. Tulis tesnya dulu, lalu kodenya. Tes tanpa VM: `.\build.ps1 -Test`. Tes dengan VM: `.\build.ps1 -TestVm`. Lulus berarti baris terakhir `SEMUA LULUS`.
 4. Centang task di dokumen ini, dan sertakan perubahannya di commit yang sama.
-5. Untuk melanjutkan bersama Claude di sesi baru, cukup tulis: `Kerjakan Task 5.1 dari docs/peta-jalan.md`.
+5. Untuk melanjutkan bersama Claude di sesi baru, cukup tulis: `Kerjakan Task 5.3 dari docs/peta-jalan.md`.
 
 **Titik berhenti yang aman:** setelah tahap mana pun, hasilnya sudah berguna walaupun tahap berikutnya belum dikerjakan.
 
@@ -185,7 +184,7 @@ Task 1.1 sampai 1.9 sama dengan Task 1 sampai 9 di rencana tahap 1.
 
 ### Tahap 5: final
 
-- [ ] **5.1** (K) Aplikasi benar-benar kosong
+- [x] **5.1** (K) Aplikasi benar-benar kosong
 - [ ] **5.2** (S) Halaman Panduan. Sudah dibuat lewat Task 14 di [rencana-tampilan.md](rencana-tampilan.md), tinggal dibaca satu orang yang belum mengenal aplikasi ini
 - [ ] **5.3** (K) Pesan kesalahan
 - [ ] **5.4** (K) Laporan diagnosa
@@ -574,8 +573,13 @@ Installer tidak memeriksa apakah ada pekerjaan yang berjalan, jadi petunjuk di S
 - Proyek yang ditambahkan lewat tombol **Tambah** memakai aturan yang sama dengan pengenalan otomatis.
 - Tombol Portainer dan desktop Ubuntu tersembunyi jika `Extras` mati.
 
-- [ ] Tes: setelan baru sesuai daftar ini; setelan lama terbaca tanpa perubahan.
-- [ ] Commit: `Mulai tanpa setelan khusus`
+- [x] Tes: setelan baru sesuai daftar ini; setelan lama terbaca tanpa perubahan.
+- [x] Commit: `Mulai tanpa setelan khusus`
+
+Yang ditambahkan saat dikerjakan, 27 Desember 2026:
+
+- Tombol **Tambah** menolak folder yang terlalu luas, misalnya `C:\Users`, sama seperti pengenalan otomatis.
+- Nama akun dan path folder pembangun tidak lagi tertanam di program. Pembuatan installer gagal jika path itu ditemukan.
 
 ### Task 5.2: Halaman Panduan
 
