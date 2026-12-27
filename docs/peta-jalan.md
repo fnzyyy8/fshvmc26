@@ -187,7 +187,7 @@ Task 1.1 sampai 1.9 sama dengan Task 1 sampai 9 di rencana tahap 1.
 - [ ] **5.2** (S) Halaman Panduan. Sudah dibuat lewat Task 14 di [rencana-tampilan.md](rencana-tampilan.md), tinggal dibaca satu orang yang belum mengenal aplikasi ini
 - [x] **5.3** (K) Pesan kesalahan
 - [x] **5.4** (K) Laporan diagnosa
-- [ ] **5.5** (K) Siap sejak laptop dinyalakan
+- [x] **5.5** (K) Siap sejak laptop dinyalakan
 - [ ] **5.6** (S) Pengujian akhir
 - [ ] **5.8** (S) Pengingat versi besar. Sudah dibuat, sisa uji dengan rilis sungguhan: lihat [rencana-pembaruan.md](rencana-pembaruan.md)
 - [ ] **5.9** (B) Jumlah proyek, port otomatis, dan koneksi proyek, menunggu persetujuan: lihat [rencana-proyek-dan-port.md](rencana-proyek-dan-port.md)
@@ -630,8 +630,10 @@ Tombolnya **Buat laporan diagnosa** di halaman Panduan, karena halaman itu bisa 
 - Setelan **Nyalakan VM saat masuk Windows**, supaya perintah pertama tidak menunggu booting. Bawaan ditentukan dari waktu booting pada uji 0A.
 - Jumlah CPU dan RAM bawaan memakai hasil uji 0A.
 
-- [ ] Tes: VM menyala di latar, dan perintah `docker` yang diketik saat booting menunggu, bukan gagal.
-- [ ] Commit: `Nyalakan VM saat masuk Windows`
+- [x] Tes: VM menyala di latar, dan perintah `docker` yang diketik saat booting menunggu, bukan gagal.
+- [x] Commit: `Nyalakan Docker saat masuk Windows`
+
+Pilihannya bernama **Nyalakan Docker saat masuk Windows**. Bawaannya menyala untuk pemasangan baru, dan bisa dimatikan di akhir penyiapan. Untuk setelan lama bawaannya mati. Di VM uji terpisah, 27 Desember 2026, perintah yang diketik saat booting menunggu 54 detik lalu berjalan.
 
 ### Task 5.6: Pengujian akhir
 
@@ -659,8 +661,8 @@ Dikerjakan sebelum 5.7, supaya pengguna 3.0.0 sudah bisa diingatkan. Rinciannya 
 
 ### Task 5.7: Rilis 3.0.0
 
-- [ ] Ubah versi menjadi 3.0.0, karena cara memakai aplikasinya berubah dari 2.0.0.
-- [ ] Tulis catatan rilis: isi, batasan, dan cara memperbarui dari versi lama.
+- [x] Ubah versi menjadi 3.0.0, karena cara memakai aplikasinya berubah dari 2.0.0.
+- [x] Tulis catatan rilis: isi, batasan, dan cara memperbarui dari versi lama. Lihat [rilis/3.0.0.md](rilis/3.0.0.md).
 - [ ] Jalankan `-Test`, `-TestVm`, dan `-TestUi`, lalu buat paketnya.
 - [ ] Periksa isi paket sekali lagi, terutama tidak ada kunci atau disk VM Anda.
 - [ ] Terbitkan lewat alur **Rilis** di GitHub (`vmc-3.0.0`), lalu pasang dari sana di satu laptop sebagai pemeriksaan terakhir.
