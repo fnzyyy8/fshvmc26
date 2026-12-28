@@ -57,6 +57,8 @@ Setelah kernel panic atau VM tidak menjawab dengan WHPX, VM Control memakai emul
 
 File compose dan `.env` Anda tidak diubah: penggantinya ditulis di `~/.vmcontrol/port` di VM. Aplikasi yang menulis portnya sendiri, misalnya Vite, `APP_URL`, atau login Google, tidak tahu nomornya berganti. Untuk proyek itu, centang **Selalu pakai port asli** di **Ubah** > **Pengaturan lain**. `docker run -p` tanpa compose tidak dialihkan.
 
+Skrip start sebagian proyek Laravel menjalankan `php artisan migrate`, sehingga migrasi yang belum selesai ditulis ikut berjalan atau membuat container gagal menyala. Centang **Jangan jalankan migrasi Laravel saat container menyala** di **Ubah proyek** > **Pengaturan lain**, lalu **Build ulang**. Migrasi kemudian hanya berjalan lewat `docker compose exec app php artisan migrate`. File proyek tidak diubah; pencegahnya ada di `~/.vmcontrol/migrasi` di VM. Hanya berlaku untuk layanan yang dibangun dari Dockerfile.
+
 **Alamat aplikasi** dan **Port tambahan** ada di **Ubah proyek** > **Pengaturan lain**, dan boleh kosong. Alamat berguna jika halaman pertamanya bukan `/`, atau jika Anda ingin diberi tahu saat aplikasinya tidak bisa dibuka. Hanya port TCP yang dibuka, paling banyak 40 sekaligus.
 
 ## Perintah docker di terminal Windows

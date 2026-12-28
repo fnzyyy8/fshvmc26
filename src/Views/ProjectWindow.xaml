@@ -32,6 +32,7 @@
     <TextBlock TextWrapping="Wrap" Text="{v:Text PortsLabel}"/>
     <TextBox Text="{Binding Ports, UpdateSourceTrigger=PropertyChanged}" Margin="0,3,0,8"/>
     <CheckBox IsChecked="{Binding FixedPorts}" Content="{v:Text AlwaysOwnPorts}" ToolTip="{v:Text AlwaysOwnPortsTip}" Margin="0,0,0,8"/>
+    <CheckBox IsChecked="{Binding SkipMigrate}" Content="{v:Text SkipMigrate}" ToolTip="{v:Text SkipMigrateTip}" Margin="0,0,0,8"/>
     <TextBlock Text="{v:Text ExcludeLabel}"/>
     <TextBox Text="{Binding Exclude, UpdateSourceTrigger=PropertyChanged}" Margin="0,3,0,8"/>
     <TextBlock Text="{v:Text FirstCopyLabel}"/>

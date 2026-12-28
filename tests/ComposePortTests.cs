@@ -32,6 +32,43 @@ static partial class Tests
         Ok(file.Script.Contains("mkdir -p '/home/dev/.vmcontrol/port'") && file.Script.Contains("'it'\\''s'"), "isi file dikutip aman: " + file.Script);
     }
 
+    static void MigrateFiles()
+    {
+        var json = ComposeJson(("web", Port("8000")), ("db", null)).Replace("\"web\":{", "\"web\":{\"build\":{\"context\":\".\"},");
+        Ok(ComposePorts.Built(json).SequenceEqual(["web"]), "hanya layanan dari Dockerfile yang dijaga dari migrasi");
+        var ports = ComposePorts.Override(ComposePorts.Parse(json), new Dictionary<int, int> { [8000] = 8001 });
+        var both = MigrateGuard.AddTo(ports, ["web"], "dev");
+        Ok(both.Split("\"web\":").Length == 2 && both.Contains("ports: !override") && both.Contains("PHP_INI_SCAN_DIR"), "layanan yang sama tidak ditulis dua kali: " + both);
+
+        var c = new AppConfig();
+        var p = new ProjectConfig { Name = "Toko", VmDir = "/home/dev/toko", SkipMigrate = true, FixedPorts = true };
+        c.Projects.Add(p);
+        c.FilePath = Path.Combine(Path.GetTempPath(), "vmcontrol-migrasi-" + Guid.NewGuid().ToString("N") + ".json");
+        try
+        {
+            int reads = 0;
+            var keeper = new PortKeeper(c, null, () => S()) { Read = (script, ct) => { reads++; return Task.FromResult(json); } };
+            var set = new ComposeSet(p.VmDir, ["/home/dev/toko/compose.yaml"], "k", ["compose"], new Dictionary<string, string>());
+            p.PortSets = [new PortSet { Files = set.Files[0], Key = "k", Asked = [8000] }];
+            keeper.Prepare(p, set, _ => { }, default).GetAwaiter().GetResult();
+            keeper.Prepare(p, set, _ => { }, default).GetAwaiter().GetResult();
+            var file = keeper.FileFor(p, set);
+            Ok(reads == 1 && file.Text.Contains("/home/dev/.vmcontrol/migrasi:/opt/vmcontrol:ro") && file.Script.Contains("cegah.php"), "catatan lama dibaca ulang sekali, juga dengan port asli: " + file?.Text);
+            p.SkipMigrate = false;
+            Ok(keeper.FileFor(p, set) == null, "pilihannya dimatikan: tanpa file tambahan");
+            p.SkipMigrate = true;
+            json = ComposeJson(("db", null));
+            var said = new List<string>();
+            keeper.Prepare(p, set with { Key = "baru" }, said.Add, default).GetAwaiter().GetResult();
+            Ok(said.Count == 1 && keeper.FileFor(p, set) == null, "tanpa Dockerfile: dijelaskan, tidak diam-diam gagal");
+        }
+        finally
+        {
+            File.Delete(c.FilePath);
+            File.Delete(c.FilePath + ".bak");
+        }
+    }
+
     static void PortSetting()
     {
         var p = new ProjectConfig { Name = "Gudang", Url = "http://localhost:8000/", Ports = "3307", VmPortMap = new() { [8000] = 8001 }, PortMap = new() { [8001] = 8005 }, PortSets = [new PortSet { Asked = [8000, 5173] }] };

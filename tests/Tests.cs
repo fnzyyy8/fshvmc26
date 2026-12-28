@@ -120,6 +120,7 @@ static partial class Tests
         PortPicking();
         PortShift();
         ComposePortFiles();
+        MigrateFiles();
         PortSetting();
         ComposeLooks();
         Ok(ProjectConfig.IsSafeVmDir("/home/dev/toko-1/api", "dev"), "folder diterima");

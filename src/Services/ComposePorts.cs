@@ -31,6 +31,14 @@ public static class ComposePorts
         return all;
     }
 
+    /// <summary>Layanan yang dibangun dari Dockerfile proyek, bukan image jadi seperti database.</summary>
+    public static List<string> Built(string json)
+    {
+        using var doc = JsonDocument.Parse(json);
+        return doc.RootElement.TryGetProperty("services", out var services) && services.ValueKind == JsonValueKind.Object
+            ? services.EnumerateObject().Where(s => s.Value.TryGetProperty("build", out _)).Select(s => s.Name).ToList() : new List<string>();
+    }
+
     /// <summary>Port yang diminta, tanpa duplikat.</summary>
     public static List<int> Asked(IEnumerable<ComposePort> ports) => ports.Select(p => p.Published).Where(p => p > 0).Distinct().Order().ToList();
 

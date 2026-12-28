@@ -35,6 +35,7 @@ public partial class ProjectEditViewModel : ObservableObject
         TwoWay = p.TwoWay;
         AutoStart = p.AutoStart;
         FixedPorts = p.FixedPorts;
+        SkipMigrate = p.SkipMigrate;
         if (start != null)
             (givenName, givenVmDir) = (Name, VmDir);
     }
@@ -53,6 +54,7 @@ public partial class ProjectEditViewModel : ObservableObject
     [ObservableProperty] public partial bool TwoWay { get; set; }
     [ObservableProperty] public partial bool AutoStart { get; set; }
     [ObservableProperty] public partial bool FixedPorts { get; set; }
+    [ObservableProperty] public partial bool SkipMigrate { get; set; }
     [ObservableProperty] public partial string Error { get; set; }
     /// <summary>Pengaturan lain terbuka.</summary>
     [ObservableProperty] public partial bool ShowMore { get; set; }
@@ -97,6 +99,7 @@ public partial class ProjectEditViewModel : ObservableObject
         p.TwoWay = TwoWay;
         p.AutoStart = AutoStart;
         p.FixedPorts = FixedPorts;
+        p.SkipMigrate = SkipMigrate;
         if (FixedPorts)
         {
             p.PortMap = new();
