@@ -119,6 +119,7 @@ static partial class Tests
         PortConflicts();
         PortPicking();
         PortShift();
+        PickService();
         ComposePortFiles();
         MigrateFiles();
         HostNames();
@@ -360,6 +361,11 @@ static partial class Tests
                 return;
             }
 
+            if (part == "vmc")
+            {
+                await VmcLive(ssh, root, name);
+                return;
+            }
             if (part == "jaga")
             {
                 await StartGuardLive(ssh, root, name);

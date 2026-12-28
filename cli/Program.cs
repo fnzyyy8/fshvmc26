@@ -10,7 +10,7 @@ using System.Threading.Tasks;
 namespace VmControl;
 
 /// <summary>
-/// Perintah docker di terminal Windows. Semua keputusan ada di VM Control; program ini hanya mengirim argumen,
+/// Perintah docker dan vmc di terminal Windows: program yang sama, dibedakan dari nama filenya. Semua keputusan ada di VM Control; program ini hanya mengirim argumen,
 /// menampilkan pesan, dan menjalankan ssh.exe di terminal yang sama.
 /// </summary>
 static class Program
@@ -28,10 +28,24 @@ static class Program
         var custom = Environment.GetEnvironmentVariable("VMCONTROL_CONFIG");
         var config = string.IsNullOrEmpty(custom) ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VMControl", "config.json") : custom;
         Lang.Use(CliText.FromConfig(config));
+        var type = "request";
+        if (Path.GetFileNameWithoutExtension(Environment.ProcessPath).Equals("vmc", StringComparison.OrdinalIgnoreCase))
+        {
+            if (args.Length == 0 || args[0] is "-h" or "--help")
+            {
+                Console.WriteLine(CliText.VmcUsage);
+                return 0;
+            }
+            // "vmc docker ..." sama persis dengan "docker ...". Selain itu dijalankan di container proyek.
+            if (args[0].Equals("docker", StringComparison.OrdinalIgnoreCase))
+                args = args[1..];
+            else
+                type = "exec";
+        }
         try
         {
             using var pipe = await Connect(config, custom);
-            return await Talk(pipe, args);
+            return await Talk(pipe, type, args);
         }
         catch (System.ComponentModel.Win32Exception e)
         {
@@ -49,6 +63,23 @@ static class Program
     {
         Say(text);
         return 1;
+    }
+
+    /// <returns>Nomor pilihannya mulai dari 1, atau 0 jika tidak dijawab.</returns>
+    static int Choose(string text, string[] options)
+    {
+        Say(text);
+        for (int i = 0; i < options.Length; i++)
+            Console.Error.WriteLine("  " + (i + 1) + ". " + options[i]);
+        while (true)
+        {
+            Console.Error.Write("[VM Control] " + CliText.CliNumber(options.Length) + " ");
+            var line = Console.ReadLine();
+            if (string.IsNullOrWhiteSpace(line))
+                return 0;
+            if (int.TryParse(line.Trim(), out int n) && n >= 1 && n <= options.Length)
+                return n;
+        }
     }
 
     static async Task<NamedPipeClientStream> Connect(string config, string custom)
@@ -95,14 +126,14 @@ static class Program
         }
     }
 
-    static async Task<int> Talk(Stream pipe, string[] args)
+    static async Task<int> Talk(Stream pipe, string type, string[] args)
     {
         var env = new Dictionary<string, string>();
         foreach (DictionaryEntry e in Environment.GetEnvironmentVariables())
             env[(string)e.Key] = (string)e.Value;
         await CliProtocol.Write(pipe, new CliMessage
         {
-            Type = "request",
+            Type = type,
             Version = CliProtocol.Version,
             Args = args,
             Cwd = Environment.CurrentDirectory,
@@ -123,6 +154,9 @@ static class Program
                     Console.Error.Write("[VM Control] " + m.Text + " " + CliText.CliYesNo + " ");
                     var answer = (Console.ReadLine() ?? "").Trim().ToLowerInvariant();
                     await CliProtocol.Write(pipe, new CliMessage { Type = "answer", Yes = answer == "y" || answer == "ya" || answer == "yes" }, CancellationToken.None);
+                    break;
+                case "choose":
+                    await CliProtocol.Write(pipe, new CliMessage { Type = "answer", Code = Choose(m.Text, m.Args) }, CancellationToken.None);
                     break;
                 case "run":
                     running = true;

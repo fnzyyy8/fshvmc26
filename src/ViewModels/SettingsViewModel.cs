@@ -41,7 +41,9 @@ public partial class SettingsViewModel : PageViewModel
     [ObservableProperty] public partial bool OpenAtLogin { get; set; }
     /// <summary>Menyalakannya juga menyalakan OpenAtLogin, karena aplikasinya yang menyalakan Docker.</summary>
     [ObservableProperty] public partial bool StartDocker { get; set; }
+    /// <summary>Perintah vmc, dan docker jika PlainDocker dicentang.</summary>
     [ObservableProperty] public partial bool DockerCommand { get; set; }
+    [ObservableProperty] public partial bool PlainDocker { get; set; }
     /// <summary>Berbeda dari pilihan di atasnya: baru berlaku setelah Simpan.</summary>
     [ObservableProperty] public partial bool DockerTunnel { get; set; }
     /// <summary>Lanjutan terbuka.</summary>
@@ -152,6 +154,7 @@ public partial class SettingsViewModel : PageViewModel
         OpenAtLogin = autostart.Enabled;
         StartDocker = OpenAtLogin && app.Config.StartAtLogin;
         DockerCommand = cli.Enabled;
+        PlainDocker = cli.Docker;
         showing = false;
     }
 
@@ -173,6 +176,7 @@ public partial class SettingsViewModel : PageViewModel
         ShowSwitches();
     }
     partial void OnDockerCommandChanged(bool value) => Apply(() => cli.Enabled = value, T.CommandInstallFailed, value ? T.SavedNewTerminal : T.Saved);
+    partial void OnPlainDockerChanged(bool value) => Apply(() => cli.Docker = value, T.CommandInstallFailed);
 
     /// <summary>Menyimpan satu pilihan. Jika gagal, semuanya kembali menampilkan keadaan sebenarnya.</summary>
     void Apply(Action write, Func<string, string> failed, string saved = null)

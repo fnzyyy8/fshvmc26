@@ -13,6 +13,7 @@
           <CheckBox IsChecked="{Binding StartDocker}" IsEnabled="{Binding IsIdle}" Content="{v:Text StartDockerAtLoginLabel}" ToolTip="{v:Text StartDockerAtLoginHint}"/>
           <CheckBox IsChecked="{Binding Notify}" IsEnabled="{Binding IsIdle}" Content="{v:Text NotifyLabel}"/>
           <CheckBox IsChecked="{Binding DockerCommand}" IsEnabled="{Binding IsIdle}" Content="{v:Text DockerCommandLabel}"/>
+          <CheckBox IsChecked="{Binding PlainDocker}" IsEnabled="{Binding IsIdle}" Visibility="{Binding DockerCommand, Converter={StaticResource Show}}" Content="{v:Text PlainDockerLabel}" Margin="24,0,0,0"/>
           <TextBlock Text="{Binding DockerWarning}" Visibility="{Binding DockerWarning, Converter={StaticResource ShowText}}" Foreground="{DynamicResource SystemFillColorCriticalBrush}" TextWrapping="Wrap" Margin="0,2,0,0"/>
         </StackPanel>
       </Border>

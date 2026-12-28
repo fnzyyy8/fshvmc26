@@ -63,10 +63,22 @@ static partial class Tests
             Func<bool> clean = () =>
             {
                 cli.Update();
-                return Directory.GetFiles(bin).Length == 2;
+                return Directory.GetFiles(bin).Length == 3;
             };
             // Windows bisa memegang salinannya lebih dari 5 detik.
             Ok(await Eventually(clean) || await Eventually(clean) || await Eventually(clean), "sisa docker.exe lama dibersihkan: " + string.Join(", ", Directory.GetFiles(bin).Select(Path.GetFileName)));
+
+            var vmc = Path.Combine(bin, "vmc.exe");
+            Ok(cli.Docker && File.ReadAllText(vmc) == "tiga", "vmc.exe dipasang bersama docker.exe");
+            cli.Docker = false;
+            content = Encoding.ASCII.GetBytes("empat");
+            cli.Update();
+            Ok(!cli.Docker && !File.Exists(exe) && File.ReadAllText(vmc) == "empat" && cli.FindOther() == null, "docker dimatikan: tetap mati setelah pembaruan, dan vmc tetap ada");
+            cli.Docker = true;
+            Ok(cli.Docker && File.ReadAllText(exe) == "empat", "docker dinyalakan lagi");
+            File.Delete(vmc);
+            cli.Update();
+            Ok(cli.Docker && File.Exists(vmc), "pembaruan dari versi tanpa vmc: keduanya ada");
 
             var other = Path.Combine(root, "lain");
             Directory.CreateDirectory(other);

@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- docker.exe: program konsol kecil yang meneruskan perintah ke VM Control. Ikut disimpan di dalam VMControl.exe. -->
+  <!-- docker.exe: program konsol kecil yang meneruskan perintah ke VM Control. Ikut disimpan di dalam VMControl.exe, dan dipasang juga dengan nama vmc.exe. -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <AssemblyName>docker</AssemblyName>

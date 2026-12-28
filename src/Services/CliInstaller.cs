@@ -10,7 +10,7 @@ using Windows.Win32.UI.WindowsAndMessaging;
 
 namespace VmControl;
 
-/// <summary>Menaruh docker.exe di folder pengguna dan mendaftarkannya di PATH akun ini. Tidak memerlukan admin.</summary>
+/// <summary>Menaruh vmc.exe dan docker.exe di folder pengguna dan mendaftarkannya di PATH akun ini. Tidak memerlukan admin.</summary>
 public class CliInstaller
 {
     readonly string binDir;
@@ -54,6 +54,24 @@ public class CliInstaller
         }
     }
 
+    string Exe(string name) => Path.Combine(binDir, name + ".exe");
+
+    /// <summary>Perintah docker juga bisa dipakai tanpa vmc. Menyala kecuali dimatikan pengguna.</summary>
+    public bool Docker
+    {
+        // vmc.exe selalu ditulis terakhir, jadi hanya ada tanpa docker.exe jika pengguna memilihnya.
+        get => !File.Exists(Exe("vmc")) || File.Exists(Exe("docker"));
+        set
+        {
+            if (value == Docker)
+                return;
+            if (value)
+                Write(true);
+            else
+                Remove("docker");
+        }
+    }
+
     /// <summary>VM Control yang memasang docker.exe ini. null jika tidak diketahui.</summary>
     public string Owner
     {
@@ -76,10 +94,12 @@ public class CliInstaller
             Write();
     }
 
-    void Write()
+    void Write() => Write(Docker);
+
+    void Write(bool docker)
     {
         Directory.CreateDirectory(binDir);
-        foreach (var old in Directory.GetFiles(binDir, "docker.old*"))
+        foreach (var old in Directory.GetFiles(binDir, "*.old*"))
             try
             {
                 File.Delete(old);
@@ -94,20 +114,30 @@ public class CliInstaller
             s.CopyTo(m);
             content = m.ToArray();
         }
-        var exe = Path.Combine(binDir, "docker.exe");
-        if (!File.Exists(exe) || !File.ReadAllBytes(exe).AsSpan().SequenceEqual(content))
-        {
-            var fresh = Path.Combine(binDir, "docker.baru.exe");
-            File.WriteAllBytes(fresh, content);
-            // Program yang sedang berjalan tidak bisa ditimpa, tetapi bisa diganti namanya.
-            if (File.Exists(exe))
-            {
-                var old = Path.Combine(binDir, "docker.old.exe");
-                File.Move(exe, File.Exists(old) ? Path.Combine(binDir, "docker.old-" + Guid.NewGuid().ToString("N") + ".exe") : old);
-            }
-            File.Move(fresh, exe);
-        }
+        if (docker)
+            Replace("docker", content);
+        Replace("vmc", content);
         File.WriteAllText(Path.Combine(binDir, "app.path"), Environment.ProcessPath);
+    }
+
+    void Replace(string name, byte[] content)
+    {
+        var exe = Exe(name);
+        if (File.Exists(exe) && File.ReadAllBytes(exe).AsSpan().SequenceEqual(content))
+            return;
+        var fresh = Exe(name + ".baru");
+        File.WriteAllBytes(fresh, content);
+        Remove(name);
+        File.Move(fresh, exe);
+    }
+
+    /// <summary>Program yang sedang berjalan tidak bisa ditimpa atau dihapus, tetapi bisa diganti namanya. Sisanya dibersihkan Write.</summary>
+    void Remove(string name)
+    {
+        if (!File.Exists(Exe(name)))
+            return;
+        var old = Exe(name + ".old");
+        File.Move(Exe(name), File.Exists(old) ? Exe(name + ".old-" + Guid.NewGuid().ToString("N")) : old);
     }
 
     /// <summary>Memberi tahu Explorer, supaya terminal yang dibuka berikutnya memakai PATH baru.</summary>
@@ -117,7 +147,7 @@ public class CliInstaller
             PInvoke.SendMessageTimeout(HWND.HWND_BROADCAST, PInvoke.WM_SETTINGCHANGE, default, new LPARAM((nint)name), SEND_MESSAGE_TIMEOUT_FLAGS.SMTO_ABORTIFHUNG, 2000, null);
     }
 
-    /// <summary>docker milik program lain yang akan dijalankan Windows lebih dulu. null jika tidak ada.</summary>
+    /// <summary>docker milik program lain yang akan dijalankan Windows lebih dulu. null jika tidak ada. "vmc docker" tidak terpengaruh.</summary>
     public static string OtherDocker(string machinePath, string userPath, string binDir)
     {
         // Windows mencari di PATH sistem dulu, baru PATH pengguna.
@@ -125,5 +155,5 @@ public class CliInstaller
         return folders.SelectMany(f => new[] { ".com", ".exe", ".bat", ".cmd" }.Select(x => Path.Combine(Clean(f) + "\\", "docker" + x))).FirstOrDefault(File.Exists);
     }
 
-    public string FindOther() => OtherDocker(Environment.GetEnvironmentVariable("Path", EnvironmentVariableTarget.Machine), UserPath, binDir);
+    public string FindOther() => !Docker ? null : OtherDocker(Environment.GetEnvironmentVariable("Path", EnvironmentVariableTarget.Machine), UserPath, binDir);
 }

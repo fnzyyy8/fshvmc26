@@ -5,5 +5,7 @@
   "CliOpening": "Opening VM Control...",
   "CliNotReady": "VM Control isn't ready after 30 seconds. Open VM Control, then try again.",
   "CliYesNo": "(y/n)",
-  "CliConnectionLost": "Connection to VM Control lost. Open VM Control, then try again."
+  "CliConnectionLost": "Connection to VM Control lost. Open VM Control, then try again.",
+  "CliNumber": "Number (1-{0}):",
+  "VmcUsage": "Runs commands in the VM from a project folder in Windows.\n\n  vmc docker compose up -d      Docker in the VM. The VM is turned on if needed.\n  vmc php artisan migrate       Any command in the running container of the project.\n  vmc -s worker php -v          Once, in another service.\n  vmc -s worker                 From now on, in that service."
 }

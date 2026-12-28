@@ -102,6 +102,63 @@ static partial class Tests
         finally { Directory.Delete(root, true); }
     }
 
+    /// <summary>docker.exe dengan nama lain, seperti yang dipasang CliInstaller.</summary>
+    static string VmcExe(string folder)
+    {
+        var exe = Path.Combine(folder, "vmc.exe");
+        File.Copy(DockerExe(), exe, true);
+        return exe;
+    }
+
+    static async Task VmcProgram()
+    {
+        var root = TempDir();
+        try
+        {
+            var config = Path.Combine(root, "config.json");
+            var exe = VmcExe(root);
+            async Task<(int Code, string Out, string Err, CliMessage Request, CliMessage Answer)> play(string input, CliMessage first, params string[] args)
+            {
+                using var server = new NamedPipeServerStream(CliProtocol.InstanceId(config), PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+                var start = DockerStart(config, root, args);
+                start.FileName = exe;
+                using var p = Process.Start(start);
+                var output = p.StandardOutput.ReadToEndAsync();
+                var error = p.StandardError.ReadToEndAsync();
+                p.StandardInput.Write(input);
+                p.StandardInput.Close();
+                CliMessage request = null, answer = null;
+                if (first != null)
+                {
+                    await server.WaitForConnectionAsync().WaitAsync(TimeSpan.FromSeconds(20));
+                    var reader = new StreamReader(server);
+                    request = await CliProtocol.Read(reader, default);
+                    await CliProtocol.Write(server, first, default);
+                    if (first.Type == "choose")
+                    {
+                        answer = await CliProtocol.Read(reader, default).WaitAsync(TimeSpan.FromSeconds(20));
+                        await CliProtocol.Write(server, new CliMessage { Type = "done", Code = 3 }, default);
+                    }
+                }
+                await p.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(20));
+                return (p.ExitCode, await output, await error, request, answer);
+            }
+            var done = new CliMessage { Type = "done" };
+            var r = await play("", done, "docker", "compose", "up", "-d");
+            Ok(r.Request.Type == "request" && string.Join(" ", r.Request.Args) == "compose up -d", "vmc docker: sama dengan docker");
+            r = await play("", done, "php", "artisan", "migrate", "a b", "--x=App\\Models");
+            Ok(r.Request.Type == "exec" && string.Join("|", r.Request.Args) == "php|artisan|migrate|a b|--x=App\\Models" && r.Request.Cwd == root, "vmc: perintah untuk container dikirim apa adanya");
+            r = await play("", null);
+            Ok(r.Code == 0 && r.Out.Contains("vmc php artisan migrate") && r.Err == "", "vmc tanpa argumen menjelaskan pemakaiannya, juga saat aplikasi tertutup");
+            var choose = new CliMessage { Type = "choose", Text = "Yang mana?", Args = ["app", "antrean"] };
+            r = await play("9\r\nx\r\n2\r\n", choose, "ls");
+            Ok(r.Answer.Code == 2 && r.Code == 3 && r.Err.Contains("  2. antrean") && r.Err.Split("Nomor (1-2):").Length == 4, "pilihan ditanya ulang sampai benar: " + r.Err);
+            r = await play("", choose, "ls");
+            Ok(r.Answer.Code == 0, "tanpa jawaban: tidak memilih apa pun");
+        }
+        finally { await DeleteSoon(root); }
+    }
+
     static async Task DockerLanguage(string config, string root)
     {
         Func<Task<string>> closed = async () =>

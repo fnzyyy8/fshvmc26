@@ -48,7 +48,7 @@ static partial class Tests
         Func<IProgress<(SetupStep Step, string Text)>, CancellationToken, Task> work = null;
         var page = new SetupViewModel(app, (p, ct) => work(p, ct));
         string states() => string.Join(" ", page.Rows.Select(r => r.State));
-        Ok(string.Join(" | ", page.Rows.Select(r => r.Title)) == "Memeriksa laptop | Mengunduh Ubuntu | Menyiapkan tempat kerja | Menyalakan untuk pertama kali | Memasang Docker | Mencoba Docker | Mengaktifkan perintah docker", "tujuh langkah sesuai rancangan");
+        Ok(string.Join(" | ", page.Rows.Select(r => r.Title)) == "Memeriksa laptop | Mengunduh Ubuntu | Menyiapkan tempat kerja | Menyalakan untuk pertama kali | Memasang Docker | Mencoba Docker | Mengaktifkan perintah vmc", "tujuh langkah sesuai rancangan");
         Ok(page.State == SetupState.Fresh && page.RunText == "Siapkan" && page.RunCommand.CanExecute(null) && page.Problem == "" && page.MissingDisk == "", "sebelum mulai: tombol Siapkan");
 
         var now = new DateTime(2026, 1, 1, 8, 0, 0);
@@ -94,7 +94,7 @@ static partial class Tests
         late.Report((SetupStep.Boot, "terlambat"));
         Ok(page.State == SetupState.Done && page.Rows.All(r => r.State == RowState.Done) && ui.Notified.Single().Contains("Docker siap dipakai"), "selesai: semua langkah tercentang, notifikasi terkirim");
         page.CopyStartCommand.Execute(null);
-        Ok(ui.Copied == "docker compose up -d", "Salin menyalin perintahnya");
+        Ok(ui.Copied == "vmc docker compose up -d", "Salin menyalin perintahnya");
         page.FinishCommand.Execute(null);
         Ok(finished, "Selesai menutup halaman");
         ui.Notified.Clear();

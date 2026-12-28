@@ -4,6 +4,17 @@ public static partial class T
 {
     public static string TerminalUnavailable(string message) => Lang.Text([message]);
     public static string VersionMismatch => Lang.Text();
+    public static string VmcOption(string option) => Lang.Text([option]);
+    public static string VmcNoProject(string folder) => Lang.Text([folder]);
+    public static string VmcVmOff => Lang.Text();
+    public static string VmcNoContainer(string project) => Lang.Text([project]);
+    public static string VmcContainerOff(string container) => Lang.Text([container]);
+    public static string VmcRestarting(string container, string service) => Lang.Text([container, service]);
+    public static string VmcNoService(string service, string all) => Lang.Text([service, all]);
+    public static string VmcManyServices(string all, string first) => Lang.Text([all, first]);
+    public static string VmcWhichService(string project) => Lang.Text([project]);
+    public static string VmcNotChosen => Lang.Text();
+    public static string VmcChosen(string project, string service) => Lang.Text([project, service]);
     public static string FolderTaken(string taken, string used) => Lang.Text([taken, used]);
     public static string FromTerminal(string arguments) => Lang.Text([arguments]);
     public static string StillConnecting(string address) => Lang.Text([address]);

@@ -11,12 +11,14 @@ using VmControl;
 static partial class Tests
 {
     /// <summary>Berperan sebagai docker.exe: mengirim satu permintaan, lalu mengumpulkan balasan sampai fail, done, atau run.</summary>
-    static async Task<CliMessage> Ask(string pipe, string cwd, int version, params string[] args)
+    static Task<CliMessage> Ask(string pipe, string cwd, int version, params string[] args) => Ask(pipe, cwd, version, "request", args);
+
+    static async Task<CliMessage> Ask(string pipe, string cwd, int version, string type, string[] args)
     {
         using var stop = new CancellationTokenSource(20000);
         using var c = new NamedPipeClientStream(".", pipe, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
         await c.ConnectAsync(stop.Token);
-        await CliProtocol.Write(c, new CliMessage { Type = "request", Version = version, Args = args, Cwd = cwd, Env = new Dictionary<string, string>() }, stop.Token);
+        await CliProtocol.Write(c, new CliMessage { Type = type, Version = version, Args = args, Cwd = cwd, Env = new Dictionary<string, string>() }, stop.Token);
         using var r = new StreamReader(c);
         for (CliMessage m; (m = await CliProtocol.Read(r, stop.Token)) != null;)
             if (m.Type != "info")
@@ -57,6 +59,12 @@ static partial class Tests
                 m = await Ask(pipe, toko, 1, "ps");
                 Ok(m.Type == "fail" && m.Text.Contains("Program VM tidak ditemukan") && app.Power == PowerPhase.None && app.IsIdle, "VM gagal menyala dijelaskan: " + m.Text);
                 Ok(c.Projects.Count == 1, "perintah yang gagal sebelum VM siap tidak mendaftarkan proyek");
+                m = await Ask(pipe, toko, 1, "exec", ["ls"]);
+                Ok(m.Type == "fail" && m.Text.Contains("vmc docker compose up -d") && c.Projects.Count == 1, "vmc di folder yang belum terhubung: dijelaskan, tidak didaftarkan: " + m.Text);
+                m = await Ask(pipe, Path.Combine(root, "lama"), 1, "exec", ["ls"]);
+                Ok(m.Type == "fail" && m.Text.StartsWith("VM mati") && app.Power == PowerPhase.None, "vmc saat VM mati: ditolak, VM tidak dinyalakan: " + m.Text);
+                m = await Ask(pipe, Path.Combine(root, "lama"), 1, "exec", ["-x"]);
+                Ok(m.Type == "fail" && m.Text.Contains("-x"), "opsi vmc yang salah dijelaskan: " + m.Text);
                 app.Power = PowerPhase.Stopping;
                 m = await Ask(pipe, toko, 1, "ps");
                 Ok(m.Type == "fail" && m.Text.Contains("VM sedang dimatikan"), "VM yang sedang dimatikan: " + m.Text);

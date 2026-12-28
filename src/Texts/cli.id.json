@@ -5,5 +5,7 @@
   "CliOpening": "Membuka VM Control...",
   "CliNotReady": "VM Control belum siap setelah 30 detik. Buka VM Control, lalu ulangi.",
   "CliYesNo": "(y/t)",
-  "CliConnectionLost": "Sambungan ke VM Control terputus. Buka VM Control, lalu ulangi."
+  "CliConnectionLost": "Sambungan ke VM Control terputus. Buka VM Control, lalu ulangi.",
+  "CliNumber": "Nomor (1-{0}):",
+  "VmcUsage": "Menjalankan perintah di VM dari folder proyek di Windows.\n\n  vmc docker compose up -d      Docker di VM. VM dinyalakan jika perlu.\n  vmc php artisan migrate       Perintah apa pun di container proyek yang sedang berjalan.\n  vmc -s antrean php -v         Sekali ini di layanan lain.\n  vmc -s antrean                Mulai sekarang di layanan itu."
 }

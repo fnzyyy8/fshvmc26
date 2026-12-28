@@ -90,10 +90,14 @@ static partial class Tests
         Ok(!AppConfig.Load(path).Notify, "pemberitahuan langsung tersimpan");
 
         s.DockerCommand = true;
-        Ok(!s.DockerCommand && !cli.Enabled && app.StatusText.StartsWith("Perintah docker gagal dipasang."), "perintah docker yang gagal dipasang kembali mati dan dijelaskan");
+        Ok(!s.DockerCommand && !cli.Enabled && app.StatusText.StartsWith("Perintah vmc gagal dipasang."), "perintah docker yang gagal dipasang kembali mati dan dijelaskan");
         addExe();
         s.DockerCommand = true;
         Ok(cli.Enabled && app.StatusText.Contains("Buka terminal baru"), "perintah docker langsung diaktifkan");
+        var docker = Path.Combine(app.Config.DataDir, "bin", "docker.exe");
+        Ok(s.PlainDocker && File.Exists(docker), "perintah docker tanpa vmc ikut tersedia");
+        s.PlainDocker = false;
+        Ok(!File.Exists(docker) && cli.Enabled && app.StatusText == "Pengaturan disimpan.", "docker saja yang dimatikan");
         s.DockerCommand = false;
         Ok(!cli.Enabled && app.StatusText == "Pengaturan disimpan.", "perintah docker langsung dimatikan");
 

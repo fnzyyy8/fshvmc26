@@ -49,7 +49,7 @@ static partial class Tests
         var indonesian = commands();
         var words = guide.Sections.SelectMany(s => s.Blocks).Select(b => b.Text).Where(t => t != null).ToList();
         Ok(filled(), "Indonesia: tiap bagian terisi");
-        foreach (var wanted in new[] { "mulai: docker compose up -d", "harian: docker compose logs -f", "harian: docker compose stop", "harian: docker compose exec app bash", "github: docker compose up -d --build", "github: *.sh text eol=lf", "masalah: docker system df" })
+        foreach (var wanted in new[] { "mulai: vmc docker compose up -d", "harian: vmc docker compose logs -f", "harian: vmc docker compose stop", "harian: vmc bash", "github: vmc docker compose up -d --build", "github: vmc php artisan migrate", "github: *.sh text eol=lf", "masalah: vmc docker system df" })
             Ok(indonesian.Contains(wanted), "perintah ada di Panduan: " + wanted);
         guide.Open("berbeda");
         var before = guide.Sections;

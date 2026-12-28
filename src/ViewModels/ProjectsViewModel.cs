@@ -50,7 +50,7 @@ public partial class ProjectsViewModel : PageViewModel
     /// <summary>Perintah docker belum bisa dipakai di terminal Windows. Hanya diperiksa saat belum ada proyek.</summary>
     [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowStartLine))] public partial bool DockerCommandOff { get; private set; }
     public bool ShowStartLine => NoProjectsYet && !DockerCommandOff;
-    public string StartLine => "docker compose up -d";
+    public string StartLine => "vmc docker compose up -d";
 
     [RelayCommand]
     void CopyStart() => app.StatusText = app.Dialogs.Copy(StartLine) ? T.CommandCopied : T.ClipboardBusy;

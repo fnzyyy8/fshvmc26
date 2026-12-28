@@ -35,7 +35,7 @@ if ($Test -or $TestVm -or $TestUi -or $TestLinks -or $TestPower) {
     & $dotnet build "$PSScriptRoot\tests\Tests.csproj" -c Release -v quiet
     if ($LASTEXITCODE) { exit 1 }
     $exe = "$PSScriptRoot\artifacts\bin\Tests\release\Tests.exe"
-    $parts = @(''); if ($TestVm) { $parts += 'compose', 'cancel', 'log', 'sync', 'basic', 'conn', 'cli', 'port', 'jaga' }
+    $parts = @(''); if ($TestVm) { $parts += 'compose', 'cancel', 'log', 'sync', 'basic', 'conn', 'cli', 'port', 'jaga', 'vmc' }
     $active = @()
     $run = foreach ($p in $parts) {
         # VM hanya punya 2 CPU emulasi. Lebih dari tiga bagian sekaligus membuat perintah SSH habis waktu.

@@ -57,27 +57,41 @@ Setelah kernel panic atau VM tidak menjawab dengan WHPX, VM Control memakai emul
 
 File compose dan `.env` Anda tidak diubah: penggantinya ditulis di `~/.vmcontrol/port` di VM. Aplikasi yang menulis portnya sendiri, misalnya Vite, `APP_URL`, atau login Google, tidak tahu nomornya berganti. Untuk proyek itu, centang **Selalu pakai port asli** di **Ubah** > **Pengaturan lain**. `docker run -p` tanpa compose tidak dialihkan.
 
-Perintah yang mengubah data tidak berjalan tanpa diminta. Jika skrip start container menjalankan `php artisan migrate`, `db:seed`, atau `db:wipe`, perintah itu dilewati dan tercatat di log container. Jalankan sendiri saat diperlukan, misalnya `docker compose exec app php artisan migrate`. Untuk mengizinkannya lagi, hapus centang **Jangan jalankan migrasi dan seeder Laravel saat container menyala** di **Ubah proyek** > **Pengaturan lain**.
+Perintah yang mengubah data tidak berjalan tanpa diminta. Jika skrip start container menjalankan `php artisan migrate`, `db:seed`, atau `db:wipe`, perintah itu dilewati dan tercatat di log container. Jalankan sendiri saat diperlukan, misalnya `vmc php artisan migrate`. Untuk mengizinkannya lagi, hapus centang **Jangan jalankan migrasi dan seeder Laravel saat container menyala** di **Ubah proyek** > **Pengaturan lain**.
 
-`composer install` dan `npm ci` dari skrip start dilewati jika daftar paketnya tidak berubah. Pemasangan pertama tetap berjalan, lalu diulang hanya jika `composer.json`, `composer.lock`, `package.json`, `package-lock.json`, versi PHP atau Node berubah, atau pemasangan terakhir tidak selesai. Proyek dengan skrip install sendiri, `workspaces`, paket dari folder lokal, atau autoload `classmap` tidak dilewati. Jika isi `vendor` atau `node_modules` rusak, pasang ulang lewat `docker compose exec app composer install` atau `docker compose exec app npm ci`. Pilihannya ada di tempat yang sama.
+`composer install` dan `npm ci` dari skrip start dilewati jika daftar paketnya tidak berubah. Pemasangan pertama tetap berjalan, lalu diulang hanya jika `composer.json`, `composer.lock`, `package.json`, `package-lock.json`, versi PHP atau Node berubah, atau pemasangan terakhir tidak selesai. Proyek dengan skrip install sendiri, `workspaces`, paket dari folder lokal, atau autoload `classmap` tidak dilewati. Jika isi `vendor` atau `node_modules` rusak, pasang ulang lewat `vmc composer install` atau `vmc npm ci`. Pilihannya ada di tempat yang sama.
 
-Keduanya berlaku setelah container dibuat ulang, untuk layanan yang dibangun dari Dockerfile atau yang perintahnya menyebut `artisan`, `composer`, atau `npm`. Perintah lewat `docker compose exec` dan `docker compose run` tidak pernah dilewati. File proyek tidak diubah; pelewatnya ada di `~/.vmcontrol/mulai` di VM. Layanan yang Dockerfile-nya menetapkan `PHP_INI_SCAN_DIR` tidak dijaga dari migrasi, dan yang menetapkan `NODE_OPTIONS` tidak dijaga dari `npm ci`, supaya nilainya tidak hilang. Migrasi yang dijalankan aplikasinya sendiri, misalnya Flyway di Spring Boot atau Prisma di Express, tidak dikenali: matikan lewat setelan aplikasinya.
+Keduanya berlaku setelah container dibuat ulang, untuk layanan yang dibangun dari Dockerfile atau yang perintahnya menyebut `artisan`, `composer`, atau `npm`. Perintah lewat `vmc`, `docker compose exec`, dan `docker compose run` tidak pernah dilewati. File proyek tidak diubah; pelewatnya ada di `~/.vmcontrol/mulai` di VM. Layanan yang Dockerfile-nya menetapkan `PHP_INI_SCAN_DIR` tidak dijaga dari migrasi, dan yang menetapkan `NODE_OPTIONS` tidak dijaga dari `npm ci`, supaya nilainya tidak hilang. Migrasi yang dijalankan aplikasinya sendiri, misalnya Flyway di Spring Boot atau Prisma di Express, tidak dikenali: matikan lewat setelan aplikasinya.
 
 Container bisa memanggil program di Windows lewat `host.docker.internal`, misalnya Xdebug di `host.docker.internal:9003`. Alamat itu ditambahkan ke file pengganti yang sama saat `docker compose` membuat container. Layanan yang sudah menetapkannya sendiri atau memakai `network_mode` dilewati, begitu juga `docker run` tanpa compose. Container lama dibuat ulang satu kali saat `up` berikutnya; volume-nya tetap.
 
 **Alamat aplikasi** dan **Port tambahan** ada di **Ubah proyek** > **Pengaturan lain**, dan boleh kosong. Alamat berguna jika halaman pertamanya bukan `/`, atau jika Anda ingin diberi tahu saat aplikasinya tidak bisa dibuka. Hanya port TCP yang dibuka, paling banyak 40 sekaligus.
 
-## Perintah docker di terminal Windows
+## Perintah vmc di terminal Windows
 
-Aktifkan sekali di **Setelan** > **Aktifkan perintah docker di terminal Windows**, lalu buka terminal baru. Tidak memerlukan admin. Setelah itu, pakai `docker` dari folder proyek mana pun di Windows Terminal, VS Code, atau Git Bash:
+Aktifkan sekali di **Setelan** > **Aktifkan perintah vmc di terminal Windows**, lalu buka terminal baru. Tidak memerlukan admin. Setelah itu, semua dikendalikan dari folder proyek di Windows lewat cmd, PowerShell, VS Code, atau Git Bash, dan dikerjakan di VM:
 
 ```powershell
 cd C:\Kerja\toko
-docker compose up -d
-docker compose exec app php artisan migrate
-docker compose logs -f
-docker compose down
+vmc docker compose up -d
+vmc php artisan migrate
+vmc npm run dev
+vmc docker compose logs -f
+vmc docker compose down
 ```
+
+| Perintah | Dikerjakan di | Jika VM mati | Jika container mati |
+| --- | --- | --- | --- |
+| `vmc docker ...` | Docker di VM | VM dinyalakan dulu | Seperti Docker biasa |
+| `vmc <perintah lain>` | Container proyek yang sedang berjalan | Ditolak | Ditolak |
+
+- `vmc` tidak bergantung pada bahasa: `vmc mvn test`, `vmc node index.js`, dan `vmc bash` bekerja jika programnya ada di container.
+- Perintahnya berjalan di folder yang sama dengan folder terminal, jika folder itu dipasang (`volumes:`) ke container. Selain itu, di folder kerja container.
+- Layanannya dipilih sendiri: yang memasang folder proyek, atau yang dibangun dari Dockerfile. Jika ada beberapa, Anda ditanya sekali. Pakai `vmc -s NAMA perintah` untuk sekali ini, atau `vmc -s NAMA` untuk seterusnya.
+- Perintah `docker` tanpa `vmc` tetap tersedia dan sama persis dengan `vmc docker`. Matikan lewat **Sediakan juga perintah docker tanpa vmc**.
+- Agar terbuka di `localhost`, aplikasi di container harus mendengarkan di `0.0.0.0`, bukan `127.0.0.1`, dan portnya ditulis di `ports:`.
+
+Untuk perintah `docker`, dengan atau tanpa `vmc`:
 
 - VM Control terbuka dan VM menyala sendiri jika belum.
 - Folder yang berisi `.git`, file Compose, atau `Dockerfile` didaftarkan sebagai proyek saat pertama kali dipakai. Salinan pertama di atas 1 GB atau 50.000 file ditanyakan dulu.
@@ -148,11 +162,11 @@ Butuh .NET 10 SDK (versinya dikunci di `global.json`). Tanpa admin, SDK dipasang
 | --- | --- |
 | `src/Program.cs` | Titik masuk: merangkai semuanya |
 | `src/Views/` | Tampilan dengan [WPF UI](https://github.com/lepoco/wpfui): satu file XAML untuk tiap halaman, jendela, dialog, dan ikon tray |
-| `src/Texts/` | Semua teks dalam dua bahasa: `id.json` dan `en.json` untuk aplikasi, `cli.*.json` untuk `docker.exe`. Memakai [Lepo.i18n](https://github.com/lepoco/i18n) |
+| `src/Texts/` | Semua teks dalam dua bahasa: `id.json` dan `en.json` untuk aplikasi, `cli.*.json` untuk `docker.exe` dan `vmc.exe`. Memakai [Lepo.i18n](https://github.com/lepoco/i18n) |
 | `src/ViewModels/` | Isi dan tombol tiap halaman, tanpa kode tampilan |
 | `src/Models/` | Data: pengaturan, proyek, container, status VM |
 | `src/Services/` | Semua yang berhubungan dengan VM, tanpa kode tampilan |
-| `cli/` | `docker.exe`: meneruskan perintah ke VM Control. Disimpan di dalam `VMControl.exe` |
+| `cli/` | `docker.exe`: meneruskan perintah ke VM Control. Disimpan di dalam `VMControl.exe`, dan dipasang juga sebagai `vmc.exe` |
 | `installer/` | Isi installer: daftar file QEMU beserta hash-nya, dan keterangan lisensi |
 | `.github/workflows/` | Alur GitHub: `tes.yml` untuk build dan tes, `rilis.yml` untuk menerbitkan `vmc-x.x.x` |
 | `tests/PackageTests.cs` | Tes pencopotan aplikasi, isi installer, dan skrip rilis |
@@ -249,14 +263,15 @@ Service utama:
 | `SyncPlan`, `SyncRecord`, `GitIgnore` | Menentukan arah tiap file, mencatat keadaan terakhir, dan memilih folder yang dilewati |
 | `VmReader`, `VmWatcher`, `RecoveryStore` | Mengambil file dari VM, memantau perubahannya, dan menyimpan cadangan |
 | `ProjectFinder`, `DockerCommandLine`, `ComposeEnvironment` | Menerjemahkan folder, argumen, dan variabel perintah docker ke VM |
-| `CliInstaller` | Memasang `docker.exe` dan PATH pengguna |
+| `ServicePicker` | Memilih container untuk perintah `vmc` |
+| `CliInstaller` | Memasang `vmc.exe`, `docker.exe`, dan PATH pengguna |
 | `Removal` | Yang dilepas saat aplikasi dicopot |
 | `Farewell`, `LeftoverData` | Pilihan simpan atau hapus data setelah dicopot |
 | `AppRelease` | Versi aplikasi dan alamat halaman rilis |
 | `SetupService` | Menyiapkan VM baru dari awal sampai Docker siap, bisa dilanjutkan jika terputus |
 | `LaptopCheck`, `ComponentDownload`, `VmIdentity`, `SeedIso` | Langkah penyiapan: memeriksa laptop, mengunduh Ubuntu, membuat kunci, dan membuat ISO booting pertama |
 
-`ViewModels/CliHost.cs` melayani `docker.exe` lewat named pipe yang hanya bisa dibuka akun Windows yang sama.
+`ViewModels/CliHost.cs` melayani `docker.exe` dan `vmc.exe` lewat named pipe yang hanya bisa dibuka akun Windows yang sama.
 
 Perintah VM hanya ditulis di `Services/`. ViewModel memanggil service, bukan menyusun perintah sendiri, dan tidak menyentuh jendela secara langsung (lewat `IDialogs`).
 

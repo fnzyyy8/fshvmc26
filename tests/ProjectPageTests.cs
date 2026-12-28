@@ -92,7 +92,7 @@ static partial class Tests
             app.ShowStatus(new VmStatus());
             Ok(page.NoProjectsYet && page.DockerCommandOff && !page.ShowStartLine, "belum ada proyek dan perintah docker belum aktif: tombol untuk mengaktifkannya");
             page.EnableDockerCommand.Execute(null);
-            Ok(!cli.Enabled && page.DockerCommandOff && app.StatusText.StartsWith("Perintah docker gagal dipasang."), "gagal mengaktifkan: tombolnya tetap ada, sebabnya disebut: " + app.StatusText);
+            Ok(!cli.Enabled && page.DockerCommandOff && app.StatusText.StartsWith("Perintah vmc gagal dipasang."), "gagal mengaktifkan: tombolnya tetap ada, sebabnya disebut: " + app.StatusText);
             exe = new MemoryStream(new byte[] { 1 });
             page.EnableDockerCommand.Execute(null);
             Ok(cli.Enabled && !page.DockerCommandOff && page.ShowStartLine, "Aktifkan perintah docker: isinya berganti menjadi perintahnya");
@@ -104,7 +104,7 @@ static partial class Tests
             cli.Enabled = true;
             page.Select(true);
             page.CopyStartCommand.Execute(null);
-            Ok(ui.Copied == "docker compose up -d" && page.StartLine == ui.Copied, "Salin menyalin perintahnya: " + app.StatusText);
+            Ok(ui.Copied == "vmc docker compose up -d" && page.StartLine == ui.Copied, "Salin menyalin perintahnya: " + app.StatusText);
             page.Search = "x";
             Ok(!page.NoProjectsYet && page.EmptyText.Contains("\"x\""), "pencarian tanpa hasil: " + page.EmptyText);
             page.Search = "";

@@ -25,6 +25,7 @@ static partial class Tests
         await Leftovers();
         await Releasing();
         await DockerProgram();
+        await VmcProgram();
     }
 
     static string TempDir()

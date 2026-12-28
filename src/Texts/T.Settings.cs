@@ -8,6 +8,7 @@ public static partial class T
     public static string DockerTunnelLabel => Lang.Text();
     public static string OpenAtLoginLabel => Lang.Text();
     public static string DockerCommandLabel => Lang.Text();
+    public static string PlainDockerLabel => Lang.Text();
     public static string DiskSnapshots => Lang.Text();
     public static string SnapshotHint => Lang.Text();
     public static string SnapshotName => Lang.Text();

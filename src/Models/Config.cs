@@ -75,6 +75,9 @@ public class ProjectConfig
     /// <summary>"composer install" dan "npm ci" dari skrip start dilewati jika daftar paketnya tidak berubah. Menyala kecuali dimatikan pengguna.</summary>
     [JsonPropertyName("GuardInstall")] public bool SkipInstall { get; set; } = true;
 
+    /// <summary>Layanan yang dipakai "vmc", untuk setiap folder compose di VM. Diganti seluruhnya, seperti PortMap.</summary>
+    public Dictionary<string, string> Services { get; set => field = value ?? new(); } = new();
+
     /// <summary>Port di Windows untuk port VM ini.</summary>
     public int LocalPort(int vmPort) => FixedPorts ? vmPort : PortMap.GetValueOrDefault(vmPort, vmPort);
 

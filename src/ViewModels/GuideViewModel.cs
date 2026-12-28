@@ -86,21 +86,21 @@ public partial class GuideViewModel : PageViewModel
     {
         new GuideSection(Start, T.GuideStart, [
             Say(T.GuideStartTerminal),
-            Say(T.GuideStartRun), Run("docker compose up -d"),
+            Say(T.GuideStartRun), Run("vmc docker compose up -d"),
             Say(T.GuideStartWait),
             Say(T.GuideStartOpen(T.Projects)),
             Say(T.GuideStartUnknown(T.Settings, T.DockerCommandLabel))]),
         new GuideSection("harian", T.GuideDaily, [
             Say(T.GuideDailyWhere(T.Projects)),
-            Say(T.GuideDailyLog), Run("docker compose logs -f"),
-            Say(T.GuideDailyStop), Run("docker compose stop"),
-            Say(T.GuideDailyShell), Run("docker compose exec app bash"),
+            Say(T.GuideDailyLog), Run("vmc docker compose logs -f"),
+            Say(T.GuideDailyStop), Run("vmc docker compose stop"),
+            Say(T.GuideDailyShell), Run("vmc bash"),
             Say(T.GuideDailyEdit),
             Say(T.GuideDailyClose)]),
         new GuideSection("github", T.GuideGit, [
             Say(T.GuideGitPull),
-            Say(T.GuideGitBuild), Run("docker compose up -d --build"),
-            Say(T.GuideGitMigrate), Run("docker compose exec app php artisan migrate"),
+            Say(T.GuideGitBuild), Run("vmc docker compose up -d --build"),
+            Say(T.GuideGitMigrate), Run("vmc php artisan migrate"),
             Say(T.GuideGitEndings), Run("*.sh text eol=lf")]),
         new GuideSection("berbeda", T.GuideDiffer, [
             Title(T.GuideDifferWhyTitle), Say(T.GuideDifferWhy),
@@ -111,7 +111,7 @@ public partial class GuideViewModel : PageViewModel
         new GuideSection(Help, T.GuideHelp, [
             Title(T.GuideHelpPortTitle), Say(T.GuideHelpPort),
             Title(T.GuideHelpDockerTitle), Say(T.GuideHelpDocker(T.TurnOn, T.TurnOnAgain, T.Advanced, T.Vm, T.SystemLog)),
-            Title(T.GuideHelpDiskTitle), Say(T.GuideHelpDisk), Run("docker system df"), Say(T.GuideHelpPrune(T.Advanced, T.System, T.PruneDocker)),
+            Title(T.GuideHelpDiskTitle), Say(T.GuideHelpDisk), Run("vmc docker system df"), Say(T.GuideHelpPrune(T.Advanced, T.System, T.PruneDocker)),
             Title(T.GuideHelpFilesTitle), Say(T.GuideHelpFiles(T.Edit, T.MoreSettings, T.TwoWay)),
             Title(T.GuideHelpReportTitle), Say(T.GuideHelpReport(T.MakeReport))])
     };

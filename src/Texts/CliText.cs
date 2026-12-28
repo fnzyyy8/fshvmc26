@@ -29,4 +29,6 @@ public static partial class CliText
     public static string CliNotReady => Lang.Text();
     public static string CliYesNo => Lang.Text();
     public static string CliConnectionLost => Lang.Text();
+    public static string CliNumber(int last) => Lang.Text([last]);
+    public static string VmcUsage => Lang.Text();
 }

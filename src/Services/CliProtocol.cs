@@ -11,9 +11,9 @@ using System.Threading.Tasks;
 namespace VmControl;
 
 /// <summary>
-/// Pesan antara docker.exe dan aplikasi. File ini dipakai kedua program, jadi tidak boleh bergantung pada file lain.
-/// docker.exe mengirim "request", "answer" (Yes), dan "exit" (Code).
-/// Aplikasi mengirim "info" (Text), "ask" (Text), "run" (Exe, Arguments), "done" (Code), dan "fail" (Text).
+/// Pesan antara docker.exe atau vmc.exe dan aplikasi. File ini dipakai kedua program, jadi tidak boleh bergantung pada file lain.
+/// Terminal mengirim "request" untuk docker atau "exec" untuk perintah di container proyek, lalu "answer" (Yes, atau Code untuk "choose"), dan "exit" (Code).
+/// Aplikasi mengirim "info" (Text), "ask" (Text), "choose" (Text, Args), "run" (Exe, Arguments), "done" (Code), dan "fail" (Text).
 /// </summary>
 public class CliMessage
 {

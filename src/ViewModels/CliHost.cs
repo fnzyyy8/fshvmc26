@@ -10,7 +10,7 @@ using System.Threading.Tasks;
 namespace VmControl;
 
 /// <summary>
-/// Melayani docker.exe: menyiapkan VM dan file proyek, lalu membalas dengan perintah SSH yang dijalankan docker.exe di terminalnya.
+/// Melayani docker.exe dan vmc.exe: menyiapkan VM dan file proyek, lalu membalas dengan perintah SSH yang dijalankan program itu di terminalnya.
 /// Berjalan di thread tampilan seperti ViewModel lain; pekerjaan berat dijalankan service di thread lain.
 /// </summary>
 public class CliHost : IDisposable
@@ -109,7 +109,7 @@ public class CliHost : IDisposable
 
     async Task Handle(CliMessage q, Channel<CliMessage> inbox, Func<CliMessage, Task> send, CancellationToken ct)
     {
-        if (q.Type != "request" || q.Version != CliProtocol.Version)
+        if (q.Type is not ("request" or "exec") || q.Version != CliProtocol.Version)
             throw new InvalidOperationException(T.VersionMismatch);
         Action<string> info = async t =>
         {
@@ -120,6 +120,11 @@ public class CliHost : IDisposable
             catch (Exception e) when (e is IOException || e is OperationCanceledException || e is ObjectDisposedException) { }
         };
         var args = q.Args ?? new string[0];
+        if (q.Type == "exec")
+        {
+            await InContainer(q, args, inbox, send, info, ct);
+            return;
+        }
         Func<string, bool> taken = null;
         Func<CliPlan> create = () => CliPlan.Create(app.Config, args, q.Cwd, q.Env ?? new Dictionary<string, string>(), taken);
         var plan = create();
@@ -163,6 +168,89 @@ public class CliHost : IDisposable
             await send(new CliMessage { Type = "done", Code = code });
             await refresh; // terminal tidak perlu menunggu ini
         }
+    }
+
+    /// <summary>"vmc php artisan migrate": dijalankan di container proyek yang sedang berjalan. VM dan container yang mati tidak dinyalakan.</summary>
+    async Task InContainer(CliMessage q, string[] args, Channel<CliMessage> inbox, Func<CliMessage, Task> send, Action<string> info, CancellationToken ct)
+    {
+        string asked = null;
+        if (args.Length > 0 && args[0].StartsWith('-'))
+        {
+            if (args[0] is not ("-s" or "--service") || args.Length < 2)
+                throw new InvalidOperationException(T.VmcOption(args[0]));
+            asked = args[1];
+            args = args.Skip(2).ToArray();
+        }
+        var match = ProjectFinder.Find(app.Config, q.Cwd);
+        if (match.IsNew)
+            throw new InvalidOperationException(T.VmcNoProject(match.Project.WindowsDir));
+        using (app.BeginCommand(false))
+        {
+            if (!SetupService.Needed(app.Config) && app.Power == PowerPhase.None && !await Task.Run(() => app.Qemu.IsRunning))
+                throw new InvalidOperationException(T.VmcVmOff);
+            await app.EnsureVm(info, ct); // VM yang sedang menyala ditunggu
+            var r = await app.Ssh.Run(ServicePicker.Script, 60, false, null, ct);
+            if (!r.Ok)
+                throw new InvalidOperationException(T.DockerNotAnswering);
+            var p = match.Project;
+            var near = ServicePicker.Near(ServicePicker.Parse(r.Out), p, match.VmPath);
+            if (near.Count == 0)
+                throw new InvalidOperationException(T.VmcNoContainer(p.Name));
+            var service = asked ?? await Service(near, p, match.VmPath, q.CanAsk, inbox, send, ct);
+            var all = near.Where(c => c.Service == service).ToList();
+            if (all.Count == 0)
+                throw new InvalidOperationException(T.VmcNoService(service, string.Join(", ", near.Select(c => c.Service).Distinct())));
+            if (args.Length == 0)
+            {
+                Remember(p, near[0].WorkingDir, service);
+                info(T.VmcChosen(p.Name, service));
+                await send(new CliMessage { Type = "done" });
+                return;
+            }
+            var target = all.FirstOrDefault(c => c.Running) ?? throw new InvalidOperationException(Stopped(all));
+            await Flush(p, info, ct);
+            var inside = target.Inside(match.VmPath);
+            var plan = new CliPlan
+            {
+                VmPath = p.VmDir,
+                Env = new Dictionary<string, string>(),
+                Args = new[] { "exec", "-i" }.Concat(q.Tty ? ["-t"] : []).Concat(inside == null ? [] : ["-w", inside]).Append(target.Name).Concat(args.Select(ServicePicker.Argument)).ToList()
+            };
+            int code = await Execute(plan, q.Tty, inbox, send, ct);
+            await FetchFiles(p, info, ct);
+            await send(new CliMessage { Type = "done", Code = code });
+        }
+    }
+
+    static string Stopped(IReadOnlyList<ServiceContainer> all) => all.FirstOrDefault(c => c.State == "restarting") is ServiceContainer looping
+        ? T.VmcRestarting(looping.Name, looping.Service) : T.VmcContainerOff(string.Join(", ", all.Select(c => c.Name)));
+
+    /// <summary>Ditanyakan hanya jika ada beberapa layanan yang mungkin, lalu diingat.</summary>
+    async Task<string> Service(List<ServiceContainer> near, ProjectConfig p, string vmPath, bool canAsk, Channel<CliMessage> inbox, Func<CliMessage, Task> send, CancellationToken ct)
+    {
+        if (p.Services.TryGetValue(near[0].WorkingDir, out var known) && near.Any(c => c.Service == known))
+            return known;
+        var options = ServicePicker.Services(near, p, vmPath);
+        if (options.Count == 1)
+            return options[0];
+        var those = near.Where(c => options.Contains(c.Service)).ToList();
+        if (!those.Any(c => c.Running))
+            throw new InvalidOperationException(Stopped(those));
+        if (!canAsk)
+            throw new InvalidOperationException(T.VmcManyServices(string.Join(", ", options), options[0]));
+        await send(new CliMessage { Type = "choose", Text = T.VmcWhichService(p.Name), Args = options.ToArray() });
+        var answer = await Next(inbox, ct);
+        if (answer.Type != "answer" || answer.Code < 1 || answer.Code > options.Count)
+            throw new InvalidOperationException(T.VmcNotChosen);
+        Remember(p, near[0].WorkingDir, options[answer.Code - 1]);
+        return options[answer.Code - 1];
+    }
+
+    void Remember(ProjectConfig project, string workingDir, string service)
+    {
+        var p = app.Config.Projects.FirstOrDefault(x => x.Name == project.Name) ?? project; // setelannya bisa disimpan selama pertanyaan tadi
+        p.Services = new Dictionary<string, string>(p.Services) { [workingDir] = service };
+        app.Config.Save();
     }
 
     /// <summary>Menunggu port terbuka paling lama 5 detik, lalu menampilkan alamatnya. Kode keluar perintahnya tidak terpengaruh.</summary>
