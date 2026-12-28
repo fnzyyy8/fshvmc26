@@ -94,7 +94,7 @@ public class PortKeeper
         }
     }
 
-    static string ReadScript(ComposeSet set) => "cd " + Shell.Quote(set.Dir) + " && env " + string.Concat(set.Env.Select(e => Shell.Quote(e.Key + "=" + e.Value) + " ")) +
+    internal static string ReadScript(ComposeSet set) => "cd " + Shell.Quote(set.Dir) + " && env " + string.Concat(set.Env.Select(e => Shell.Quote(e.Key + "=" + e.Value) + " ")) +
         "docker " + string.Join(" ", set.Command.Select(Shell.Quote)) + " --profile '*' config --format json";
 
     /// <summary>File tambahan untuk kumpulan file compose ini, atau null jika tidak ada yang perlu diganti.</summary>

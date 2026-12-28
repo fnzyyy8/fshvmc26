@@ -80,7 +80,7 @@ vmc init
 vmc ping
 ```
 
-`vmc init` langsung mendaftarkan foldernya, juga saat VM mati. `vmc ping` memberi tahu apakah folder ini terdaftar dan apakah VM menyala. `vmc --help` menampilkan semua perintah.
+`vmc init` langsung mendaftarkan foldernya, juga saat VM mati. `vmc ping` memberi tahu apakah folder ini terdaftar dan apakah VM menyala. `vmc --help` menampilkan semua perintah, dan `vmc --version` menampilkan versinya.
 
 Semua perintah `vmc` lain, termasuk `vmc docker` dan `vmc install`, ditolak di folder yang belum terdaftar. Folder juga bisa didaftarkan lewat **Tambah proyek**. Salinan pertama di atas 1 GB atau 50.000 file ditanyakan dulu. Proyek baru didaftarkan dengan sinkronisasi dua arah.
 
@@ -140,9 +140,10 @@ Setelah `up -d`, layanannya ditampilkan:
 | Perintah | Dikerjakan di | Jika VM mati | Jika container mati |
 | --- | --- | --- | --- |
 | `vmc docker ...` | Docker di VM | VM dinyalakan dulu | Seperti Docker biasa |
-| `vmc <perintah lain>`, proyek dengan file Compose | Container yang sedang berjalan | Ditolak | Ditolak |
+| `vmc <perintah lain>`, proyek dengan file Compose | Container yang sedang berjalan | Ditolak | Container sementara |
 | `vmc <perintah lain>`, proyek tanpa file Compose | VM langsung | VM dinyalakan dulu | - |
 
+- Jika container-nya mati atau belum ada, perintahnya berjalan di container sementara dari image proyek, lalu container itu dihapus. Skrip start dan layanan lain, termasuk database, tidak ikut jalan, dan portnya tidak terbuka di `localhost`. Image yang belum pernah dibuat perlu `vmc docker compose up -d` dulu.
 - Di container, perintahnya berjalan di folder yang sama dengan folder terminal, jika folder itu dipasang (`volumes:`). Selain itu, di folder kerja container.
 - Layanannya dipilih sendiri: yang berisi kode proyek dan punya programnya. Jika ada beberapa, Anda ditanya sekali. Pakai `vmc -s NAMA perintah` untuk sekali ini, atau `vmc -s NAMA` untuk seterusnya.
 - Docker dipakai lewat `vmc docker`. Perintah `docker` tanpa `vmc` tidak tersedia, kecuali **Izinkan juga perintah docker tanpa vmc** dicentang, misalnya untuk ekstensi IDE yang memanggil `docker`.

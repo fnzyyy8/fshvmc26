@@ -36,6 +36,35 @@ static partial class Tests
         Ok(ServicePicker.Argument(@".\src\a.js") == "./src/a.js" && ServicePicker.Argument(@"..\a") == "../a" && ServicePicker.Argument(@"App\Models\User") == @"App\Models\User" && ServicePicker.Argument(".") == ".", "hanya path yang jelas dari Windows yang diterjemahkan");
     }
 
+    /// <summary>Container proyek mati atau belum ada: perintahnya berjalan di container sementara.</summary>
+    static void OffContainer()
+    {
+        const string json = "{\"name\":\"toko\",\"services\":{" +
+            "\"app\":{\"build\":{\"context\":\"/home/dev/toko\"},\"volumes\":[{\"type\":\"bind\",\"source\":\"/home/dev/toko\",\"target\":\"/var/www\"},{\"type\":\"volume\",\"source\":\"v\",\"target\":\"/var/www/vendor\"}]}," +
+            "\"db\":{\"image\":\"mysql:8.4\",\"network_mode\":\"none\"}," +
+            "\"web\":{\"image\":\"toko-web\",\"build\":{\"context\":\"/home/dev/toko/web\"}}}}";
+        var all = TemporaryRun.Read(json);
+        Ok(string.Join(" ", all.Select(s => s.Service + "=" + s.Name)) == "app=toko-app db=mysql:8.4 web=toko-web", "image setiap layanan, juga yang namanya dibuat compose: " + string.Join(" ", all.Select(s => s.Service + "=" + s.Name)));
+        Ok(all[0].Inside("/home/dev/toko/app/Http") == "/var/www/app/Http", "folder terminal diterjemahkan dari file compose");
+        Ok(string.Join(" ", TemporaryRun.Candidates(all, "/home/dev/toko")) == "app", "layanan yang memasang folder proyek dipilih");
+        Ok(string.Join(" ", TemporaryRun.Candidates(all, "/home/dev/lain")) == "app web", "kode di dalam image: layanan yang dibangun dipilih, database tidak");
+        Ok(TemporaryRun.Read("{\"name\":\"x\"}").Count == 0, "file compose tanpa layanan");
+
+        var args = TemporaryRun.Arguments("app", "/var/www", "vmc-1", false, ["php", "artisan", "-v", "a b"]);
+        var text = string.Join("|", args);
+        Ok(text.EndsWith("|-w|/var/www|app|php|artisan|-v|a b") && text.Contains("|run|--rm|--no-deps|") && text.Contains("|--pull|never|") && text.Contains("|--entrypoint|env|") && text.Contains("|-T|"), "tanpa skrip start, layanan lain, dan unduhan: " + text);
+        Ok(!TemporaryRun.Arguments("app", null, "vmc-1", true, ["sh"]).Any(a => a is "-T" or "-w"), "terminal interaktif, folder kerja bawaan image");
+        Ok(DockerCommandLine.Parse(args) is { ComposeAt: 3, NeedsProject: true }, "dikenali sebagai perintah compose");
+
+        var extra = TemporaryRun.Override(json, "app");
+        Ok(extra.Contains("init: true") && extra.Contains(ComposePorts.WindowsHost) && !extra.Contains("\"db\""), "Ctrl+C sampai ke programnya, dan alamat laptop ini dikenal: " + extra);
+        Ok(!TemporaryRun.Override(json, "db").Contains(ComposePorts.WindowsHost), "layanan tanpa jaringan tidak diberi alamat");
+
+        var status = new VmStatus();
+        StatusService.Parse("@@ps\ntoko-app-1\tx\trunning\tUp\t/home/dev/toko\t\tapp\t\nvmc-1\tx\trunning\tUp\t/home/dev/toko\t\tapp\t1\n@@dockerok\n@@end\n", status);
+        Ok(status.Containers.Single().Name == "toko-app-1", "container sementara tidak dilaporkan mati oleh pengawas");
+    }
+
     /// <summary>VM dipakai seperti komputer sendiri: alat, proyek tanpa file compose, dan tabel layanan.</summary>
     static void OwnComputer()
     {
@@ -168,7 +197,7 @@ static partial class Tests
         var sub = Directory.CreateDirectory(Path.Combine(dir, "Src")).FullName;
         Directory.CreateDirectory(Path.Combine(dir, ".git"));
         string service(string n, string more) => "  " + n + ":\n    image: alpine\n    pull_policy: never\n    init: true\n    network_mode: none\n    stop_grace_period: 1s\n    command: [\"sleep\", \"600\"]\n" + more;
-        var compose = "services:\n" + service("app", "    working_dir: /app\n    volumes: [\".:/app\"]\n") + service("db", "");
+        var compose = "services:\n" + service("app", "    working_dir: /app\n    restart: unless-stopped\n    entrypoint: [\"sh\", \"-c\", \"touch /app/skrip-start; exec \\\"$$@\\\"\", \"sh\"]\n    volumes: [\".:/app\"]\n") + service("db", "");
         File.WriteAllText(Path.Combine(dir, "compose.yaml"), compose);
         File.WriteAllText(Path.Combine(sub, "a.sh"), "echo dari-skrip \"$1\"\n");
         Task<(int Code, string Out, string Err)> vmc(string cwd, params string[] args) => RunVmc(exe, config, cwd, args);
@@ -212,12 +241,49 @@ static partial class Tests
             Ok(r.Code == 0 && r.Err.Contains("antrean") && (await vmc(dir, "pwd")).Out == "/kerja" && AppConfig.Load(config).Projects.Single().Services.Values.Single() == "antrean", "pilihan diingat: " + r.Err);
 
             await vmc(dir, "docker", "compose", "stop");
-            r = await vmc(dir, "pwd");
-            var states = (await ssh.Run("docker ps -q --filter label=com.docker.compose.project=" + name + "-vmc")).Out.Trim();
-            Ok(r.Code == 1 && r.Out == "" && r.Err.Contains(name + "-vmc-antrean-1 is stopped") && states == "", "container mati: ditolak dan tidak dinyalakan: " + r.Err);
+            async Task<string> containers(string which) => (await ssh.Run("docker ps " + which + " --filter label=com.docker.compose.project=" + name + "-vmc --format '{{.Names}}'")).Out.Trim();
+            var old = await containers("-a");
+            File.Delete(Path.Combine(dir, "skrip-start"));
+            r = await vmc(sub, "sh", "-c", "pwd; echo isi > dari-sementara.txt; exit 7");
+            Ok(r is { Code: 7, Out: "/kerja/Src" } && r.Err.StartsWith("[VM Control]") && r.Err.Contains("temporary container") && !r.Err.Contains('\n'), "container mati: berjalan di container sementara, dan kode keluar diteruskan: " + r.Code + " " + r.Out + " " + r.Err);
+            Ok(File.Exists(Path.Combine(sub, "dari-sementara.txt")), "file buatannya muncul di Windows");
+            r = await vmc(sub, "-s", "app", "sh", "-c", "pwd; ls /app");
+            Ok(r.Code == 0 && r.Out.StartsWith("/app/Src") && !r.Out.Contains("skrip-start"), "skrip start tidak dijalankan: " + r.Out + " " + r.Err);
+            Ok(await containers("") == "" && await containers("-a") == old, "container proyek tidak dinyalakan, dan yang sementara dihapus");
+            r = await vmc(dir, "tidak-ada-program");
+            Ok(r.Code is 126 or 127, "program yang tidak ada di container sementara: " + r.Code + " " + r.Err);
+
+            var start = DockerStart(config, dir, "sleep", "300");
+            start.FileName = exe;
+            using (var waiting = Process.Start(start))
+            {
+                _ = waiting.StandardOutput.ReadToEndAsync();
+                _ = waiting.StandardError.ReadToEndAsync();
+                async Task<bool> until(bool running)
+                {
+                    for (int i = 0; i < 80; i++, await Task.Delay(500))
+                        if ((await containers("") != "") == running)
+                            return true;
+                    return false;
+                }
+                Ok(await until(true), "container sementara berjalan selama perintahnya berjalan");
+                await vmc(dir, "docker", "ps"); // status dibaca ulang
+                Ok(app.Get(a => a.Status.Containers.All(c => !System.Text.RegularExpressions.Regex.IsMatch(c.Name, "^vmc-[0-9a-f]{12}$"))), "container sementara tidak tampil di aplikasi");
+                waiting.Kill(true);
+                Ok(await until(false) && await containers("-a") == old, "terminal ditutup: container sementara dihapus");
+            }
+
             await vmc(dir, "docker", "compose", "down");
             r = await vmc(dir, "pwd");
-            Ok(r.Code == 1 && r.Err.Contains("has no containers yet"), "setelah down: " + r.Err);
+            Ok(r is { Code: 0, Out: "/kerja" } && await containers("-a") == "", "setelah down: tetap berjalan, tanpa meninggalkan container: " + r.Out + " " + r.Err);
+            r = await vmc(dir, "-s", "salah", "ls");
+            Ok(r.Code == 1 && r.Err.Contains("antrean, app, db"), "setelah down: layanan yang salah: " + r.Err);
+            File.WriteAllText(Path.Combine(dir, "compose.yaml"), "services:\n  baru:\n    build: .\n");
+            r = await vmc(dir, "ls");
+            Ok(r.Code == 1 && r.Out == "" && r.Err.Contains("has not been built yet") && r.Err.Contains("vmc docker compose up -d"), "image belum pernah dibuat: " + r.Err);
+            File.WriteAllText(Path.Combine(dir, "compose.yaml"), "services: [\n");
+            r = await vmc(dir, "ls");
+            Ok(r.Code == 1 && r.Err.Contains("Compose files of"), "file compose salah: " + r.Err);
             await DirectLive(app, ssh, vmc, exe, config, Directory.CreateDirectory(Path.Combine(root, name + "-langsung")).FullName);
         }
         finally

@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.IO.Pipes;
+using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -37,6 +38,11 @@ static class Program
                 Console.WriteLine(CliText.VmcUsage);
                 return 0;
             }
+            if (args.Length == 1 && args[0] == "--version")
+            {
+                ShowVersion();
+                return 0;
+            }
             // "vmc docker ..." sama dengan "docker ...", tetapi hanya di folder proyek terdaftar. Selain itu dijalankan di container proyek.
             if (args[0].Equals("docker", StringComparison.OrdinalIgnoreCase))
                 args = args[1..];
@@ -56,6 +62,17 @@ static class Program
         {
             return Fail(e is InvalidOperationException ? e.Message : CliText.CliUnreachable(e.Message));
         }
+    }
+
+    static void ShowVersion()
+    {
+        var old = Console.OutputEncoding;
+        if (!Console.IsOutputRedirected)
+            Console.OutputEncoding = System.Text.Encoding.UTF8; // tanda hak cipta tidak ada di halaman kode bawaan terminal
+        var version = Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>().InformationalVersion.Split('+')[0];
+        Console.WriteLine("vmc " + version + "\n©fshvmc26 | co Authored by Claude Code");
+        if (!Console.IsOutputRedirected)
+            Console.OutputEncoding = old;
     }
 
     static void Say(string text) => Console.Error.WriteLine("[VM Control] " + text);

@@ -20,7 +20,7 @@ public record ServiceContainer(string Name, string Service, string State, string
     internal static bool Contains(string folder, string path) => (path + "/").StartsWith(folder.TrimEnd('/') + "/", StringComparison.Ordinal);
 }
 
-/// <summary>Memilih container untuk "vmc php artisan migrate" dan sejenisnya. Tidak pernah menyalakan apa pun.</summary>
+/// <summary>Memilih container untuk "vmc php artisan migrate" dan sejenisnya. Tidak pernah menyalakan apa pun. Yang mati diganti TemporaryRun.</summary>
 public static class ServicePicker
 {
     /// <summary>Satu container compose per baris. Container yang hilang di antara kedua perintahnya dilewati.</summary>

@@ -27,6 +27,9 @@ public static partial class T
     public static string VmcVmOff => Lang.Text();
     public static string VmcNoContainer(string project) => Lang.Text([project]);
     public static string VmcContainerOff(string container) => Lang.Text([container]);
+    public static string VmcTemporary(string service) => Lang.Text([service]);
+    public static string VmcNotBuilt(string service) => Lang.Text([service]);
+    public static string VmcComposeUnreadable(string project, string error) => Lang.Text([project, error]);
     public static string VmcRestarting(string container, string service) => Lang.Text([container, service]);
     public static string VmcNoService(string service, string all) => Lang.Text([service, all]);
     public static string VmcManyServices(string all, string first) => Lang.Text([all, first]);

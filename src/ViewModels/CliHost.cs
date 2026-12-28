@@ -165,7 +165,7 @@ public class CliHost : IDisposable
     }
 
     /// <summary>
-    /// "vmc php artisan migrate". Proyek dengan file compose: di container-nya yang sedang berjalan; yang mati tidak dinyalakan.
+    /// "vmc php artisan migrate". Proyek dengan file compose: di container-nya yang sedang berjalan, atau di container sementara jika mati atau belum ada.
     /// Proyek lain: langsung di VM, seperti komputer biasa.
     /// </summary>
     async Task Exec(CliMessage q, string[] args, Channel<CliMessage> inbox, Func<CliMessage, Task> send, Action<string> info, CancellationToken ct)
@@ -211,7 +211,7 @@ public class CliHost : IDisposable
             if (near.Count > 0)
                 await InContainer(q, args, asked, match, near, inbox, send, info, ct);
             else if (compose || asked != null)
-                throw new InvalidOperationException(T.VmcNoContainer(match.Project.Name));
+                await InTemporary(q, args, asked, match, T.VmcNoContainer(match.Project.Name), inbox, send, info, ct);
             else
                 await InVm(q, args, match, inbox, send, info, ct);
         }
@@ -222,8 +222,13 @@ public class CliHost : IDisposable
         var p = match.Project;
         var service = asked ?? await Service(near, p, match.VmPath, args[0], q.CanAsk, inbox, send, ct);
         var all = near.Where(c => c.Service == service).ToList();
-        if (all.Count == 0)
-            throw new InvalidOperationException(T.VmcNoService(service, string.Join(", ", near.Select(c => c.Service).Distinct())));
+        if (service == null || all.Count == 0 || args.Length > 0 && !all.Any(c => c.Running))
+        {
+            if (all.Any(c => c.State == "restarting"))
+                throw new InvalidOperationException(Stopped(all));
+            await InTemporary(q, args, service, match, asked != null && all.Count == 0 ? T.VmcNoService(asked, string.Join(", ", near.Select(c => c.Service).Distinct())) : Stopped(all.Count > 0 ? all : near), inbox, send, info, ct);
+            return;
+        }
         if (args.Length == 0)
         {
             Remember(p, near[0].WorkingDir, service);
@@ -231,7 +236,7 @@ public class CliHost : IDisposable
             await send(new CliMessage { Type = "done" });
             return;
         }
-        var target = all.FirstOrDefault(c => c.Running) ?? throw new InvalidOperationException(Stopped(all));
+        var target = all.First(c => c.Running);
         await Flush(p, info, ct);
         var inside = target.Inside(match.VmPath);
         var plan = new CliPlan
@@ -241,6 +246,53 @@ public class CliHost : IDisposable
             Env = new Dictionary<string, string>(),
             Args = new[] { "exec", "-i" }.Concat(q.Tty ? ["-t"] : []).Concat(inside == null ? [] : ["-w", inside]).Append(target.Name).Concat(args.Select(ServicePicker.Argument)).ToList()
         };
+        int code = await Execute(plan, q.Tty, inbox, send, ct);
+        await FetchFiles(p, info, ct);
+        await send(new CliMessage { Type = "done", Code = code });
+    }
+
+    /// <summary>Container layanannya mati atau belum ada. Container proyek dan layanan lain tidak dinyalakan.</summary>
+    /// <param name="service">null jika belum dipilih.</param>
+    /// <param name="unknown">Pesan jika file compose-nya tidak ditemukan dari folder ini.</param>
+    async Task InTemporary(CliMessage q, string[] args, string service, ProjectMatch match, string unknown, Channel<CliMessage> inbox, Func<CliMessage, Task> send, Action<string> info, CancellationToken ct)
+    {
+        var p = match.Project;
+        await Flush(p, info, ct); // file compose dibaca di VM
+        var name = "vmc-" + Guid.NewGuid().ToString("N").Substring(0, 12);
+        var plan = CliPlan.Create(app.Config, TemporaryRun.Arguments("x", null, name, q.Tty, []), q.Cwd, q.Env ?? new Dictionary<string, string>());
+        var set = plan.ReadSet() ?? throw new InvalidOperationException(unknown);
+        var r = await app.Ssh.Run(PortKeeper.ReadScript(set), 60, false, null, ct);
+        if (!r.Ok)
+            throw new InvalidOperationException(T.VmcComposeUnreadable(p.Name, r.Message));
+        var all = TemporaryRun.Read(r.Out);
+        if (all.Count == 0)
+            throw new InvalidOperationException(unknown);
+        if (service != null && all.All(s => s.Service != service))
+            throw new InvalidOperationException(T.VmcNoService(service, string.Join(", ", all.Select(s => s.Service))));
+        var folder = set.Files[0].Substring(0, set.Files[0].LastIndexOf('/'));
+        if (args.Length == 0)
+        {
+            Remember(p, folder, service);
+            info(T.VmcChosen(p.Name, service));
+            await send(new CliMessage { Type = "done" });
+            return;
+        }
+        if (service == null && p.Services.TryGetValue(folder, out var chosen) && all.Any(s => s.Service == chosen))
+            service = chosen;
+        var options = service != null ? [service] : TemporaryRun.Candidates(all, match.VmPath);
+        var images = all.Where(s => options.Contains(s.Service)).Select(s => s.Name);
+        var found = (await app.Ssh.Run(TemporaryRun.Look(images, options.Count > 1 && !args[0].Contains('/') ? args[0] : null), 120, false, null, ct)).Out.Split('\n', StringSplitOptions.TrimEntries).ToHashSet();
+        var having = options.Where(o => found.Contains("PUNYA " + all.First(s => s.Service == o).Name)).ToList();
+        service ??= await Choose(having.Count > 0 ? having : options, p, folder, q.CanAsk, inbox, send, ct);
+        var target = all.First(s => s.Service == service);
+        if (!found.Contains("ADA " + target.Name))
+            throw new InvalidOperationException(T.VmcNotBuilt(service));
+
+        info(T.VmcTemporary(service));
+        plan.Args = TemporaryRun.Arguments(service, target.Inside(match.VmPath), name, q.Tty, args.Select(ServicePicker.Argument));
+        plan.Attach(set, new PortFile("/home/" + app.Config.User + "/.vmcontrol/sementara/" + PortKeeper.Hash(string.Join(":", set.Files) + "\n" + service).Substring(0, 16) + ".yaml", TemporaryRun.Override(r.Out, service)));
+        plan.Before += " && " + TemporaryRun.Cleanup(name);
+        plan.Env["COMPOSE_IGNORE_ORPHANS"] = "1"; // peringatannya hanya berguna untuk "up"
         int code = await Execute(plan, q.Tty, inbox, send, ct);
         await FetchFiles(p, info, ct);
         await send(new CliMessage { Type = "done", Code = code });
@@ -411,16 +463,16 @@ public class CliHost : IDisposable
     static string Stopped(IReadOnlyList<ServiceContainer> all) => all.FirstOrDefault(c => c.State == "restarting") is ServiceContainer looping
         ? T.VmcRestarting(looping.Name, looping.Service) : T.VmcContainerOff(string.Join(", ", all.Select(c => c.Name)));
 
-    /// <summary>Layanan yang punya program ini. Ditanyakan hanya jika ada beberapa, lalu diingat.</summary>
+    /// <summary>Layanan yang punya program ini. Ditanyakan hanya jika ada beberapa, lalu diingat. null jika semua container yang berisi kode proyek mati.</summary>
     async Task<string> Service(List<ServiceContainer> near, ProjectConfig p, string vmPath, string program, bool canAsk, Channel<CliMessage> inbox, Func<CliMessage, Task> send, CancellationToken ct)
     {
         var known = p.Services.TryGetValue(near[0].WorkingDir, out var chosen) ? near.Where(c => c.Service == chosen).ToList() : [];
         if (known.Count > 0 && !known.Any(c => c.Running))
-            return chosen; // pilihan pengguna tidak diganti diam-diam; pemanggilnya menjelaskan bahwa container-nya mati
+            return chosen; // pilihan pengguna tidak diganti diam-diam; pemanggilnya memakai container sementara
         var options = ServicePicker.Services(near, p, vmPath);
         var those = near.Where(c => options.Contains(c.Service)).ToList();
         if (known.Count == 0 && !those.Any(c => c.Running))
-            throw new InvalidOperationException(Stopped(those));
+            return !those.Any(c => c.State == "restarting") ? null : throw new InvalidOperationException(Stopped(those));
         var running = near.Where(c => c.Running).ToList();
         if (running.Select(c => c.Service).Distinct().Count() > 1 && !program.Contains('/'))
         {
@@ -432,6 +484,11 @@ public class CliHost : IDisposable
         }
         else if (known.Count > 0)
             return chosen;
+        return await Choose(options, p, near[0].WorkingDir, canAsk, inbox, send, ct);
+    }
+
+    async Task<string> Choose(List<string> options, ProjectConfig p, string workingDir, bool canAsk, Channel<CliMessage> inbox, Func<CliMessage, Task> send, CancellationToken ct)
+    {
         if (options.Count == 1)
             return options[0];
         if (!canAsk)
@@ -440,7 +497,7 @@ public class CliHost : IDisposable
         var answer = await Next(inbox, ct);
         if (answer.Type != "answer" || answer.Code < 1 || answer.Code > options.Count)
             throw new InvalidOperationException(T.VmcNotChosen);
-        Remember(p, near[0].WorkingDir, options[answer.Code - 1]);
+        Remember(p, workingDir, options[answer.Code - 1]);
         return options[answer.Code - 1];
     }
 

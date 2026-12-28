@@ -26,7 +26,7 @@ public class StatusService
         // "ss" hanya menyebut proses milik akun ini, jadi Docker dan layanan sistem tidak ikut.
         "echo '@@ports'; ss -Hltnp 2>/dev/null | sed -nE 's/^\\S+ +\\S+ +\\S+ +(\\S+):([0-9]+) .*pid=([0-9]+),.*/\\1 \\2 \\3/p' | while read -r h p i; do printf '%s\\t%s\\t%s\\n' \"$h\" \"$p\" \"$(readlink /proc/$i/cwd)\"; done\n" +
         "echo '@@ps'\n" +
-        "if L=$(timeout 25 docker ps -a --format '{{.Names}}\\t{{.Image}}\\t{{.State}}\\t{{.Status}}\\t{{.Label \"com.docker.compose.project.working_dir\"}}\\t{{.Ports}}\\t{{.Label \"com.docker.compose.service\"}}' 2>/dev/null); then\n" +
+        "if L=$(timeout 25 docker ps -a --format '{{.Names}}\\t{{.Image}}\\t{{.State}}\\t{{.Status}}\\t{{.Label \"com.docker.compose.project.working_dir\"}}\\t{{.Ports}}\\t{{.Label \"com.docker.compose.service\"}}\\t{{.Label \"" + TemporaryRun.Label + "\"}}' 2>/dev/null); then\n" +
         "printf '%s\\n' \"$L\"; echo '@@dockerok'; fi\n" +
         "echo '@@end'";
 
@@ -56,8 +56,8 @@ public class StatusService
             else if (sec == "@@ps")
             {
                 var f = line.Split('\t');
-                if (f.Length < 6)
-                    continue;
+                if (f.Length < 6 || f.Length > 7 && f[7].Length > 0)
+                    continue; // container sementara milik vmc bukan bagian aplikasi
                 s.Containers.Add(new ContainerInfo { Name = f[0], Image = f[1], State = f[2], Status = f[3], WorkingDir = f[4], Ports = f[5], Project = "", Service = f.Length > 6 ? f[6] : "" });
             }
             else if (sec == "@@ports")

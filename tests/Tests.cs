@@ -58,6 +58,7 @@ static partial class Tests
         else if (a[0] == "terminal")
         {
             PickService();
+            OffContainer();
             OwnComputer();
             await Cli();
             await SettingsSuite();
@@ -148,6 +149,7 @@ static partial class Tests
         PortPicking();
         PortShift();
         PickService();
+        OffContainer();
         OwnComputer();
         ComposePortFiles();
         MigrateFiles();
