@@ -255,7 +255,7 @@ Pesan error memakai pola yang sama: apa yang terjadi, lalu apa yang harus dilaku
 
 Hal berikut disampaikan terus terang di panduan:
 
-- Build dan aplikasi berat lebih lambat, karena CPU VM diemulasikan.
+- Build dan aplikasi berat lebih lambat jika laptop tidak menyediakan akselerasi Windows (WHPX), karena CPU VM lalu diemulasikan.
 - Perintah pertama setelah laptop menyala harus menunggu VM booting.
 - Folder dependensi berada di VM, kecuali diambil secara manual.
 - `host.docker.internal` tidak otomatis tersedia seperti di Docker Desktop.

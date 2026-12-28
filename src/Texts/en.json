@@ -286,6 +286,8 @@
   "StartingVm": "Turning on the VM (attempt {0} of 3)...",
   "StoppedWaiting": "Stopped waiting. The VM stays on.",
   "QemuExited": "The VM stopped by itself while starting. Close heavy programs to free up RAM, then try again. If it happens again, see the VM boot tab in Advanced, VM.",
+  "Accelerating": "The VM is using Windows acceleration.",
+  "AccelerationFailed": "The VM failed to start with Windows acceleration. Continuing without it, so it will be slower.",
   "VmReady": "The VM is ready.",
   "SshSilent": "The VM is on, but hasn't answered after {0} minutes. Restart Docker. If it happens again, see the VM boot tab in Advanced, VM.",
   "PanicRetry": "Kernel panic while booting. The VM was stopped to try again.",

@@ -41,6 +41,7 @@ static partial class Tests
             await OnOneThread(Scanning);
             await Setup();
             await ClockSuite();
+            await AccelerationSuite();
             FreshSuite();
             await MessageSuite();
             await ReportSuite();
@@ -54,6 +55,8 @@ static partial class Tests
             await ReleaseSuite();
         else if (a[0] == "laporan")
             await ReportSuite();
+        else if (a[0] == "mesin")
+            await AccelerationSuite();
         else if (a[0] == "jam")
             await ClockSuite();
         else if (a[0] == "kerangka")
@@ -245,7 +248,7 @@ static partial class Tests
                         cfg.Cpus = int.Parse(Regex.Match(cl, @"-smp (\d+)").Groups[1].Value);
                         cfg.MemoryMb = int.Parse(Regex.Match(cl, @"-m (\d+)").Groups[1].Value);
                         var old = ",hostfwd=tcp:127.0.0.1:8000-:8000,hostfwd=tcp:127.0.0.1:5173-:5173,hostfwd=tcp:127.0.0.1:8080-:8080";
-                        Ok(cl.Replace(old, "").EndsWith(qemu.QemuArgs()), "argumen QEMU sama dengan VM yang berjalan, tanpa penerus port web");
+                        Ok(cl.Replace(old, "").EndsWith(qemu.QemuArgs(cl.Contains("-accel whpx"))), "argumen QEMU sama dengan VM yang berjalan, tanpa penerus port web");
                     }
                 var logs = new List<string>();
                 await qemu.Start(logs.Add);

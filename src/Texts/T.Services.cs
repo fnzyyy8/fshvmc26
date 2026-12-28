@@ -51,6 +51,8 @@ public static partial class T
     public static string StartingVm(int attempt) => Lang.Text([attempt]);
     public static string StoppedWaiting => Lang.Text();
     public static string QemuExited => Lang.Text();
+    public static string Accelerating => Lang.Text();
+    public static string AccelerationFailed => Lang.Text();
     public static string VmReady => Lang.Text();
     public static string SshSilent(int minutes) => Lang.Text([minutes]);
     public static string PanicRetry => Lang.Text();

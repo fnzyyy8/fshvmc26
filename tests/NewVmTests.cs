@@ -37,7 +37,7 @@ static partial class Tests
         Ok(made.Ok, "disk sementara siap " + made.Message);
 
         // Tanpa internet: pemasangan Docker sengaja gagal, supaya uji ini tidak mengunduh apa pun.
-        var args = qemu.QemuArgs().Replace("user,id=n0,", "user,id=n0,restrict=on,");
+        var args = qemu.QemuArgs(Acceleration.Available()).Replace("user,id=n0,", "user,id=n0,restrict=on,");
         Func<Process> launch = () => Process.Start(new ProcessStartInfo(Path.Combine(tools, "qemu-system-x86_64.exe"), args) { UseShellExecute = true, WindowStyle = ProcessWindowStyle.Hidden });
         var vm = launch();
         int panics = 0;
@@ -81,8 +81,8 @@ static partial class Tests
             Ok(await run("stat -c %a " + SeedIso.Script + "; sudo -n bash -n " + SeedIso.Script + " && echo SAH") == "755\nSAH", "skrip pemasangan utuh");
             var schema = await run("sudo -n cloud-init schema --system");
             Ok(schema.Contains("Valid"), "susunan user-data diterima cloud-init: " + schema.Replace("\n", " | "));
-            var log = await run("sudo -n timeout 50 " + SeedIso.Script + " 2>&1 | grep 'VM Control'");
-            Ok(log.Contains("memasang Docker") && log.Contains("percobaan 1 gagal") && await run("test -e " + SeedIso.Done + " || echo BELUM") == "BELUM", "tanpa internet: dicoba ulang, dan tidak dianggap siap: " + log.Replace("\n", " | "));
+            var log = await run("sudo -n timeout 50 " + SeedIso.Script + " 2>&1 | grep '^@@'");
+            Ok(log.Contains("@@PASANG") && log.Contains("@@ULANG 1 ") && await run("test -e " + SeedIso.Done + " || echo BELUM") == "BELUM", "tanpa internet: dicoba ulang, dan tidak dianggap siap: " + log.Replace("\n", " | "));
         }
         finally
         {

@@ -43,6 +43,12 @@ Penyiapan VM baru secara otomatis (unduh Ubuntu, buat disk dan kunci, pasang Doc
 
 Rencana dan kemajuannya ada di [docs/peta-jalan.md](docs/peta-jalan.md).
 
+### Akselerasi
+
+VM memakai akselerasi Windows (Windows Hypervisor Platform, WHPX) jika tersedia, tanpa admin. Jika tidak ada, atau VM gagal menyala dengannya, VM berjalan dengan emulasi seperti sebelumnya, hanya lebih lambat. Yang dipakai tertulis di aktivitas saat VM dinyalakan.
+
+Setelah kernel panic atau VM tidak menjawab dengan WHPX, VM Control memakai emulasi dan mencatatnya di `vm\tanpa-akselerasi` di folder QEMU. WHPX dicoba lagi setelah VM Control diperbarui, atau setelah file itu dihapus. Hasil ukurnya ada di [docs/hasil-akselerasi.md](docs/hasil-akselerasi.md).
+
 ## Menambah proyek
 
 1. Di halaman Proyek, tekan **Tambah** lalu pilih foldernya, atau seret foldernya ke jendela VM Control. Untuk banyak proyek sekaligus, tekan **Cari proyek** dan pilih folder induknya: folder berisi file compose, paling dalam 3 tingkat, ditampilkan untuk dicentang. Proyek harus punya file Docker Compose. Drive, folder akun, dan folder seperti Documents ditolak, supaya isinya tidak ikut disalin ke VM.
@@ -221,6 +227,7 @@ Service utama:
 | --- | --- |
 | `SshClient`, `SshConnection` | Menjalankan perintah di VM lewat satu koneksi, termasuk yang bisa dibatalkan |
 | `QemuService` | Menyalakan dan mematikan VM, log booting, snapshot |
+| `Acceleration` | Memeriksa apakah akselerasi Windows (WHPX) bisa dipakai |
 | `DockerService` | Semua perintah docker dan docker compose |
 | `SystemService` | Layanan, log, dan paket Ubuntu |
 | `StatusService` | Membaca keadaan VM, container, dan alamat aplikasi |

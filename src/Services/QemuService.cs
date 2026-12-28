@@ -24,7 +24,20 @@ public class QemuService
     {
         Cfg = cfg;
         this.ssh = ssh;
+        Running = () => IsRunning;
+        Knock = () => ssh.Run("echo READY", 25);
+        Kill = ForceStop;
+        // ShellExecute: VM tidak mewarisi pipa aplikasi ini dan tetap hidup saat aplikasi ditutup.
+        Launch = args => Process.Start(new ProcessStartInfo(QemuExe, args) { UseShellExecute = true, WindowStyle = ProcessWindowStyle.Hidden })?.Dispose();
     }
+
+    // Diganti oleh tes.
+    internal Func<bool> CanAccelerate = Acceleration.Available;
+    internal Func<bool> Running;
+    internal Func<Task<CmdResult>> Knock;
+    internal Func<Task> Kill;
+    internal Action<string> Launch;
+    internal TimeSpan Settle = TimeSpan.FromSeconds(3), Pause = TimeSpan.FromSeconds(2);
 
     public string QemuExe => Path.Combine(Cfg.QemuDir, "qemu", "qemu-system-x86_64.exe");
     public string QemuImg => Path.Combine(Cfg.QemuDir, "qemu", "qemu-img.exe");
@@ -33,6 +46,8 @@ public class QemuService
     public string SetupMarker => Path.Combine(Cfg.QemuDir, "vm", "penyiapan.belum-selesai");
     public string SeedIso => Path.Combine(Cfg.QemuDir, "vm", "penyiapan.iso");
     public string ConsoleLog => Path.Combine(Cfg.QemuDir, "vm", "console.log");
+    /// <summary>Ada jika VM pernah gagal dengan akselerasi. Isinya versi VM Control, supaya dicoba lagi setelah aplikasinya diperbarui.</summary>
+    public string EmulationMarker => Path.Combine(Cfg.QemuDir, "vm", "tanpa-akselerasi");
 
     public Process FindProcess()
     {
@@ -52,13 +67,13 @@ public class QemuService
 
     public bool IsRunning { get { using (var p = FindProcess()) return p != null; } }
 
-    public string QemuArgs()
+    public string QemuArgs(bool fast = false)
     {
         var fwd = new List<string> { Cfg.SshPort + "-:22" };
         if (Cfg.Extras)
             fwd.AddRange(new[] { "9443-:9443", "3390-:3389" });
         Func<string, string> file = path => "file=" + path.Replace(",", ",,"); // koma memisahkan pilihan QEMU
-        return "-name ubuntu-vm -accel \"tcg,thread=multi,tb-size=1024\" -cpu max -smp " + Cfg.Cpus + " -m " + Cfg.MemoryMb +
+        return "-name ubuntu-vm -accel " + (fast ? "whpx" : "\"tcg,thread=multi,tb-size=1024\"") + " -cpu max -smp " + Cfg.Cpus + " -m " + Cfg.MemoryMb +
             " -drive \"" + file(Disk) + ",if=virtio,cache=writeback,discard=unmap\"" +
             " -netdev \"user,id=n0," + string.Join(",", fwd.Select(f => "hostfwd=tcp:127.0.0.1:" + f)) + "\"" +
             " -device virtio-net-pci,netdev=n0 -display none -serial \"file:" + ConsoleLog.Replace(",", ",,") + "\"" +
@@ -90,14 +105,29 @@ public class QemuService
         catch (UnauthorizedAccessException) { }
     }
 
+    static string Version => typeof(QemuService).Assembly.GetName().Version.ToString();
+
+    bool AvoidsAcceleration()
+    {
+        try { return File.Exists(EmulationMarker) && File.ReadAllText(EmulationMarker) == Version; }
+        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { return false; }
+    }
+
+    void AvoidAcceleration()
+    {
+        try { File.WriteAllText(EmulationMarker, Version); }
+        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }
+    }
+
     public static bool HasPanic(string log) => log.Contains("Kernel panic - not syncing");
 
     public async Task Start(Action<string> log, CancellationToken ct = default(CancellationToken), FirstBoot first = null)
     {
         var patience = first?.Limit ?? TimeSpan.FromMinutes(5);
+        bool fast = CanAccelerate() && !AvoidsAcceleration(), launched = false;
         for (int attempt = 1; attempt <= 3; attempt++)
         {
-            if (!IsRunning)
+            if (!Running())
             {
                 if (!File.Exists(QemuExe))
                     throw new FileNotFoundException(T.QemuMissing(QemuExe));
@@ -107,12 +137,14 @@ public class QemuService
                     RemoveSeed();
                 first?.Prepare();
                 log(T.StartingVm(attempt));
-                // ShellExecute: VM tidak mewarisi pipa aplikasi ini dan tetap hidup saat aplikasi ditutup.
-                Process.Start(new ProcessStartInfo(QemuExe, QemuArgs()) { UseShellExecute = true, WindowStyle = ProcessWindowStyle.Hidden });
-                await Task.Delay(3000);
+                if (fast)
+                    log(T.Accelerating);
+                Launch(QemuArgs(fast));
+                launched = true;
+                await Task.Delay(Settle);
             }
             var limit = DateTime.UtcNow + patience;
-            bool panic = false;
+            bool panic = false, died = false;
             while (DateTime.UtcNow < limit)
             {
                 if (ct.IsCancellationRequested)
@@ -120,10 +152,15 @@ public class QemuService
                     log(T.StoppedWaiting);
                     return;
                 }
-                if (!IsRunning)
-                    throw new Exception(T.QemuExited);
+                if (!Running())
+                {
+                    if (!fast || !launched)
+                        throw new Exception(T.QemuExited);
+                    died = true;
+                    break;
+                }
                 // QEMU selalu menerima koneksi walau Ubuntu belum siap, jadi hanya login SSH yang membuktikan VM hidup.
-                var r = await ssh.Run("echo READY", 25);
+                var r = await Knock();
                 if (r.Out.Contains("READY"))
                 {
                     log(T.VmReady);
@@ -137,12 +174,24 @@ public class QemuService
                     panic = true;
                     break;
                 }
-                await Task.Delay(2000);
+                await Task.Delay(Pause);
             }
-            if (!panic)
+            if (fast && launched && !died)
+                AvoidAcceleration();
+            // VM yang diam tidak dimatikan paksa: database di dalamnya bisa sedang berjalan.
+            if (!panic && !died)
                 throw new Exception(T.SshSilent((int)patience.TotalMinutes));
-            log(T.PanicRetry);
-            await ForceStop();
+            if (panic)
+            {
+                log(T.PanicRetry);
+                await Kill();
+            }
+            if (fast && launched)
+            {
+                log(T.AccelerationFailed);
+                fast = false;
+                attempt--; // emulasi tetap mendapat tiga percobaan
+            }
         }
         throw new Exception(T.PanicAgain);
     }

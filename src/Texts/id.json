@@ -286,6 +286,8 @@
   "StartingVm": "Menyalakan VM (percobaan {0} dari 3)...",
   "StoppedWaiting": "Berhenti menunggu. VM tetap menyala.",
   "QemuExited": "VM berhenti sendiri saat dinyalakan. Tutup program berat supaya RAM cukup, lalu coba lagi. Jika terulang, lihat tab Booting VM di Lanjutan, VM.",
+  "Accelerating": "VM memakai akselerasi Windows.",
+  "AccelerationFailed": "VM gagal menyala dengan akselerasi Windows. Dilanjutkan tanpa akselerasi, jadi lebih lambat.",
   "VmReady": "VM siap.",
   "SshSilent": "VM menyala, tetapi belum menjawab setelah {0} menit. Nyalakan ulang Docker. Jika terulang, lihat tab Booting VM di Lanjutan, VM.",
   "PanicRetry": "Kernel panic saat booting. VM dihentikan untuk dicoba lagi.",
