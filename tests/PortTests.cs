@@ -184,6 +184,9 @@ static partial class Tests
         int before = greeting.Connections + http.Connections;
         Ok(await probe.Update(c, open) && probe.Of(late.Port) == WebKind.Http, "container baru yang belum menjawab dicoba lagi");
         Ok(before == 2 && greeting.Connections + http.Connections == before && !await probe.Update(c, open), "port yang sudah dikenali tidak dihubungi lagi");
+        using var direct = new FakeServer(FakeServer.Says("HTTP/1.1 200 OK\r\n\r\n"));
+        open[direct.Port] = direct.Port;
+        Ok(await probe.Update(c, open, [(new PublishedPort("127.0.0.1", direct.Port, direct.Port), "/home/dev/toko")]) && probe.Of(direct.Port) == WebKind.Http, "aplikasi yang berjalan langsung di VM juga dikenali");
         await probe.Update(new ContainerInfo[0], open);
         Ok(probe.Of(http.Port) == WebKind.Unknown, "container yang hilang dilupakan");
     }

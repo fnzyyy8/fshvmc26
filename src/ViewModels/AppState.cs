@@ -173,7 +173,7 @@ public partial class AppState : ObservableObject
             {
                 var ports = await WaitPorts(Ports.Select(p => p.Port).ToHashSet(), limit.Token);
                 var open = ports.Where(p => p.Open).ToDictionary(p => p.Port, p => p.Local);
-                if (await Web.Update(Status.Containers, open) && !Quitting)
+                if (await Web.Update(Status.Containers, open, Status.Apps) && !Quitting)
                     RaiseRefreshed();
             }
         }
@@ -225,6 +225,9 @@ public partial class AppState : ObservableObject
         var dir = c?.WorkingDir ?? Status.Apps.FirstOrDefault(a => a.Port.Port == vmPort).Dir;
         return dir != null && Config.Projects.FirstOrDefault(p => p.Owns(dir)) is ProjectConfig owner ? owner : c != null ? null : Config.Projects.LastOrDefault(p => p.WebLinks(x => x).Any(l => l.Key == vmPort));
     }
+
+    /// <summary>Port aplikasi proyek ini yang berjalan langsung di VM, tanpa container.</summary>
+    public List<int> AppPorts(ProjectConfig p) => Status.Apps.Where(a => p.Owns(a.Dir)).Select(a => a.Port.Port).Distinct().Order().ToList();
 
     /// <summary>Port di Windows untuk port VM ini.</summary>
     public int LocalPort(int vmPort) => Ports.FirstOrDefault(p => p.Port == vmPort)?.Local ?? OwnerOf(vmPort)?.LocalPort(vmPort) ?? vmPort;
@@ -512,6 +515,7 @@ public partial class AppState : ObservableObject
         await Keeper.Prepare(p, CliPlan.SetOf(p), Log, ct);
         Log(T.FirstTimeSlow(p.Name, DockerService.Arguments(command)));
         await Docker.Compose(p, command, LogOutput, ct);
+        Sync.PackagesSoon(p);
     }
 
     public async Task SyncProject(ProjectConfig p, bool force)

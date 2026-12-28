@@ -1,4 +1,5 @@
 using System;
+using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
@@ -27,6 +28,7 @@ public class QemuService
         Running = () => IsRunning;
         Knock = () => ssh.Run("echo READY", 25);
         Kill = ForceStop;
+        InVm = script => ssh.Run(script, 120, true);
         // ShellExecute: VM tidak mewarisi pipa aplikasi ini dan tetap hidup saat aplikasi ditutup.
         Launch = args => Process.Start(StartInfo(args))?.Dispose();
     }
@@ -41,6 +43,7 @@ public class QemuService
     internal Func<Task<CmdResult>> Knock;
     internal Func<Task> Kill;
     internal Action<string> Launch;
+    internal Func<string, Task<CmdResult>> InVm;
     internal TimeSpan Settle = TimeSpan.FromSeconds(3), Pause = TimeSpan.FromSeconds(2);
 
     public string QemuExe => Path.Combine(Cfg.QemuDir, "qemu", "qemu-system-x86_64.exe");
@@ -139,6 +142,7 @@ public class QemuService
                     throw new FileNotFoundException(T.DiskMissing(Disk));
                 if (first == null && Directory.Exists(Path.GetDirectoryName(SeedIso)))
                     RemoveSeed();
+                await GrowDisk(log);
                 first?.Prepare();
                 log(T.StartingVm(attempt));
                 if (fast)
@@ -167,6 +171,7 @@ public class QemuService
                 var r = await Knock();
                 if (r.Out.Contains("READY"))
                 {
+                    await FillDisk(log);
                     log(T.VmReady);
                     return;
                 }
@@ -223,6 +228,46 @@ public class QemuService
             if (!await Task.Run(() => p.WaitForExit(15000)))
                 throw new Exception(T.QemuStuck);
         }
+    }
+
+    // ---------- ukuran disk ----------
+
+    /// <summary>Ukuran disk VM dalam GB, atau 0 jika tidak terbaca. Dibaca langsung dari kepala file qcow2, juga selama VM menyala.</summary>
+    public int DiskGb()
+    {
+        try
+        {
+            using var f = new FileStream(Disk, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            var head = new byte[32];
+            return f.ReadAtLeast(head, 32, false) == 32 && BinaryPrimitives.ReadUInt32BigEndian(head) == 0x514649fb // "QFI\xfb"
+                ? (int)(BinaryPrimitives.ReadInt64BigEndian(head.AsSpan(24)) >> 30) : 0;
+        }
+        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { return 0; }
+    }
+
+    /// <summary>File di Windows hanya sebesar isinya, jadi menambah ukuran tidak langsung memakan tempat. Kegagalannya tidak menghalangi VM menyala.</summary>
+    async Task GrowDisk(Action<string> log)
+    {
+        int now = DiskGb();
+        if (now == 0 || Cfg.DiskGb <= now)
+            return;
+        var r = await ProcessRunner.Exec(QemuImg, "resize -q -f qcow2 \"" + Disk + "\" " + Cfg.DiskGb + "G", 120000, null, CancellationToken.None);
+        log(r.Ok ? T.DiskGrown(now, Cfg.DiskGb) : T.DiskNotGrown(r.Message));
+    }
+
+    /// <summary>Partisi dan sistem file Ubuntu mengikuti ukuran disknya. Aman diulang. growpart butuh tempat sementara, juga saat disknya penuh.</summary>
+    const string UseWholeDisk = """
+        src=$(findmnt -no SOURCE /) && part=$(cat /sys/class/block/${src##*/}/partition) && disk=/dev/$(lsblk -no PKNAME "$src") || exit 1
+        TMPDIR=/dev/shm growpart "$disk" "$part" >/dev/null; [ $? -le 1 ] && resize2fs "$src" 2>&1
+        """;
+
+    async Task FillDisk(Action<string> log)
+    {
+        if (Cfg.DiskGb == 0)
+            return;
+        var r = await InVm(UseWholeDisk);
+        if (!r.Ok)
+            log(T.DiskNotGrown(r.Message));
     }
 
     // ---------- snapshot ----------

@@ -42,6 +42,9 @@ static partial class Tests
             await Setup();
             await ClockSuite();
             await AccelerationSuite();
+            NewProjectRules();
+            PackageMirror();
+            await DiskSuite();
             FreshSuite();
             await MessageSuite();
             await ReportSuite();
@@ -59,6 +62,12 @@ static partial class Tests
             await Cli();
             await SettingsSuite();
             Languages();
+        }
+        else if (a[0] == "paket")
+        {
+            NewProjectRules();
+            PackageMirror();
+            await DiskSuite();
         }
         else if (a[0] == "kosong")
             FreshSuite();
@@ -98,6 +107,12 @@ static partial class Tests
         else if (a[0] == "jam-vm")
         {
             await NewVm(a[1], a[2], ClockLive);
+            if (fail == 0)
+                Directory.Delete(a[1], true);
+        }
+        else if (a[0] == "disk-vm")
+        {
+            await NewVm(a[1], a[2], GrowLive(a[1]));
             if (fail == 0)
                 Directory.Delete(a[1], true);
         }
@@ -385,6 +400,11 @@ static partial class Tests
                 await StartGuardLive(ssh, root, name);
                 return;
             }
+            if (part == "paket-vm")
+            {
+                await PackageLive(ssh, root, name);
+                return;
+            }
             if (part == "port")
             {
                 await SharedPortLive(ssh, root, name);
@@ -454,7 +474,7 @@ static partial class Tests
                     Directory.Delete(root, true);
                     break;
                 }
-                catch (IOException) { if (i == 10) throw; Thread.Sleep(300); } // pemindai Windows bisa masih memegang file
+                catch (Exception e) when (i < 10 && (e is IOException || e is UnauthorizedAccessException)) { Thread.Sleep(300); } // pemindai Windows bisa masih memegang file, dan .NET menolak junction pada percobaan pertama
         }
     }
 }

@@ -9,6 +9,9 @@ using VmControl;
 /// <summary>Booting pertama VM baru dengan ISO penyiapan. Folder, disk, dan port sendiri; VM pengguna tidak disentuh.</summary>
 static partial class Tests
 {
+    /// <summary>Setelan VM sementara yang sedang diuji.</summary>
+    static AppConfig trial;
+
     /// <param name="image">Image Ubuntu yang sudah diunduh. Hanya dibaca.</param>
     /// <param name="instead">Dijalankan di VM itu sebagai ganti pemeriksaan penyiapan.</param>
     static async Task NewVm(string dir, string image, Func<SshClient, Process, Task> instead = null)
@@ -21,6 +24,7 @@ static partial class Tests
         if (Directory.Exists(dir))
             throw new Exception("Folder uji sudah ada: " + dir);
         var c = AppConfig.Load(Path.Combine(dir, "data", "config.json"));
+        trial = c;
         c.QemuDir = dir;
         c.Extras = false;
         c.SshPort = TunnelService.FreePort(2310);

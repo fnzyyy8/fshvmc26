@@ -12,6 +12,9 @@ public record ProjectButtons(MainAction Main, bool Open, bool Stop, bool Restart
     {
         if (!dockerOn)
             return new ProjectButtons(MainAction.TurnOnAndRun, false, false, false);
+        // Aplikasinya berjalan langsung di VM, tanpa container.
+        if (running == 0 && links > 0)
+            return new ProjectButtons(total == 0 ? MainAction.Open : MainAction.Run, total > 0, false, false);
         if (running == 0)
             return new ProjectButtons(MainAction.Run, false, false, false);
         if (running < total)

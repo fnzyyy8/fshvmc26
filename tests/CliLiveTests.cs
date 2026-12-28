@@ -44,8 +44,12 @@ static partial class Tests
 
         public T Get<T>(Func<AppState, T> read) => ui.Invoke(() => read(App));
 
+        bool closed;
         public void Dispose()
         {
+            if (closed)
+                return;
+            closed = true;
             ui.Invoke(() =>
             {
                 host.Dispose();
@@ -85,9 +89,10 @@ static partial class Tests
     /// <summary>File buatan container dan hasil docker cp/save/export sudah ada di Windows saat perintahnya selesai.</summary>
     static async Task CliFiles(SshClient ssh, string config, HeadlessApp app, string a, string b, string image)
     {
+        var p = app.Get(x => x.Config.Projects.Single(q => q.WindowsDir == a));
+        app.Get(x => p.TwoWay = false);
         var r = await RunDocker(config, a, "compose", "cp", "uji:/app/isi.txt", "hasil.txt");
         Ok(r.Code != 0 && !File.Exists(Path.Combine(a, "hasil.txt")), "cp ke Windows ditolak selama perubahan VM tidak diambil: " + r.Err);
-        var p = app.Get(x => x.Config.Projects.Single(q => q.WindowsDir == a));
         app.Get(x => p.TwoWay = true);
         try
         {
@@ -213,7 +218,7 @@ static partial class Tests
                     r = await RunDocker(config, d, "compose", "down", "-v");
                     Ok(r.Code == 0, "docker compose down: " + r.Code + " " + r.Err);
                 }
-                Ok(app.Dialogs.Notified.Count == 0, "down dari terminal tidak memunculkan peringatan");
+                Ok(app.Dialogs.Notified.Count == 0, "down dari terminal tidak memunculkan peringatan" + string.Concat(app.Dialogs.Notified.Select(n => "\n        " + n)));
             }
 
             string[] pids = null;

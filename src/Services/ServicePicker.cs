@@ -45,11 +45,18 @@ public static class ServicePicker
         return all.OrderBy(c => c.Name, StringComparer.Ordinal).ToList();
     }
 
-    /// <summary>Container dari file compose yang paling dekat dengan folder ini. Satu proyek bisa punya beberapa file compose di subfoldernya.</summary>
-    public static List<ServiceContainer> Near(IEnumerable<ServiceContainer> all, ProjectConfig p, string vmPath)
+    /// <summary>Container dari file compose yang paling dekat dengan folder ini. Satu proyek bisa punya beberapa file compose di subfoldernya.
+    /// File compose di folder lain hanya dihitung jika memasang folder ini, atau ditulis di setelan proyek.</summary>
+    /// <param name="any">Layanannya disebut sendiri oleh pengguna, jadi semua container proyek ini boleh.</param>
+    public static List<ServiceContainer> Near(IEnumerable<ServiceContainer> all, ProjectConfig p, string vmPath, bool any = false)
     {
         var mine = all.Where(c => p.Owns(c.WorkingDir)).ToList();
         var nearest = mine.Where(c => ServiceContainer.Contains(c.WorkingDir, vmPath)).Select(c => c.WorkingDir).OrderByDescending(d => d.Length).FirstOrDefault();
+        if (nearest == null && !any && ProjectConfig.Split(p.ComposeFiles).Count == 0)
+        {
+            var mounting = mine.Where(c => c.Inside(vmPath) != null).Select(c => c.WorkingDir).ToHashSet();
+            return mine.Where(c => mounting.Contains(c.WorkingDir)).ToList();
+        }
         return nearest == null ? mine : mine.Where(c => c.WorkingDir == nearest).ToList();
     }
 

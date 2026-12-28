@@ -29,6 +29,8 @@ static partial class Tests
             var broken = new SettingsViewModel(app, new Autostart(Path.Combine(dir, "tidak-ada", "uji.lnk")), cli) { OpenAtLogin = true };
             Ok(!broken.OpenAtLogin && app.StatusText.StartsWith("Pengaturan gagal disimpan."), "buka saat masuk Windows yang gagal dipasang kembali mati: " + app.StatusText);
             await Memory(app, s);
+            FakeDisk(dir);
+            await DiskSetting(app, s);
             Updates(app, link, cli);
             ServiceButtons(app);
             app.Shutdown();

@@ -21,6 +21,8 @@ public class CliHost : IDisposable
     readonly AppState app;
     readonly string pipeName;
     readonly CancellationTokenSource stop = new CancellationTokenSource();
+    /// <summary>Perintah yang prosesnya di VM mungkin masih berjalan.</summary>
+    readonly HashSet<string> active = new HashSet<string>();
 
     public CliHost(AppState app, string pipeName)
     {
@@ -153,6 +155,8 @@ public class CliHost : IDisposable
             var refresh = plan.Command.ChangesContainers ? app.Refresh(false, true) : Task.CompletedTask;
             if (plan.Command.MayWriteFiles)
                 await FetchFiles(plan.Match?.Project ?? app.Config.Projects.FirstOrDefault(x => ProjectFinder.ToVm(x, q.Cwd) != null), info, ct);
+            if (plan.Command.ChangesContainers && plan.Match != null)
+                app.Sync.PackagesSoon(plan.Match.Project);
             if (code == 0 && plan.Command.LeavesRunning)
                 await ShowAddresses(plan.Match?.Project, before, refresh, info);
             await send(new CliMessage { Type = "done", Code = code });
@@ -182,6 +186,8 @@ public class CliHost : IDisposable
             await Install(q, args.Skip(1).ToList(), inbox, send, info, ct);
             return;
         }
+        if (args.Length > 0 && args[0] == "git")
+            throw new InvalidOperationException(T.VmcGit);
         string asked = null;
         if (args.Length > 0 && args[0].StartsWith('-'))
         {
@@ -201,7 +207,7 @@ public class CliHost : IDisposable
             var r = await app.Ssh.Run(ServicePicker.Script, 60, false, null, ct);
             if (!r.Ok)
                 throw new InvalidOperationException(T.DockerNotAnswering);
-            var near = ServicePicker.Near(ServicePicker.Parse(r.Out), match.Project, match.VmPath);
+            var near = ServicePicker.Near(ServicePicker.Parse(r.Out), match.Project, match.VmPath, asked != null);
             if (near.Count > 0)
                 await InContainer(q, args, asked, match, near, inbox, send, info, ct);
             else if (compose || asked != null)
@@ -250,26 +256,44 @@ public class CliHost : IDisposable
             info(T.VmcAlready(match.Project.Name, match.Project.WindowsDir));
         else
         {
-            var first = match.Project.VmDir;
-            var taken = await TakenFolders(match.Project.WindowsDir);
-            match = ProjectFinder.Find(app.Config, q.Cwd, taken, true);
+            bool past = match.Known && await UseAgain(match.Project, q.CanAsk, inbox, send, info, ct);
+            var old = match.Known && !past ? match.Project.VmDir : null;
+            var used = await TakenFolders(match.Project.WindowsDir);
+            Func<string, bool> taken = dir => dir == old || used != null && used(dir);
+            var first = ProjectFinder.Find(app.Config, q.Cwd, null, true, past).Project.VmDir;
+            match = ProjectFinder.Find(app.Config, q.Cwd, taken, true, past);
             bool compose = ProjectFinder.HasCompose(match.Project, q.Cwd);
+            Func<ProjectMatch, ProjectConfig> ready = m => compose || m.Known ? m.Project : ProjectConfig.NewInVm(m.Project);
             if (match.IsNew)
             {
                 if (match.Project.VmDir != first)
                     info(T.FolderTaken(first, match.Project.VmDir));
-                await Confirm(compose ? match.Project : ProjectConfig.NewInVm(match.Project), q.CanAsk, inbox, send, info, ct);
-                match = ProjectFinder.Find(app.Config, q.Cwd, taken, true); // terminal lain bisa sudah mendaftarkannya selama pertanyaan tadi
+                await Confirm(ready(match), q.CanAsk, inbox, send, info, ct);
+                match = ProjectFinder.Find(app.Config, q.Cwd, taken, true, past); // terminal lain bisa sudah mendaftarkannya selama pertanyaan tadi
             }
             if (match.IsNew)
             {
-                app.Config.Projects.Add(compose ? match.Project : ProjectConfig.NewInVm(match.Project));
+                app.Config.Add(ready(match));
                 app.Config.Save();
                 app.RaiseRefreshed();
             }
             info(T.VmcRegistered(match.Project.Name, match.Project.WindowsDir));
         }
         await send(new CliMessage { Type = "done" });
+    }
+
+    /// <summary>Folder ini pernah terdaftar. Tanpa terminal untuk bertanya, folder VM lamanya dipakai: datanya ada di sana.</summary>
+    static async Task<bool> UseAgain(ProjectConfig old, bool canAsk, Channel<CliMessage> inbox, Func<CliMessage, Task> send, Action<string> info, CancellationToken ct)
+    {
+        if (canAsk)
+        {
+            await send(new CliMessage { Type = "ask", Text = T.AskKnownFolder(old.VmDir) });
+            var answer = await Next(inbox, ct);
+            if (answer.Type != "answer" || !answer.Yes)
+                return false;
+        }
+        info(T.KnownFolder(old.VmDir));
+        return true;
     }
 
     /// <summary>null jika VM mati atau tidak menjawab. Sinkronisasi pertama tetap menolak folder yang berisi data lain.</summary>
@@ -303,35 +327,58 @@ public class CliHost : IDisposable
             VmPath = match.VmPath,
             Env = new Dictionary<string, string>(),
             Args = args.Select(ServicePicker.Argument).ToList(),
-            Before = ToolInstaller.Prepare(args[0], Lang.English(T.VmcMissing(args[0], ToolInstaller.For(args[0]))))
+            Before = ToolInstaller.Prepare(args[0], Lang.English(ToolInstaller.For(args[0]) is string tool ? T.VmcMissing(args[0], tool) : T.VmcMissingUnknown(args[0])))
         };
         int code;
         using (var ended = CancellationTokenSource.CreateLinkedTokenSource(ct))
         {
-            _ = OpenPorts(ended.Token);
+            _ = OpenPorts(p, app.AppPorts(p), info, ended.Token);
             try
             {
                 code = await Execute(plan, q.Tty, inbox, send, ct);
             }
             finally { ended.Cancel(); }
         }
+        _ = RefreshPorts(); // port yang baru ditutup tidak boleh dianggap masih terbuka oleh perintah berikutnya
         await FetchFiles(p, info, ct);
         await send(new CliMessage { Type = "done", Code = code });
     }
 
-    /// <summary>Aplikasi yang baru dijalankan langsung di VM segera terbuka di localhost. Tidak ada "docker events" yang memberi tahu portnya.</summary>
-    async Task OpenPorts(CancellationToken ended)
+    /// <summary>Aplikasi yang baru dijalankan langsung di VM segera terbuka di localhost, dan alamatnya ditampilkan. Tidak ada "docker events" yang memberi tahu portnya.</summary>
+    /// <param name="known">Port yang sudah terbuka sebelum perintah ini.</param>
+    async Task OpenPorts(ProjectConfig p, List<int> known, Action<string> info, CancellationToken ended)
     {
         try
         {
-            for (int i = 0; i < 30; i++)
+            for (int i = 0; ; i++)
             {
-                await Task.Delay(2000, ended);
-                if (!app.IsBusy)
-                    await app.Refresh(true, true);
+                await Task.Delay(i < 30 ? 2000 : 10000, ended);
+                await RefreshPorts();
+                var now = app.AppPorts(p);
+                var fresh = now.Except(known).ToList();
+                known = now;
+                if (fresh.Count == 0)
+                    continue;
+                using var limit = CancellationTokenSource.CreateLinkedTokenSource(ended);
+                limit.CancelAfter(5000);
+                var states = await app.WaitPorts(fresh, limit.Token);
+                // Program di terminal menulis port VM. Di Windows nomornya bisa lain.
+                if (!ended.IsCancellationRequested)
+                    foreach (var line in AddressLines(states, port => app.OwnerOf(port)?.Name))
+                        info(line);
             }
         }
         catch (OperationCanceledException) { }
+        catch (Exception e) { app.Log(T.StatusFailed(e.Message)); }
+    }
+
+    async Task RefreshPorts()
+    {
+        try
+        {
+            if (!app.IsBusy && !app.Quitting)
+                await app.Refresh(true, true);
+        }
         catch (Exception e) { app.Log(T.StatusFailed(e.Message)); }
     }
 
@@ -340,6 +387,8 @@ public class CliHost : IDisposable
         if (names.Count == 0)
             throw new InvalidOperationException(T.VmcInstallWhat);
         var script = ToolInstaller.Script(names);
+        if (ProjectFinder.HasCompose(ProjectFinder.Registered(app.Config, q.Cwd).Project, q.Cwd))
+            info(T.VmcInstallCompose);
         using (app.BeginCommand(false))
         {
             await app.EnsureVm(info, ct);
@@ -486,7 +535,10 @@ public class CliHost : IDisposable
     /// <summary>File buatan container sudah ada di Windows saat perintahnya selesai. Kode keluar perintahnya tidak terpengaruh.</summary>
     async Task FetchFiles(ProjectConfig p, Action<string> info, CancellationToken ct)
     {
-        if (p == null || !p.TwoWay || !p.AutoSync)
+        if (p == null || !p.AutoSync)
+            return;
+        app.Sync.PackagesSoon(p);
+        if (!p.TwoWay)
             return;
         try
         {
@@ -535,6 +587,7 @@ public class CliHost : IDisposable
         // Pilihan pertama yang dipakai ssh, jadi pesan "Connection closed" tidak muncul setelah tiap perintah.
         var arguments = "-o LogLevel=ERROR " + app.Ssh.Options(true) + (tty ? " -t " : " -T ") + app.Ssh.Target + " " +
             (tty ? SshClient.TerminalCommand(script) : SshClient.RemoteCommand(script, false));
+        active.Add(id);
         try
         {
             for (int attempt = 1; ; attempt++)
@@ -545,6 +598,7 @@ public class CliHost : IDisposable
                     throw new InvalidOperationException(T.UnknownReply);
                 if (end.Code != 255)
                 {
+                    active.Remove(id);
                     _ = app.Ssh.Run("rm -f " + PidFile(id), 20);
                     return end.Code;
                 }
@@ -552,15 +606,21 @@ public class CliHost : IDisposable
                 var started = await app.Ssh.Run("test -e " + PidFile(id) + " && echo ADA || echo BELUM", 30);
                 if (started.Out.Contains("BELUM") && attempt <= 3)
                     continue;
-                _ = Kill(id);
+                _ = End(id);
                 return end.Code;
             }
         }
         catch (Exception e) when (e is OperationCanceledException || e is IOException || e is ObjectDisposedException)
         {
-            _ = Kill(id); // terminal ditutup: prosesnya di VM tidak boleh tertinggal
+            _ = End(id); // terminal ditutup: prosesnya di VM tidak boleh tertinggal
             throw new OperationCanceledException();
         }
+    }
+
+    async Task End(string id)
+    {
+        await Kill(id);
+        active.Remove(id);
     }
 
     /// <summary>Menghentikan seluruh grup proses: dengan sopan dulu, lalu TERM setelah 15 detik.</summary>
@@ -574,5 +634,13 @@ public class CliHost : IDisposable
         "kill -TERM -- -$p 2>/dev/null\n" +
         "rm -f $f", 60);
 
-    public void Dispose() => stop.Cancel();
+    /// <summary>Aplikasi ditutup. Terminal yang masih terbuka ikut terputus, jadi prosesnya di VM dihentikan lebih dulu. ssh.exe yang sudah berjalan menyelesaikannya sendiri jika melewati batas waktu.</summary>
+    public void Dispose()
+    {
+        if (stop.IsCancellationRequested)
+            return;
+        var left = active.ToList();
+        stop.Cancel();
+        Task.WaitAll(left.Select(id => Task.Run(() => Kill(id))).ToArray(), 5000);
+    }
 }

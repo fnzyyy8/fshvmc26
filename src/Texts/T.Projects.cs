@@ -11,6 +11,11 @@ public static partial class T
     public static string Terminal => Lang.Text();
     public static string CopyDependencies => Lang.Text();
     public static string CopyDependenciesTip => Lang.Text();
+    public static string CopyPackages => Lang.Text();
+    public static string CopyPackagesTip => Lang.Text();
+    public static string CopyingPackages(string project, int files) => Lang.Text([project, files]);
+    public static string PackagesCopied(string project, int copied, int removed) => Lang.Text([project, copied, removed]);
+    public static string PackagesFailed(string project, string message) => Lang.Text([project, message]);
     public static string OpenRecovery => Lang.Text();
     public static string OpenRecoveryTip => Lang.Text();
     public static string Edit => Lang.Text();
@@ -149,6 +154,7 @@ public static partial class T
     public static string PortWillMoveFrom(int asked, int now, string user) => Lang.Text([asked, now, user]);
     public static string NoComposeHere => Lang.Text();
     public static string ComposeBroken(string file) => Lang.Text([file]);
+    public static string RunsInVm => Lang.Text();
     public static string EnvMissing => Lang.Text();
     public static string AlreadyConnected(string folder, string project) => Lang.Text([folder, project]);
     public static string ComposeLabel => Lang.Text();

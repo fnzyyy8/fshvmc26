@@ -146,7 +146,10 @@ static class Program
 
         int? code = null;
         using var reader = new StreamReader(pipe);
-        for (CliMessage m; (m = await CliProtocol.Read(reader, CancellationToken.None)) != null;)
+        var next = CliProtocol.Read(reader, CancellationToken.None);
+        for (CliMessage m; (m = await next) != null;)
+        {
+            next = null;
             switch (m.Type)
             {
                 case "info":
@@ -162,7 +165,15 @@ static class Program
                     break;
                 case "run":
                     running = true;
-                    code = SshProcess.Run(m.Exe, m.Arguments);
+                    var ssh = Task.Run(() => SshProcess.Run(m.Exe, m.Arguments));
+                    // Alamat aplikasi baru diketahui selagi perintahnya berjalan.
+                    next = CliProtocol.Read(reader, CancellationToken.None);
+                    while (await Task.WhenAny(ssh, next) == next && next.IsCompletedSuccessfully && next.Result is { Type: "info" } news)
+                    {
+                        Say(news.Text);
+                        next = CliProtocol.Read(reader, CancellationToken.None);
+                    }
+                    code = await ssh;
                     running = false;
                     // Ctrl+C tanpa terminal penuh mematikan ssh.exe, bukan prosesnya di VM.
                     // Pipa yang ditutup tanpa "exit" membuat VM Control menghentikannya.
@@ -175,6 +186,8 @@ static class Program
                 case "fail":
                     return Fail(m.Text);
             }
+            next ??= CliProtocol.Read(reader, CancellationToken.None);
+        }
         return code ?? Fail(CliText.CliConnectionLost);
     }
 }

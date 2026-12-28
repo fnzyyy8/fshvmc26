@@ -37,6 +37,7 @@ public partial class SettingsViewModel : PageViewModel
     // Teks, bukan angka: isian yang salah ketik harus bisa ditampilkan dan dijelaskan.
     [ObservableProperty] public partial string Cpus { get; set; }
     [ObservableProperty] public partial string MemoryGb { get; set; }
+    [ObservableProperty] public partial string DiskGb { get; set; }
     [ObservableProperty] public partial bool Notify { get; set; }
     [ObservableProperty] public partial bool OpenAtLogin { get; set; }
     /// <summary>Menyalakannya juga menyalakan OpenAtLogin, karena aplikasinya yang menyalakan Docker.</summary>
@@ -60,6 +61,22 @@ public partial class SettingsViewModel : PageViewModel
     /// <summary>Dibulatkan ke bawah, supaya batas yang ditampilkan selalu diterima.</summary>
     static string MaxGb => Gb(MaxMemory / 512 * 512);
     public string CpuHint => T.CpuRange(Environment.ProcessorCount);
+    /// <summary>Disk hanya bisa dibesarkan. 0 jika ukurannya tidak terbaca.</summary>
+    int MinDisk => app.Qemu.DiskGb();
+    /// <summary>Yang sudah dipakai file disknya, ditambah ruang kosong di Windows dikurangi 10 GB.</summary>
+    int MaxDisk
+    {
+        get
+        {
+            try
+            {
+                var file = new FileInfo(app.Qemu.Disk);
+                return Math.Max(MinDisk, (int)((file.Length + new DriveInfo(Path.GetPathRoot(file.FullName)).AvailableFreeSpace >> 30) - 10));
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is ArgumentException) { return MinDisk; }
+        }
+    }
+    public string DiskHint => MinDisk == 0 ? "" : T.DiskRange(MinDisk, MaxDisk);
     public string MemoryHint => T.MemoryRange(Gb(MinMemory), MaxGb);
 
     void RefreshTexts()
@@ -72,6 +89,7 @@ public partial class SettingsViewModel : PageViewModel
         OnPropertyChanged(nameof(Language));
         OnPropertyChanged(nameof(CpuHint));
         OnPropertyChanged(nameof(MemoryHint));
+        OnPropertyChanged(nameof(DiskHint));
         OnPropertyChanged(nameof(DockerWarning));
         OnPropertyChanged(nameof(VersionText));
     }
@@ -134,6 +152,7 @@ public partial class SettingsViewModel : PageViewModel
         var c = app.Config;
         Cpus = c.Cpus.ToString();
         MemoryGb = Gb(c.MemoryMb);
+        ShowDisk();
         DockerTunnel = c.DockerTunnel;
         ShowSwitches();
         otherDocker = cli.FindOther();
@@ -143,6 +162,12 @@ public partial class SettingsViewModel : PageViewModel
             Snapshots = await app.Qemu.Snapshots();
         }
         catch (Exception e) { app.Log(T.SnapshotsFailed(e.Message)); }
+    }
+
+    void ShowDisk()
+    {
+        DiskGb = MinDisk == 0 ? "" : Math.Max(MinDisk, app.Config.DiskGb).ToString();
+        OnPropertyChanged(nameof(DiskHint));
     }
 
     // ---------- Umum: langsung tersimpan ----------
@@ -227,8 +252,14 @@ public partial class SettingsViewModel : PageViewModel
             app.StatusText = T.BadMemory(Gb(MinMemory), MaxGb);
             return;
         }
-        var (oldCpus, oldMemory) = (app.Config.Cpus, app.Config.MemoryMb);
-        Apply(() => Store(c => (c.Cpus, c.MemoryMb) = (cpus, memory), c => (c.Cpus, c.MemoryMb) = (oldCpus, oldMemory)), T.SettingsNotSaved);
+        var (oldCpus, oldMemory, oldDisk) = (app.Config.Cpus, app.Config.MemoryMb, app.Config.DiskGb);
+        int disk = oldDisk, min = MinDisk;
+        if (min > 0 && (DiskGb ?? "").Trim() != Math.Max(min, oldDisk).ToString() && (!int.TryParse(DiskGb, out disk) || disk < min || disk > MaxDisk))
+        {
+            app.StatusText = T.BadDisk(min, MaxDisk);
+            return;
+        }
+        Apply(() => Store(c => (c.Cpus, c.MemoryMb, c.DiskGb) = (cpus, memory, disk), c => (c.Cpus, c.MemoryMb, c.DiskGb) = (oldCpus, oldMemory, oldDisk)), T.SettingsNotSaved);
     }
 
     /// <summary>Koma dan titik sama-sama tanda desimal, apa pun bahasanya. Nilai yang tidak diubah tetap persis sama, walaupun tampilannya dibulatkan.</summary>

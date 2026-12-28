@@ -41,6 +41,7 @@
     <CheckBox IsChecked="{Binding UseGitIgnore}" Content="{v:Text UseGitIgnore}"/>
     <CheckBox IsChecked="{Binding AutoSync}" Content="{v:Text AutoSync}"/>
     <CheckBox IsChecked="{Binding TwoWay}" Content="{v:Text TwoWay}"/>
+    <CheckBox IsChecked="{Binding CopyPackages}" Content="{v:Text CopyPackages}" ToolTip="{v:Text CopyPackagesTip}"/>
     </StackPanel>
     </Expander>
   </StackPanel>

@@ -10,7 +10,8 @@ namespace VmControl;
 public static class ToolInstaller
 {
     /// <param name="Commands">Alatnya dianggap ada jika semua perintah ini ada.</param>
-    sealed record Tool(string Name, string[] Aliases, string[] Commands, string Packages, string Version);
+    /// <param name="Npm">Paket npm, bukan paket Ubuntu. Node ikut dipasang.</param>
+    sealed record Tool(string Name, string[] Aliases, string[] Commands, string Packages, string Version, bool Npm = false);
 
     static readonly Tool[] Tools =
     [
@@ -19,15 +20,21 @@ public static class ToolInstaller
         new("node", ["nodejs", "npm", "npx"], ["node", "npm"], "xz-utils curl ca-certificates", "node --version"),
         new("java", ["jdk", "javac", "maven", "mvn"], ["javac", "mvn"], "default-jdk-headless maven", "javac --version"),
         new("python", ["python3", "pip", "pip3"], ["python", "pip"], "python3-venv python3-pip python-is-python3", "python --version"),
-        new("go", ["golang"], ["go"], "golang-go", "go version")
+        new("go", ["golang"], ["go"], "golang-go", "go version"),
+        // Nama programnya bukan nama paketnya.
+        new("mysql", ["mysqldump"], ["mysql"], "mysql-client", "mysql --version"),
+        new("psql", ["pg_dump", "pg_restore"], ["psql"], "postgresql-client", "psql --version"),
+        new("redis-cli", [], ["redis-cli"], "redis-tools", "redis-cli --version"),
+        new("pnpm", [], ["pnpm"], "", "pnpm --version", true),
+        new("yarn", [], ["yarn"], "", "yarn --version", true)
     ];
 
     const string NodeRelease = "https://nodejs.org/dist/latest-v24.x";
 
     static Tool Find(string name) => Tools.FirstOrDefault(t => t.Name == name || t.Aliases.Contains(name));
 
-    /// <summary>Nama untuk "vmc install" yang menyediakan perintah ini. Selain yang dikenal, dianggap nama paket Ubuntu.</summary>
-    public static string For(string command) => Find(command)?.Name ?? command;
+    /// <summary>Nama untuk "vmc install" yang menyediakan perintah ini, atau null jika nama paketnya tidak diketahui.</summary>
+    public static string For(string command) => Find(command)?.Name;
 
     /// <summary>Skrip bash untuk root. Melempar pesan untuk pengguna jika namanya tidak bisa menjadi nama paket.</summary>
     public static string Script(IEnumerable<string> names)
@@ -36,6 +43,10 @@ public static class ToolInstaller
         foreach (var n in all.Where(n => !Regex.IsMatch(n, @"^[a-z0-9][a-z0-9+.-]*\z")))
             throw new InvalidOperationException(T.VmcBadPackage(n));
         var known = all.Select(Find).Where(t => t != null).Distinct().ToList();
+        var npm = known.Where(t => t.Npm).ToList();
+        known.RemoveAll(npm.Contains);
+        if (npm.Count > 0 && known.All(t => t.Name != "node"))
+            known.Add(Find("node"));
         var other = all.Where(n => Find(n) == null).Distinct().ToList();
         var s = new StringBuilder("set -eo pipefail\n" +
             // Tanpa NEEDRESTART_SUSPEND, Ubuntu bisa menyalakan ulang Docker beserta semua container setelah memasang paket.
@@ -58,6 +69,8 @@ public static class ToolInstaller
                 "  sha256sum -c sum\n" +
                 "  tar -xJf \"$f\" -C /usr/local --strip-components=1 --no-same-owner --exclude='*.md' --exclude='*/LICENSE'\n" +
                 "fi\n");
+        foreach (var t in npm)
+            s.Append("if has " + t.Name + "; then say \"" + t.Name + " is already installed: $(" + t.Version + ")\"; else npm install -g --prefix /usr/local " + t.Name + "; fi\n");
         s.Append("if [ -n \"$packages\" ]; then say \"Done.\"; fi\n");
         return s.ToString();
     }

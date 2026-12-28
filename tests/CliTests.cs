@@ -48,7 +48,7 @@ static partial class Tests
             var m = ProjectFinder.Find(cfg, Path.Combine(root, "TOKO BARU", "API", "SRC"));
             Ok(m.IsNew && m.Project.Name == "Toko Baru" && m.Project.VmDir == "/home/dev/toko-baru" && m.VmPath == "/home/dev/toko-baru/api/src", "akar dari .git, huruf sesuai disk");
             Ok(m.Project.Url == "" && m.Project.Ports == "" && m.Project.AutoSync, "proyek baru tanpa setelan khusus");
-            Ok(m.Project.Exclude == ".git" && m.Project.FirstCopyOnly == "", "proyek baru tanpa pengecualian Laravel");
+            Ok(m.Project.Exclude == ".git, node_modules, .venv, __pycache__" && m.Project.FirstCopyOnly == "", "proyek baru tanpa pengecualian Laravel");
             cfg.Projects.Add(m.Project);
             Ok(!ProjectFinder.Find(cfg, Path.Combine(root, "Toko Baru")).IsNew, "proyek terdaftar didahulukan");
             Ok(ProjectFinder.Find(cfg, Path.Combine(root, "lepas")).Project.Name == "lepas", "akar dari file compose");

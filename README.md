@@ -9,7 +9,7 @@ Berjalan sebagai akun Windows biasa. Akses root hanya berlaku di dalam VM.
 | --- | --- |
 | Proyek | Daftar proyek dan container-nya. Pilih salah satu untuk melihat Log, Info, dan Pemakaian (CPU, RAM) serta tombol kendalinya |
 | Panduan | Cara mulai bekerja, perintah harian, GitHub, yang berbeda di laptop ini, dan masalah umum |
-| Setelan | CPU, RAM, bahasa, notifikasi, akses Docker, snapshot disk, dan versi aplikasi |
+| Setelan | CPU, RAM, disk, bahasa, notifikasi, akses Docker, snapshot disk, dan versi aplikasi |
 | Lanjutan, VM | Status VM, beban CPU, terminal, aktivitas, log booting dan log Ubuntu. Tombol Portainer dan desktop Ubuntu hanya ada jika VM-nya memilikinya |
 | Lanjutan, Konsol | Jalankan perintah di VM, bisa sebagai root |
 | Lanjutan, Sistem | Layanan Ubuntu, pembaruan paket, dan pembersihan cache Docker |
@@ -31,7 +31,7 @@ Di halaman Proyek:
 
 ## Bahasa
 
-Pilih **Indonesia** atau **English** di **Setelan** > **Bahasa**. Bahasa dan pilihan lain di bagian **Umum** langsung dipakai dan disimpan. CPU, RAM, dan akses Docker baru tersimpan setelah menekan **Simpan**. Selama ada pekerjaan yang berjalan, semuanya terkunci.
+Pilih **Indonesia** atau **English** di **Setelan** > **Bahasa**. Bahasa dan pilihan lain di bagian **Umum** langsung dipakai dan disimpan. CPU, RAM, disk, dan akses Docker baru tersimpan setelah menekan **Simpan**. Selama ada pekerjaan yang berjalan, semuanya terkunci.
 
 Pesan `[VM Control]` di terminal memakai bahasa yang sama. Keluaran Docker, log, dan nama container tidak diterjemahkan. Catatan yang sudah tertulis tetap dalam bahasa saat ditulis.
 
@@ -82,7 +82,9 @@ vmc ping
 
 `vmc init` langsung mendaftarkan foldernya, juga saat VM mati. `vmc ping` memberi tahu apakah folder ini terdaftar dan apakah VM menyala. `vmc --help` menampilkan semua perintah.
 
-Semua perintah `vmc` lain, termasuk `vmc docker` dan `vmc install`, ditolak di folder yang belum terdaftar. Folder juga bisa didaftarkan lewat **Tambah proyek**. Salinan pertama di atas 1 GB atau 50.000 file ditanyakan dulu. Folder tanpa file Compose didaftarkan dengan sinkronisasi dua arah.
+Semua perintah `vmc` lain, termasuk `vmc docker` dan `vmc install`, ditolak di folder yang belum terdaftar. Folder juga bisa didaftarkan lewat **Tambah proyek**. Salinan pertama di atas 1 GB atau 50.000 file ditanyakan dulu. Proyek baru didaftarkan dengan sinkronisasi dua arah.
+
+Folder yang pernah terdaftar lalu dilepas dikenali lagi. `vmc init` bertanya apakah folder VM lamanya dipakai lagi, beserta setelan dan database-nya. Jawab `n` untuk mulai dari awal; folder lamanya tidak dihapus.
 
 **2. Pasang alat, sekali untuk semua proyek**
 
@@ -90,18 +92,33 @@ Semua perintah `vmc` lain, termasuk `vmc docker` dan `vmc install`, ditolak di f
 vmc install php node
 ```
 
-Yang dikenal: `php` (dengan Composer), `node` (dengan npm), `java` (dengan Maven), `python` (dengan pip), dan `go`. Nama lain dianggap nama paket Ubuntu. Alat yang sudah ada tidak dipasang lagi. Node diambil dari nodejs.org dan dicocokkan dengan hash-nya; yang lain dari Ubuntu. VM hanya punya satu versi tiap alat. Proyek yang butuh versi lain menentukannya di `Dockerfile`.
+Yang dikenal: `php` (dengan Composer), `node` (dengan npm), `java` (dengan Maven), `python` (dengan pip), `go`, `mysql`, `psql`, `redis-cli`, `pnpm`, dan `yarn`. Nama lain dianggap nama paket Ubuntu. Alat yang sudah ada tidak dipasang lagi. Node diambil dari nodejs.org dan dicocokkan dengan hash-nya; yang lain dari Ubuntu. VM hanya punya satu versi tiap alat. Proyek yang butuh versi lain menentukannya di `Dockerfile`. Begitu juga alat untuk proyek dengan file Compose, karena perintahnya berjalan di container.
 
 **3. Buat proyek, tanpa Docker**
 
 ```powershell
 vmc composer create-project --no-scripts laravel/laravel .
+vmc cp .env.example .env
+vmc php artisan key:generate
+vmc touch database/database.sqlite
 vmc composer require inertiajs/inertia-laravel
 vmc npm install vue @inertiajs/vue3
+```
+
+`--no-scripts` mencegah Laravel menjalankan migrasi sendiri, jadi `.env`, kunci aplikasi, dan file database dibuat sendiri. Halaman Laravel masih error 500 sampai tabelnya ada. Jika sudah siap membuat tabelnya, jalankan `vmc php artisan migrate`.
+
+Jalankan aplikasinya, masing-masing di satu terminal:
+
+```powershell
+vmc php artisan serve
 vmc npm run dev
 ```
 
-`--no-scripts` mencegah Laravel menjalankan migrasi sendiri. File buatan perintahnya muncul di Windows, sedangkan `vendor` dan `node_modules` tetap di VM. Aplikasi yang membuka port dari folder proyek terbuka di `localhost` Windows.
+Terminal menampilkan alamat yang dibuka di Windows, misalnya `[VM Control] Address: localhost:8000`. Pakai alamat itu: nomornya berbeda dari yang ditulis Laravel jika portnya sudah dipakai program lain.
+
+File buatan perintahnya muncul di Windows, sedangkan `node_modules` dan `vendor` di sebelah `composer.json` tetap di VM, juga di subfolder. Aplikasi yang membuka port dari folder proyek terbuka di `localhost` Windows, dan tombolnya muncul di halaman **Proyek**.
+
+Git tetap dipakai di Windows. Folder `.git` tidak disalin ke VM, jadi `vmc git` ditolak.
 
 **4. Setelah ada file Compose**
 
@@ -144,35 +161,56 @@ Yang belum bisa:
 
 | Belum ada | Sementara ini |
 | --- | --- |
-| File buatan container muncul di Windows | File tetap di VM, kecuali pilihan uji coba di bawah dinyalakan |
+| File buatan container muncul di Windows | Sudah bisa untuk proyek baru. Di proyek lama, nyalakan pilihan dua arah di bawah |
 | `docker cp` dari container ke Windows, `save -o`, `export -o` | Ditolak dengan pesan yang jelas, kecuali pilihan yang sama dinyalakan |
 | Folder proyek bisa ditulis container non-root | Tergantung image, kecuali pilihan yang sama dinyalakan |
 
 ## Sinkronisasi
+
+Proyek baru memakai sinkronisasi dua arah. Bagian ini berlaku untuk proyek lama yang pilihan dua arahnya mati:
 
 - Arahnya hanya dari Windows ke VM. Edit kode di Windows.
 - Saat membandingkan semua file, file yang lebih baru di VM tidak ditimpa, kecuali lewat **Ganti file di VM dengan versi Windows** di menu **⋯** proyek.
 - File yang Anda simpan di Windows saat aplikasi berjalan langsung menggantikan versi di VM.
 - File yang dihapus di Windows ikut dihapus di VM. Tanpa pilihan **Lewati folder yang ada di .gitignore**, itu hanya terjadi jika aplikasi sedang berjalan.
 - Dengan pilihan itu, folder yang diabaikan `.gitignore` tidak disalin, sedangkan file seperti `.env` tetap disalin. Pilihan ini menyala untuk semua proyek baru, baik lewat **Tambah** maupun terminal. Proyek lama tidak berubah.
+- Isian **Jangan disalin** menerima `nama` (di folder mana pun), `/nama` (hanya di akar proyek), dan `nama@file` (hanya yang bersebelahan dengan file itu, misalnya `vendor@composer.json`).
 
-### Dua arah (uji coba)
+### Dua arah
 
-Nyalakan per proyek lewat **⋯** > **Ubah proyek** > **Pengaturan lain**, pilihan **Ambil juga perubahan dari VM ke folder Windows**. Bawaannya mati, dan aturan satu arah di atas tetap berlaku untuk proyek lain.
+Menyala untuk semua proyek baru. Proyek lama tidak berubah; atur lewat **⋯** > **Ubah proyek** > **Pengaturan lain**, pilihan **Ambil juga perubahan dari VM ke folder Windows**.
 
 - File yang dibuat, diubah, atau dihapus container ikut berubah di Windows, dan sudah ada saat perintah dockernya selesai.
 - Jika file yang sama berubah di dua sisi, satu versi dipakai dan versi lainnya disimpan di folder cadangan. Buka lewat **⋯** > **Buka folder cadangan**. Isinya dihapus setelah 14 hari.
 - Jika banyak file hilang di VM, versi Windows tidak dihapus sebelum Anda menjawab pertanyaannya.
 - Tautan (symlink), folder kosong, dan nama yang tidak didukung Windows tidak disamakan.
-- Folder yang dilewati, misalnya `vendor` atau `node_modules`, bisa disalin sekali lewat **⋯** > **Ambil folder dependensi** supaya IDE bisa membacanya.
 - Semua pengguna di dalam VM bisa menulis di folder proyek itu, supaya container tanpa root juga bisa.
+
+### Paket untuk IDE
+
+`vendor`, `node_modules`, dan `.venv` disalin otomatis dari VM ke Windows, supaya autocomplete IDE lengkap. Ini berlaku untuk paket di folder proyek, di volume Docker, dan di dalam image (selama container-nya berjalan).
+
+- Arahnya hanya dari VM ke Windows. Pasang paket lewat `vmc composer`, `vmc npm`, dan sejenisnya. Perubahan di folder itu di Windows tidak dikirim ke VM dan bisa tertimpa.
+- Dicek setelah perintah `vmc` selesai dan setiap menit. Hanya file yang berubah yang disalin; salinan pertama sekitar 15 detik untuk 10.000 file.
+- Paket yang dihapus di VM ikut hilang di Windows. Jika container atau volumenya hilang, salinannya tetap ada.
+- Folder itu harus dilewati sinkronisasi kode, lewat `.gitignore` atau **Jangan disalin**. `.venv` yang dibuat di Windows tidak disentuh.
+- Tautan folder (dipakai `pnpm`) dibuat sebagai junction. Tautan file, misalnya di `node_modules/.bin`, dilewati.
+- Matikan per proyek di **Pengaturan lain**, pilihan **Salin paket dari VM supaya autocomplete IDE lengkap**. Folder lain masih bisa disalin sekali lewat **⋯** > **Ambil folder dependensi**.
+
+## Kapasitas VM
+
+CPU, RAM, dan ukuran disk diatur di **Setelan** > **Kapasitas**, dan berlaku setelah Docker dinyalakan ulang.
+
+- Disk hanya bisa dibesarkan, tidak bisa dikecilkan. Isinya tetap.
+- File disk di Windows hanya sebesar yang terpakai, jadi memilih 200 GB tidak langsung memakan 200 GB.
+- Mengembalikan snapshot lama ikut mengembalikan ukuran lamanya. Disk dibesarkan lagi saat Docker dinyalakan.
 
 ## Perlu diketahui
 
 - Nyalakan VM lewat VM Control, bukan `Ubuntu VM.bat`. Penerus port QEMU yang dipakai skrip itu menolak sebagian koneksi bersamaan, sehingga halaman web bisa gagal dimuat.
 - Selama ada proses berjalan, halaman, log, dan terminal tetap bisa dibuka. Yang terkunci hanya tombol yang mengubah sesuatu. **Rincian** di bilah bawah membuka keluarannya, dan **Batal** menghentikannya. Pesan gagal tetap terlihat sampai ditutup atau proses berikutnya dimulai.
 - Tombol X hanya menyembunyikan aplikasi ke system tray. Untuk keluar, klik kanan ikonnya. Docker tetap berjalan.
-- Akses Docker di `127.0.0.1:2375` tidak memakai password: program apa pun di laptop ini bisa memakainya. Di aplikasi yang baru dipasang, akses ini mati. Atur di **Setelan** > **Lanjutan**.
+- Akses Docker di `127.0.0.1:2375` tidak memakai password: program apa pun di laptop ini bisa memakainya. Akses ini mati, juga setelah memperbarui dari versi yang dulu menyalakannya. IDE yang memakainya perlu dinyalakan lagi. Atur di **Setelan** > **Lanjutan**.
 - Pengaturan dan log ada di `%LOCALAPPDATA%\VMControl`.
 
 ## Mengubah aplikasi

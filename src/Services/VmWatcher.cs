@@ -19,6 +19,7 @@ public class VmWatcher : IDisposable
         use strict; $| = 1;
         my ($root, @skip) = @ARGV;
         chdir $root or exit 3;
+        my %beside; for (@skip) { push @{$beside{$1}}, $2 if m{^([^/@]+)@([^/]+)$} }
         my %name = map { $_ => 1 } grep { !m{^/} } @skip;
         my %path = map { substr($_, 1) => 1 } grep { m{^/} } @skip;
         my $fd = syscall(294, 0); exit 4 if $fd < 0;
@@ -26,7 +27,7 @@ public class VmWatcher : IDisposable
         my (%dir, %seen);
         my $mask = 0x2 | 0x4 | 0x8 | 0x40 | 0x80 | 0x100 | 0x200 | 0x400 | 0x800 | 0x01000000 | 0x02000000;
         my $full = sub { print "PENUH\n"; exit 5 };
-        my $skipped = sub { my ($f) = @_; my ($n) = $f =~ m{([^/]*)$}; $name{$n} || $path{$f} };
+        my $skipped = sub { my ($f) = @_; my ($d, $n) = $f =~ m{^(.*?)([^/]*)$}s; $name{$n} || $path{$f} || $beside{$n} && grep { -f "./$d$_" } @{$beside{$n}} };
         my $add; $add = sub {
             my @todo = ($_[0]);
             while (@todo) {

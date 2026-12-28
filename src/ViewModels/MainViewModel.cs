@@ -341,6 +341,7 @@ public partial class MainViewModel : ObservableObject
             try
             {
                 await App.Sync.Pump(p);
+                App.Sync.Packages(p);
                 App.ReviewDeletes(p);
                 lastSyncError = "";
             }

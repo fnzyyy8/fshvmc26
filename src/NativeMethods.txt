@@ -7,3 +7,7 @@ SetInformationJobObject
 AssignProcessToJobObject
 JOBOBJECT_EXTENDED_LIMIT_INFORMATION
 WHvGetCapability
+CreateFile
+DeviceIoControl
+FSCTL_SET_REPARSE_POINT
+IO_REPARSE_TAG_MOUNT_POINT

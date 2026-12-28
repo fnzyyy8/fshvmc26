@@ -21,6 +21,8 @@ static partial class Tests
         var near = ServicePicker.Near(all, p, "/home/dev/toko/app/Http");
         Ok(string.Join(" ", near.Select(c => c.Name)) == "toko-app-1 toko-db-1", "hanya container proyek ini, dari file compose terdekat: " + string.Join(" ", near.Select(c => c.Name)));
         Ok(ServicePicker.Near(all, p, "/home/dev/toko/api/src").Single().Service == "api", "file compose di subfolder didahulukan");
+        Ok(ServicePicker.Near(ServicePicker.Parse(line("m-api-1", "api", "running", "/home/dev/toko/api", "/home/dev/toko/api")), p, "/home/dev/toko/web").Count == 0, "container dari file compose di folder tetangga tidak dipakai");
+        Ok(ServicePicker.Near(ServicePicker.Parse(line("m-app-1", "app", "running", "/home/dev/toko/docker", "/home/dev/toko")), p, "/home/dev/toko/src").Count == 1, "file compose di folder lain yang memasang folder ini tetap dipakai");
         Ok(ServicePicker.Services(near, p, "/home/dev/toko").Single() == "app", "layanan yang memasang folder proyek dipilih, database tidak");
         var app = near.Single(c => c.Service == "app");
         Ok(!app.Running && app.Inside("/home/dev/toko/app/Http") == "/var/www/app/Http" && app.Inside("/home/dev/toko") == "/var/www" && app.Inside("/home/dev/toko-lain") == null, "folder terminal diterjemahkan ke folder di container");
@@ -53,7 +55,10 @@ static partial class Tests
         Ok(s.Split("php-cli").Length == 2 && s.Contains("nodejs.org") && s.Contains("sha256sum -c") && s.Contains("dpkg-query -W -f='${Status}' redis-tools"), "vmc install: nama lain dikenali, satu kali saja, dan paket Ubuntu lain diterima");
         Ok(!ToolInstaller.Script(["php"]).Contains("nodejs.org") && s.Contains("NEEDRESTART_SUSPEND=1"), "node tidak ikut terpasang, dan Docker tidak dinyalakan ulang");
         Ok(Throws(() => ToolInstaller.Script(["-y"])) && Throws(() => ToolInstaller.Script(["a b"])) && Throws(() => ToolInstaller.Script(["a\nb"])), "nama paket yang bisa menjadi opsi atau perintah ditolak");
-        Ok(ToolInstaller.For("composer") == "php" && ToolInstaller.For("npx") == "node" && ToolInstaller.For("mvn") == "java" && ToolInstaller.For("jq") == "jq", "alat yang belum ada: nama untuk vmc install");
+        Ok(ToolInstaller.For("composer") == "php" && ToolInstaller.For("npx") == "node" && ToolInstaller.For("mvn") == "java" && ToolInstaller.For("jq") == null, "alat yang belum ada: nama untuk vmc install");
+
+        s = ToolInstaller.Script(["mysql", "psql", "redis-cli", "pnpm", "yarn"]);
+        Ok(s.Contains("mysql-client") && s.Contains("postgresql-client") && s.Contains("redis-tools") && s.Contains("nodejs.org") && s.Contains("npm install -g") && !s.Contains("dpkg-query"), "nama program yang bukan nama paket dipetakan ke paket yang benar");
 
         var status = new VmStatus();
         StatusService.Parse("@@ports\n127.0.0.1\t5173\t/home/dev/toko/web\n[::1]\t5174\t/home/dev/toko\n0.0.0.0\t80\t/home/dev/toko\nrusak\n@@ps\ntoko-app-1\tx\trunning\tUp 1 minute\t/home/dev/toko\t0.0.0.0:8000->80/tcp\tapp\nlain\tx\texited\tExited (0)\t\t\n@@dockerok\n@@end\n", status);
@@ -80,13 +85,62 @@ static partial class Tests
             Ok(Throws(() => ProjectFinder.Find(c, Path.GetPathRoot(root), null, true)), "akar drive tetap ditolak");
             var p = ProjectConfig.NewInVm(ProjectConfig.New());
             var skip = ProjectConfig.Split(p.Exclude);
-            Ok(p.TwoWay && ProjectSync.Matches("vendor/a.php", skip) && ProjectSync.Matches("web/node_modules/a.js", skip) && !ProjectSync.Matches("composer.lock", skip), "file buatan perintah muncul di Windows, paketnya tidak");
+            Ok(p.TwoWay && skip.Contains("vendor@composer.json") && ProjectSync.Matches("web/node_modules/a.js", skip) && !ProjectSync.Matches("composer.lock", skip), "file buatan perintah muncul di Windows, paketnya tidak");
         }
         finally { Directory.Delete(root, true); }
+
+        KnownFolders();
 
         var said = VmControl.T.VmcNoContainer("Toko");
         Ok(said.StartsWith("Proyek Toko") && Lang.English(said).StartsWith("Project Toko") && Lang.Current == Language.Indonesian, "kalimat terminal berbahasa Inggris, aplikasinya tidak berubah");
         Ok(Lang.English(VmControl.T.AskCopy(VmControl.T.CopySize(3, 4, "C:\\x"))) is var nested && !nested.Contains("salin", StringComparison.OrdinalIgnoreCase) && Lang.English("lain") == "lain" && Lang.English(null) == null, "kalimat di dalam kalimat ikut diterjemahkan: " + nested);
+    }
+
+    /// <summary>Folder yang dilepas lalu didaftarkan lagi kembali ke folder VM lamanya, supaya database-nya tidak tampak kosong.</summary>
+    static void KnownFolders()
+    {
+        var root = TempDir();
+        try
+        {
+            var path = Path.Combine(root, "data", "config.json");
+            var c = AppConfig.Load(path);
+            var src = Directory.CreateDirectory(Path.Combine(root, "klon2026")).FullName;
+            c.Add(new ProjectConfig { Name = "Klon", WindowsDir = src, VmDir = "/home/dev/klon", ComposeFiles = "a.yml, b.yml", TwoWay = true });
+            c.Save();
+            c.Remove(c.Projects.Single());
+            c.Save();
+            c = AppConfig.Load(path);
+            var m = ProjectFinder.Find(c, src, null, true);
+            Ok(c.Projects.Count == 0 && m is { IsNew: true, Known: true } && m.Project is { Name: "Klon", VmDir: "/home/dev/klon", ComposeFiles: "a.yml, b.yml", TwoWay: true }, "folder yang dilepas: folder VM dan setelannya diingat: " + m.Project.VmDir);
+            Ok(ProjectFinder.Find(c, src, null, true, false).Project.VmDir == "/home/dev/klon2026", "pengguna boleh memulai dari awal");
+            c.Projects.Add(new ProjectConfig { Name = "Lain", WindowsDir = Path.Combine(root, "lain"), VmDir = "/home/dev/klon" });
+            Ok(!ProjectFinder.Find(c, src, null, true).Known, "folder VM yang sudah dipakai proyek lain tidak dikembalikan");
+            c.Projects.Clear();
+            c.Add(m.Project);
+            Ok(c.Removed.Count == 0, "yang terdaftar lagi tidak diingat dua kali");
+
+            // Setelan versi lama tidak punya daftar proyek yang dilepas.
+            string old(string projects) => "{\"User\":\"dev\",\"Projects\":[" + projects + "]}";
+            File.WriteAllText(path, old(""));
+            File.WriteAllText(path + ".bak", old("{\"Name\":\"Klon\",\"WindowsDir\":" + System.Text.Json.JsonSerializer.Serialize(src) + ",\"VmDir\":\"/home/dev/klon\",\"ComposeFiles\":\"a.yml, b.yml\"}"));
+            c = AppConfig.Load(path);
+            Ok(ProjectFinder.Find(c, src, null, true).Project is { VmDir: "/home/dev/klon", ComposeFiles: "a.yml, b.yml" }, "proyek yang dilepas di versi lama diambil dari setelan cadangan");
+            c.Save();
+            Ok(AppConfig.Load(path).Removed.Count == 1, "tetap diingat setelah setelan cadangan ditimpa");
+
+            // Hanya catatan sinkronisasinya yang tersisa.
+            File.WriteAllText(path + ".bak", "rusak");
+            File.WriteAllText(path, old(""));
+            c = AppConfig.Load(path);
+            Ok(!ProjectFinder.Find(c, src, null, true).Known, "folder yang belum pernah terdaftar adalah proyek baru");
+            var record = SyncRecord.Load(SyncRecord.PathFor(c.DataDir, "/home/dev/klon_lama"));
+            record.Reset(src);
+            record.Token = "x";
+            record.Save();
+            m = ProjectFinder.Find(c, src, null, true);
+            Ok(m.Known && m.Project is { VmDir: "/home/dev/klon_lama", Name: "klon2026", TwoWay: true }, "folder VM lama dikenali dari catatan sinkronisasi");
+        }
+        finally { Directory.Delete(root, true); }
     }
 
     static async Task<(int Code, string Out, string Err)> RunVmc(string exe, string config, string cwd, params string[] args)
@@ -127,7 +181,7 @@ static partial class Tests
             r = await vmc(dir, "docker", "compose", "up", "-d");
             Ok(r.Code == 1 && r.Err.Contains("is not registered") && app.Get(a => a.Config.Projects.Count) == 0, "vmc docker compose up tidak mendaftarkan: " + r.Err);
             r = await vmc(dir, "init");
-            Ok(r.Code == 0 && r.Err.Contains("is registered") && app.Get(a => a.Config.Projects.Single()) is { TwoWay: false } && AppConfig.Load(config).Projects.Count == 1, "vmc init mendaftarkan: " + r.Err);
+            Ok(r.Code == 0 && r.Err.Contains("is registered") && app.Get(a => a.Config.Projects.Single()) is { TwoWay: true } && AppConfig.Load(config).Projects.Count == 1, "vmc init mendaftarkan: " + r.Err);
             r = await vmc(dir, "docker", "compose", "up", "-d");
             Ok(r.Code == 0 && r.Err.Contains("SERVICE") && r.Err.Contains("  app       running") && r.Err.Contains("  db        running"), "vmc docker compose up -d menampilkan tabel layanan: " + r.Err);
             extra = app.Get(a => a.Keeper.FileFor(a.Config.Projects.Single(), CliPlan.SetOf(a.Config.Projects.Single()), true)?.Path);
@@ -178,7 +232,7 @@ static partial class Tests
         var r = await vmc(dir, ["pwd"]);
         Ok(r.Code == 1 && r.Out == "" && r.Err.Contains("is not registered"), "folder kosong yang belum terdaftar ditolak: " + r.Err);
         await vmc(dir, ["init"]);
-        r = await vmc(dir, ["sh", "-c", "pwd; mkdir -p src vendor; echo satu > src/a.txt; echo x > vendor/b.txt"]);
+        r = await vmc(dir, ["sh", "-c", "pwd; mkdir -p src vendor; echo {} > composer.json; echo satu > src/a.txt; echo x > vendor/b.txt"]);
         var p = app.Get(a => a.Config.Projects.SingleOrDefault(x => x.WindowsDir == dir));
         Ok(r.Code == 0 && r.Out == p?.VmDir && p.TwoWay, "folder kosong langsung bisa dipakai, di folder yang sama di VM: " + r.Out + " " + r.Err);
         Ok(File.Exists(Path.Combine(dir, "src", "a.txt")) && !Directory.Exists(Path.Combine(dir, "vendor")), "file buatan perintah sudah ada di Windows saat selesai, vendor tidak");
@@ -188,7 +242,10 @@ static partial class Tests
         r = await vmc(dir, ["sh", "-c", "exit 7"]);
         Ok(r.Code == 7, "kode keluar diteruskan: " + r.Code);
         r = await vmc(dir, ["tidak-ada-program"]);
-        Ok(r.Code == 127 && r.Err.EndsWith("[VM Control] tidak-ada-program is not installed in the VM. Run: vmc install tidak-ada-program"), "alat yang belum ada dijelaskan: " + r.Code + " " + r.Err);
+        Ok(r.Code == 127 && r.Err.EndsWith("[VM Control] tidak-ada-program is not installed in the VM. Find the Ubuntu package that contains it, then run: vmc install PACKAGE"), "alat yang belum ada dijelaskan: " + r.Code + " " + r.Err);
+
+        r = await vmc(dir, ["sh", "-c", "mkdir -p toko/vendor/x toko/views/vendor; echo {} > toko/composer.json; echo x > toko/views/vendor/m.txt; for i in $(seq 1500); do echo $i > toko/vendor/x/$i.php; done"]);
+        Ok(r.Code == 0 && File.Exists(Path.Combine(dir, "toko", "composer.json")) && File.Exists(Path.Combine(dir, "toko", "views", "vendor", "m.txt")) && !Directory.Exists(Path.Combine(dir, "toko", "vendor")), "vendor di subfolder tetap di VM, folder vendor lain muncul: " + r.Err);
 
         int port = new Random().Next(20000, 30000);
         var start = DockerStart(config, dir, "python3", "-m", "http.server", port.ToString(), "--bind", "127.0.0.1");
@@ -213,6 +270,38 @@ static partial class Tests
                 gone = !(await ssh.Run("ss -Hltn")).Out.Contains(":" + port + " ");
             }
             Ok(gone, "terminal ditutup: aplikasinya ikut berhenti di VM");
+        }
+
+        // Port yang sama dipakai program Windows, lalu VM Control ditutup selagi aplikasinya berjalan.
+        port++;
+        using var busy = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, port);
+        busy.Start();
+        start = DockerStart(config, dir, "python3", "-m", "http.server", port.ToString(), "--bind", "127.0.0.1");
+        start.FileName = exe;
+        using (var server = Process.Start(start))
+        {
+            var output = server.StandardOutput.ReadToEndAsync();
+            var said = new List<string>();
+            server.ErrorDataReceived += (s, e) => { lock (said) said.Add(e.Data ?? ""); };
+            server.BeginErrorReadLine();
+            string line = null;
+            for (int i = 0; i < 40 && line == null; i++)
+            {
+                await Task.Delay(500);
+                lock (said)
+                    line = said.FirstOrDefault(x => x.Contains("Address: localhost:"));
+            }
+            Ok(line != null && !line.Contains("localhost:" + port + " ") && !line.EndsWith("localhost:" + port), "terminal menampilkan alamat Windows yang sebenarnya, bukan port " + port + ": " + line);
+            app.Dispose();
+            bool gone = false;
+            for (int i = 0; i < 20 && !gone; i++)
+            {
+                gone = !(await ssh.Run("ss -Hltn")).Out.Contains(":" + port + " ");
+                await Task.Delay(500);
+            }
+            Ok(gone, "VM Control ditutup: aplikasinya tidak tertinggal di VM");
+            if (!server.WaitForExit(5000))
+                server.Kill(true);
         }
     }
 }

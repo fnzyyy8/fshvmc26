@@ -46,7 +46,7 @@ static partial class Tests
             Ok(ProjectSync.GitLock(Path.Combine(root, "web")) == null, "folder tanpa .git tidak terkunci");
 
             var match = ProjectFinder.Find(new AppConfig(), root);
-            Ok(match.Project.UseGitIgnore && match.Project.Exclude == ".git" && match.Project.FirstCopyOnly == "" && !new ProjectConfig().UseGitIgnore, "proyek baru memakai .gitignore, proyek lama tidak berubah");
+            Ok(match.Project.UseGitIgnore && match.Project.TwoWay && !new ProjectConfig().TwoWay && match.Project.FirstCopyOnly == "" && !new ProjectConfig().UseGitIgnore, "proyek baru memakai .gitignore, proyek lama tidak berubah");
             var edit = new ProjectEditViewModel(new AppConfig(), match.Project, new FakeDialogs()) { UseGitIgnore = false };
             edit.SaveCommand.Execute(null);
             Ok(edit.Result != null && !edit.Result.UseGitIgnore && match.Project.UseGitIgnore, "jendela Ubah bisa mematikan aturan .gitignore");

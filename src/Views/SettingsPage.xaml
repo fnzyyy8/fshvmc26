@@ -30,7 +30,12 @@
             <TextBox Text="{Binding MemoryGb, UpdateSourceTrigger=PropertyChanged}" Width="80"/>
             <TextBlock Text="{Binding MemoryHint}" Style="{DynamicResource Hint}" Margin="10,0" VerticalAlignment="Center"/>
           </StackPanel>
-          <TextBlock Style="{DynamicResource Hint}" Margin="0,8,0,0" Text="{v:Text CapacityHint}"/>
+          <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+            <TextBlock VerticalAlignment="Center" Width="90" Text="{v:Text DiskSize}"/>
+            <TextBox Text="{Binding DiskGb, UpdateSourceTrigger=PropertyChanged}" Width="80"/>
+            <TextBlock Text="{Binding DiskHint}" Style="{DynamicResource Hint}" Margin="10,0" VerticalAlignment="Center"/>
+          </StackPanel>
+          <TextBlock Style="{DynamicResource Hint}" Margin="0,8,0,0" TextWrapping="Wrap" Text="{v:Text CapacityHint}"/>
           <ui:Button Command="{Binding SaveCapacityCommand}" Style="{DynamicResource Primary}" HorizontalAlignment="Left" Margin="0,8,0,0" Content="{v:Text Save}"/>
         </StackPanel>
       </Border>

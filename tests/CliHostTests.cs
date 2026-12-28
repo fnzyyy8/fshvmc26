@@ -83,6 +83,11 @@ static partial class Tests
                 Ok(m is { Type: "done", Code: 0 } && c.Projects.Count == 2 && AppConfig.Load(c.FilePath).Projects.Any(p => p.WindowsDir == toko && p.TwoWay) && app.Power == PowerPhase.None, "vmc init langsung mendaftarkan, tanpa menyalakan VM");
                 m = await Ask(pipe, Path.Combine(toko, "api"), 1, "exec", ["ping"]);
                 Ok(m is { Type: "done", Code: 0 } && app.Power == PowerPhase.None, "vmc ping di proyek terdaftar berhasil, tanpa menyalakan VM");
+                var was = c.Projects.Single(p => p.WindowsDir == toko);
+                was.VmDir = "/home/dev/toko-lama";
+                c.Remove(was);
+                m = await Ask(pipe, toko, 1, "exec", ["init"]);
+                Ok(m is { Type: "done", Code: 0 } && c.Projects.Single(p => p.WindowsDir == toko).VmDir == "/home/dev/toko-lama", "vmc init setelah dilepas: kembali ke folder VM lamanya");
                 c.Projects.RemoveAll(p => p.WindowsDir == toko);
                 c.Save();
                 m = await Ask(pipe, Path.Combine(root, "lama"), 1, "exec", ["init"]);
@@ -93,6 +98,8 @@ static partial class Tests
                 Ok(m.Type == "fail" && m.Text.Contains("not a valid package name"), "nama paket berbahaya ditolak: " + m.Text);
                 m = await Ask(pipe, Path.Combine(root, "lama"), 1, "exec", ["ls"]);
                 Ok(m.Type == "fail" && m.Text.StartsWith("The VM is off") && app.Power == PowerPhase.None, "vmc saat VM mati: ditolak, VM tidak dinyalakan: " + m.Text);
+                m = await Ask(pipe, Path.Combine(root, "lama"), 1, "exec", ["git", "status"]);
+                Ok(m.Type == "fail" && m.Text.Contains("Use git in Windows"), "vmc git diarahkan ke git di Windows: " + m.Text);
                 m = await Ask(pipe, Path.Combine(root, "lama"), 1, "exec", ["-x"]);
                 Ok(m.Type == "fail" && m.Text.Contains("-x"), "opsi vmc yang salah dijelaskan: " + m.Text);
                 app.Power = PowerPhase.Stopping;

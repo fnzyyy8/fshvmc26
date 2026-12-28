@@ -121,6 +121,17 @@ public partial class ProjectSync
 
     List<string> Prune(List<string> skip) => skip.Concat(git == null ? new List<string>() : git.LiteralFolders).ToList();
 
+    /// <summary>
+    /// Path di dalam folder yang mungkin folder paket diganti folder itu. Dari dalamnya, find di VM tidak melihat composer.json di sebelahnya,
+    /// sehingga file yang dilewati saat dibandingkan seluruhnya akan ikut tersalin.
+    /// </summary>
+    string Widen(string rel)
+    {
+        var part = rel.Split('/');
+        int i = Array.FindIndex(part, x => rules.Any(r => r.Name == x));
+        return i < 0 ? rel : string.Join("/", part.Take(i + 1));
+    }
+
     static bool InGit(string rel) => rel.Split('/').Any(x => x.Equals(".git", StringComparison.OrdinalIgnoreCase));
 
     /// <param name="scope">null untuk seluruh proyek, atau path yang berubah beserta isinya.</param>
@@ -161,8 +172,11 @@ public partial class ProjectSync
             scope = scope.Where(s => !Skipped(s, skip) && !InGit(s)).ToList();
             if (scope.Count == 0)
                 return res;
+            scope = scope.Select(Widen).Distinct().ToList();
         }
         var list = await vm.List(scope, Prune(skip));
+        foreach (var f in list.Packages)
+            packages[f] = true;
         bool valid = list.Exists && record.IsFrom(Src) && record.Token.Length > 0 && record.Token == list.Token && record.Folder == list.Folder;
         if (!valid && scope != null)
         {
@@ -334,6 +348,10 @@ public partial class ProjectSync
     public static bool NotSynced(ProjectConfig p, string rel)
     {
         var skip = ProjectConfig.Split(p.Exclude).Concat(ProjectConfig.Split(p.FirstCopyOnly)).ToList();
+        var rules = skip.Select(PackageRule.Of).Where(r => r != null).ToList();
+        var part = rel.Split('/');
+        if (rules.Count > 0 && Enumerable.Range(1, part.Length).Any(n => IsPackage(p.WindowsDir, string.Join("/", part.Take(n)), rules)))
+            return true;
         return InGit(rel) || Matches(rel, skip) || p.UseGitIgnore && GitIgnore.Load(p.WindowsDir) is GitIgnore g && (g.SkipsFolder(Parent(rel)) || Directory.Exists(Path.Combine(p.WindowsDir, rel.Replace('/', '\\'))) && g.SkipsFolder(rel));
     }
 
@@ -344,7 +362,10 @@ public partial class ProjectSync
     {
         Guard();
         LoadRules();
-        return (await vm.Folders(Prune(exclude))).Where(f => !InGit(f.Folder)).OrderBy(f => f.Folder, StringComparer.Ordinal).ToList();
+        var found = (await vm.Folders(Prune(exclude))).Where(f => !InGit(f.Folder)).OrderBy(f => f.Folder, StringComparer.Ordinal).ToList();
+        foreach (var f in found.Where(f => rules.Any(r => f.Folder.Substring(f.Folder.LastIndexOf('/') + 1) == r.Name)))
+            packages[f.Folder] = true;
+        return found;
     }
 
     /// <summary>Menyalin folder itu sekali ke Windows, untuk dibaca IDE. Tidak ada yang dihapus, dan foldernya tetap tidak disamakan.</summary>

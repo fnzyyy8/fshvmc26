@@ -4,6 +4,11 @@ public static partial class T
 {
     public static string TerminalUnavailable(string message) => Lang.Text([message]);
     public static string VersionMismatch => Lang.Text();
+    public static string VmcGit => Lang.Text();
+    public static string VmcMissingUnknown(string command) => Lang.Text([command]);
+    public static string VmcInstallCompose => Lang.Text();
+    public static string AskKnownFolder(string folder) => Lang.Text([folder]);
+    public static string KnownFolder(string folder) => Lang.Text([folder]);
     public static string VmcOption(string option) => Lang.Text([option]);
     public static string VmcBadPackage(string name) => Lang.Text([name]);
     public static string VmcInstallWhat => Lang.Text();

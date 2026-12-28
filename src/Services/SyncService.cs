@@ -79,6 +79,41 @@ public class SyncService : IDisposable
         return Task.Run(() => s.CopyDependencies(folders, ct));
     }
 
+    // ---------- paket untuk IDE ----------
+
+    sealed class PackageJob { public DateTime Next; public bool Busy; public string Error; }
+    readonly Dictionary<ProjectConfig, PackageJob> packageJobs = new Dictionary<ProjectConfig, PackageJob>();
+    PackageJob JobOf(ProjectConfig p) => packageJobs.TryGetValue(p, out var j) ? j : packageJobs[p] = new PackageJob();
+
+    /// <summary>Sebuah perintah mungkin baru saja mengubah paket: jangan menunggu pengecekan berkala.</summary>
+    public void PackagesSoon(ProjectConfig p) => JobOf(p).Next = default;
+
+    /// <summary>Menyalin paket yang berubah di latar belakang, dicek tiap menit. Kegagalannya dicatat sekali, lalu dicoba lagi.</summary>
+    public async void Packages(ProjectConfig p)
+    {
+        var job = JobOf(p);
+        if (!p.CopyPackages || job.Busy || DateTime.UtcNow < job.Next)
+            return;
+        job.Busy = true;
+        job.Next = DateTime.UtcNow.AddMinutes(1);
+        try
+        {
+            var s = Of(p);
+            var r = await Task.Run(() => s.MirrorPackages(default));
+            if (!r.Settled)
+                job.Next = DateTime.UtcNow.AddSeconds(10);
+            job.Error = null;
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception e)
+        {
+            if (job.Error != e.Message)
+                log(T.PackagesFailed(p.Name, e.Message));
+            job.Error = e.Message;
+        }
+        finally { job.Busy = false; }
+    }
+
     /// <summary>Mengirim perubahan file sejak panggilan terakhir.</summary>
     public Task Pump(ProjectConfig p)
     {
@@ -91,7 +126,12 @@ public class SyncService : IDisposable
         });
     }
 
-    public void Drop(ProjectConfig p) { if (syncs.Remove(p, out ProjectSync s)) s.Dispose(); }
+    public void Drop(ProjectConfig p)
+    {
+        packageJobs.Remove(p);
+        if (syncs.Remove(p, out ProjectSync s))
+            s.Dispose();
+    }
 
     public void Dispose()
     {

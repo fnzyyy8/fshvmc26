@@ -19,6 +19,9 @@ static partial class Tests
         Ok(ProjectButtons.For(true, 4, 4, 2) == new ProjectButtons(MainAction.Open, false, true, true), "tombol: berjalan dengan alamat web");
         Ok(ProjectButtons.For(true, 2, 2, 0) == new ProjectButtons(MainAction.None, false, true, true), "tombol: berjalan tanpa alamat web");
 
+        Ok(ProjectButtons.For(true, 0, 0, 1) == new ProjectButtons(MainAction.Open, false, false, false), "tombol: berjalan langsung di VM, tanpa container");
+        Ok(ProjectButtons.For(true, 2, 0, 1) == new ProjectButtons(MainAction.Run, true, false, false), "tombol: berjalan langsung di VM, container mati");
+
         var dir = Path.Combine(Path.GetTempPath(), "vmcontrol-proyek-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
         try
@@ -33,11 +36,32 @@ static partial class Tests
             var page = new ProjectsViewModel(app, ReadOnlyCli(app));
             ButtonStates(app, page);
             PortProblems(app, page);
+            await DirectApp(app, page);
             await TurnOnAndRun(app, page);
             FirstProject(dir);
             app.Shutdown();
         }
         finally { await DeleteSoon(dir); }
+    }
+
+    /// <summary>Aplikasi tanpa container tetap punya tombol browser.</summary>
+    static async Task DirectApp(AppState app, ProjectsViewModel page)
+    {
+        using var site = new FakeServer(FakeServer.Says("HTTP/1.1 200 OK\r\n\r\n"));
+        var s = S();
+        s.Apps.Add((new PublishedPort("127.0.0.1", 5173, 5173), "/home/dev/blog/web"));
+        app.ShowPorts(new List<PortState> { new PortState(5173, true, null, site.Port) });
+        app.ShowStatus(s);
+        await app.Web.Update(s.Containers, new Dictionary<int, int> { [5173] = site.Port }, s.Apps);
+        page.SelectKey("p:Blog");
+        app.RaiseRefreshed();
+        Ok(page.OpenLinks.Count == 1 && page.OpenLinks[0].Url == "http://localhost:" + site.Port + "/" && page.Buttons.Main == MainAction.Open && page.Health == Health.Ok && page.Subtitle == "Berjalan langsung di VM.", "aplikasi langsung di VM: tombol Buka memakai port Windows: " + page.Subtitle);
+        Ok(page.Rows.Single(r => r.Key == "p:Blog").Links.Count == 1 && page.Rows.Single(r => r.Key == "p:Toko").Links.Count == 0, "tombol alamat di daftar hanya di proyek pemiliknya");
+        app.ShowPorts(new List<PortState>());
+        app.ShowStatus(S());
+        await app.Web.Update([], new Dictionary<int, int>());
+        app.Config.Projects.Single(p => p.Name == "Blog").PortMap = new();
+        page.SelectKey("p:Toko");
     }
 
     /// <summary>Perintah docker yang tidak pernah aktif dan tidak bisa diaktifkan: PATH pengguna hanya dibaca.</summary>

@@ -125,14 +125,15 @@ public partial class ProjectsViewModel : PageViewModel
             var cs = app.ContainersOf(p);
             int run = cs.Count(c => c.Running);
             // Tombol port hanya untuk proyek yang sedang berjalan.
-            var links = run == 0 ? new List<WebLink>() : LinksOf(p);
-            var problems = run == 0 ? new List<string>() : PortsOf(p, cs).Select(x => x.Problem).Where(x => x != null).ToList();
+            bool on = run > 0 || app.AppPorts(p).Count > 0;
+            var links = !on ? new List<WebLink>() : LinksOf(p);
+            var problems = !on ? new List<string>() : PortsOf(p, cs).Select(x => x.Problem).Where(x => x != null).ToList();
             add(new NavRow
             {
                 Key = NavRow.KeyOf(p),
                 Text = p.Name,
                 Count = cs.Count == 0 ? "" : run + "/" + cs.Count,
-                Health = DockerInfo.Of(cs, UrlState(p)),
+                Health = HealthOf(p, cs),
                 Links = links,
                 Problem = problems.Count == 0 ? null : string.Join("\n", problems)
             }, cs);
@@ -158,7 +159,13 @@ public partial class ProjectsViewModel : PageViewModel
         var manual = p.WebLinks(app.LocalPort).Where(l => app.Web.Of(l.Key) != WebKind.Other).Select(l => new WebLink(":" + app.LocalPort(l.Key), l.Value)).ToList();
         if (manual.Count > 0)
             return manual;
-        return DockerPorts.Of(app.ContainersOf(p)).Where(x => WebUrl(x.Port) != null).Take(2).Select(x => new WebLink(":" + app.LocalPort(x.Port), WebUrl(x.Port))).ToList();
+        return DockerPorts.Of(app.ContainersOf(p)).Select(x => x.Port).Union(app.AppPorts(p)).Where(x => WebUrl(x) != null).Take(2).Select(x => new WebLink(":" + app.LocalPort(x), WebUrl(x))).ToList();
+    }
+
+    Health HealthOf(ProjectConfig p, List<ContainerInfo> containers)
+    {
+        var health = DockerInfo.Of(containers, UrlState(p));
+        return health == Health.Off && app.AppPorts(p).Count > 0 ? Health.Ok : health;
     }
 
     string WebUrl(int port)
@@ -171,7 +178,7 @@ public partial class ProjectsViewModel : PageViewModel
     List<PortRow> PortsOf(ProjectConfig p, IEnumerable<ContainerInfo> containers)
     {
         var manual = p == null ? new List<KeyValuePair<int, string>>() : p.WebLinks(app.LocalPort);
-        return DockerPorts.Of(containers).Select(x => x.Port).Union(manual.Select(l => l.Key)).Order().Select(port =>
+        return DockerPorts.Of(containers).Select(x => x.Port).Union(p == null ? [] : app.AppPorts(p)).Union(manual.Select(l => l.Key)).Order().Select(port =>
         {
             var problem = app.Ports.FirstOrDefault(x => x.Port == port)?.Problem;
             // Alamat aplikasi bisa menunjuk halaman tertentu, jadi didahulukan.
@@ -184,7 +191,7 @@ public partial class ProjectsViewModel : PageViewModel
     /// <summary>Port proyek ini yang tidak memakai nomor aslinya.</summary>
     List<PortMove> MovesOf(ProjectConfig p)
     {
-        var mine = DockerPorts.Of(app.ContainersOf(p)).Select(x => x.Port).Union(p.WebLinks(x => x).Select(l => l.Key)).ToHashSet();
+        var mine = DockerPorts.Of(app.ContainersOf(p)).Select(x => x.Port).Union(app.AppPorts(p)).Union(p.WebLinks(x => x).Select(l => l.Key)).ToHashSet();
         return app.Ports.Where(x => mine.Contains(x.Port) && x.Problem == null && x.Local != x.Asked)
             .Select(x => new PortMove(x.Port, x.Holder == null ? T.PortNote(x.Local, x.Asked) : T.PortNoteUsed(x.Local, x.Asked, x.Holder), x.Holder == null ? T.RestorePort(x.Asked) : null)).ToList();
     }
@@ -287,6 +294,7 @@ public partial class ProjectsViewModel : PageViewModel
         var c = Container;
         bool ssh = app.Status.SshOk;
         exists = running = false;
+        bool direct = false;
         if (p != null)
         {
             var cs = app.ContainersOf(p);
@@ -295,7 +303,8 @@ public partial class ProjectsViewModel : PageViewModel
             exists = cs.Count > 0;
             running = n > 0;
             Title = p.Name;
-            Health = DockerInfo.Of(cs, url);
+            Health = HealthOf(p, cs);
+            direct = ssh && app.AppPorts(p).Count > 0;
             Subtitle = ProjectStatus(p, cs.Count, n, url);
         }
         else if (SelectedKey != null)
@@ -306,14 +315,14 @@ public partial class ProjectsViewModel : PageViewModel
             Health = exists ? DockerInfo.Of(c) : Health.Off;
             Subtitle = exists ? c.Status + "  ·  " + c.Image : T.DockerNotReadyShort;
         }
-        var ports = !running ? new List<PortRow>() : p != null ? PortsOf(p, app.ContainersOf(p)) : PortsOf(null, new[] { c });
+        var ports = !running && !direct ? new List<PortRow>() : p != null ? PortsOf(p, app.ContainersOf(p)) : PortsOf(null, new[] { c });
         // Tidak diganti jika sama, supaya teks yang sedang dipilih pengguna tidak hilang.
         if (Ports == null || !Ports.SequenceEqual(ports))
             Ports = ports;
         // Alamat web proyek sudah punya tombol Buka.
         var shown = p == null ? ports.ToList() : ports.Where(x => x.Url == null).ToList();
         shown.RemoveAll(x => x.Problem != null); // sudah disebut di ringkasannya
-        var moves = running && p != null ? MovesOf(p) : new List<PortMove>();
+        var moves = (running || direct) && p != null ? MovesOf(p) : new List<PortMove>();
         shown.RemoveAll(x => moves.Any(m => x.Text == "localhost:" + app.LocalPort(m.Port)));
         if (ShownPorts == null || !ShownPorts.SequenceEqual(shown))
             ShownPorts = shown;
@@ -346,6 +355,8 @@ public partial class ProjectsViewModel : PageViewModel
     {
         if (!app.Status.SshOk)
             return T.DockerNotReadyShort;
+        if (running == 0 && app.AppPorts(p).Count > 0)
+            return T.RunsInVm;
         if (containers == 0)
             return T.NotCreated;
         if (running == 0)
@@ -714,7 +725,7 @@ public partial class ProjectsViewModel : PageViewModel
             {
                 var n = NewProject.From(app.Config, dir, await TakenFolders(dir));
                 if (n.IsNew)
-                    app.Config.Projects.Add(n.Project);
+                    app.Config.Add(n.Project);
                 last = n.Project;
             }
             catch (Exception e) { app.Fail(T.ConnectProject, e.Message); }
@@ -758,7 +769,7 @@ public partial class ProjectsViewModel : PageViewModel
             return;
         var projects = app.Config.Projects;
         if (original == null)
-            projects.Add(edit.Result);
+            app.Config.Add(edit.Result);
         else
         {
             app.Sync.Drop(original);
@@ -779,7 +790,7 @@ public partial class ProjectsViewModel : PageViewModel
         if (p == null || !app.Dialogs.Ask(T.AskRemove(p.Name), T.RemoveIt))
             return;
         app.Sync.Drop(p);
-        app.Config.Projects.Remove(p);
+        app.Config.Remove(p);
         app.Config.Save();
         app.RaiseRefreshed();
     }
