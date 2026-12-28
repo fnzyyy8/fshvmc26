@@ -129,7 +129,9 @@ public static partial class T
     public static string AlwaysOwnPortsTip => Lang.Text();
     public static string SkipMigrate => Lang.Text();
     public static string SkipMigrateTip => Lang.Text();
-    public static string MigrateNoService(string project) => Lang.Text([project]);
+    public static string SkipInstall => Lang.Text();
+    public static string SkipInstallTip => Lang.Text();
+    public static string StartNoService(string project) => Lang.Text([project]);
     public static string ConnectProject => Lang.Text();
     public static string ConnectHint => Lang.Text();
     public static string PickFolderButton => Lang.Text();

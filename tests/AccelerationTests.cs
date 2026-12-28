@@ -45,6 +45,7 @@ static partial class Tests
                 File.Delete(q.EmulationMarker);
                 return q;
             };
+            Ok(make(true).StartInfo("").WorkingDirectory == dir, "VM tidak mengunci folder aplikasi, jadi versi baru bisa dipasang saat VM menyala");
             Func<string, bool> fast = a => a.Contains("-accel whpx");
             Func<List<string>, string> kinds = l => string.Join(" ", l.Select(a => fast(a) ? "whpx" : a.Contains("-accel \"tcg,") ? "tcg" : "?"));
 

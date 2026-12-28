@@ -34,11 +34,14 @@ static partial class Tests
 
     static void MigrateFiles()
     {
-        var json = ComposeJson(("web", Port("8000")), ("db", null)).Replace("\"web\":{", "\"web\":{\"build\":{\"context\":\".\"},");
-        Ok(ComposePorts.Built(json).SequenceEqual(["web"]), "hanya layanan dari Dockerfile yang dijaga dari migrasi");
+        var json = ComposeJson(("web", Port("8000")), ("db", null)).Replace("\"web\":{", "\"web\":{\"build\":{\"context\":\".\"},\"environment\":{\"NODE_OPTIONS\":\"--a=$b\"},");
+        Ok(ComposePorts.Built(json) is { Count: 1 } b && b["web"] == "--a=$b", "hanya layanan dari Dockerfile yang diatur, dan NODE_OPTIONS-nya terbaca");
         var ports = ComposePorts.Override(ComposePorts.Parse(json), new Dictionary<int, int> { [8000] = 8001 });
-        var both = MigrateGuard.AddTo(ports, ["web"], "dev");
+        var both = StartGuard.AddTo(ports, ComposePorts.Built(json), "dev", true, true);
         Ok(both.Split("\"web\":").Length == 2 && both.Contains("ports: !override") && both.Contains("PHP_INI_SCAN_DIR"), "layanan yang sama tidak ditulis dua kali: " + both);
+        Ok(both.Contains("VMCONTROL_LEWATI: \"migrasi,paket\"") && both.Contains("NODE_OPTIONS: \"--a=$$b --require /opt/vmcontrol/mulai.cjs\""), "NODE_OPTIONS milik proyek dipertahankan");
+        var one = StartGuard.AddTo("", ComposePorts.Built(json), "dev", true, false);
+        Ok(one.Contains("VMCONTROL_LEWATI: \"migrasi\"") && !one.Contains("NODE_OPTIONS"), "hanya migrasi: Node tidak disentuh");
 
         var c = new AppConfig();
         var p = new ProjectConfig { Name = "Toko", VmDir = "/home/dev/toko", SkipMigrate = true, FixedPorts = true };
@@ -53,10 +56,11 @@ static partial class Tests
             keeper.Prepare(p, set, _ => { }, default).GetAwaiter().GetResult();
             keeper.Prepare(p, set, _ => { }, default).GetAwaiter().GetResult();
             var file = keeper.FileFor(p, set);
-            Ok(reads == 1 && file.Text.Contains("/home/dev/.vmcontrol/migrasi:/opt/vmcontrol:ro") && file.Script.Contains("cegah.php"), "catatan lama dibaca ulang sekali, juga dengan port asli: " + file?.Text);
+            Ok(reads == 1 && file.Text.Contains("/home/dev/.vmcontrol/mulai:/opt/vmcontrol:ro") && file.Script.Contains("mulai.cjs"), "catatan lama dibaca ulang sekali, juga dengan port asli: " + file?.Text);
             p.SkipMigrate = false;
             Ok(keeper.FileFor(p, set) == null, "pilihannya dimatikan: tanpa file tambahan");
-            p.SkipMigrate = true;
+            p.SkipInstall = true;
+            Ok(keeper.FileFor(p, set).Text.Contains("VMCONTROL_LEWATI: \"paket\""), "hanya pemasangan paket yang dilewati");
             json = ComposeJson(("db", null));
             var said = new List<string>();
             keeper.Prepare(p, set with { Key = "baru" }, said.Add, default).GetAwaiter().GetResult();
@@ -67,6 +71,17 @@ static partial class Tests
             File.Delete(c.FilePath);
             File.Delete(c.FilePath + ".bak");
         }
+    }
+
+    static void HostNames()
+    {
+        var json = "{\"services\":{\"web\":{\"image\":\"a\"},\"a$b\":{\"extra_hosts\":[\"lain=1.2.3.4\"]},\"sama\":{\"extra_hosts\":[\"host.docker.internal=host-gateway\"]},\"titik\":{\"extra_hosts\":[\"host.docker.internal:10.0.0.1\"]}," +
+            "\"peta\":{\"extra_hosts\":{\"host.docker.internal\":\"10.0.0.1\"}},\"host\":{\"network_mode\":\"host\"},\"numpang\":{\"network_mode\":\"service:web\"}}}";
+        Ok(string.Join(" ", ComposePorts.Hosts(json)) == "web a$b", "host.docker.internal: yang menetapkannya sendiri atau memakai network_mode dilewati: " + string.Join(" ", ComposePorts.Hosts(json)));
+        Ok(ComposePorts.Hosts("{}").Count == 0 && ComposePorts.Hosts("{\"services\":{}}").Count == 0, "host.docker.internal: tanpa layanan");
+        var ports = ComposePorts.Override(ComposePorts.Parse(ComposeJson(("web", Port("8000")))), new Dictionary<int, int> { [8000] = 8001 });
+        var all = ComposePorts.AddHosts(StartGuard.AddTo(ports, new Dictionary<string, string> { ["web"] = "" }, "dev", true, false), ["web", "a$b"]);
+        Ok(all.Split("\"web\":").Length == 2 && all.Contains("ports: !override") && all.Contains("PHP_INI_SCAN_DIR") && all.Contains("  \"a$$b\":\n    extra_hosts:\n      - \"host.docker.internal:10.0.2.2\"\n") && all.Split("extra_hosts:").Length == 3, "port, migrasi, dan alamat laptop di satu file: " + all);
     }
 
     static void PortSetting()
@@ -167,7 +182,7 @@ static partial class Tests
                 var set = x.ReadSet();
                 if (x.Command.CreatesContainers)
                     await keeper.Prepare(p, set, said.Add, default);
-                x.Attach(set, keeper.FileFor(p, set));
+                x.Attach(set, keeper.FileFor(p, set, x.Command.CreatesContainers));
                 return x;
             }
 
@@ -175,7 +190,10 @@ static partial class Tests
             var both = await Task.WhenAll(run(toko, "compose", "up", "-d"), run(gudang, "compose", "up", "-d"));
             Ok(toko.VmPortMap.Count == 0 && gudang.VmPortMap[port] == port + 1 && gudang.VmPortMap[port + 4] == port + 5, "dua terminal bersamaan tidak memilih port yang sama: " + string.Join(" ", gudang.VmPortMap.Select(m => m.Key + ">" + m.Value)));
             Ok(said.Count == 2 && said[0] == "Port " + port + " dipakai Toko. Gudang memakai " + (port + 1) + ".", "pengalihan dijelaskan: " + string.Join(" ", said));
-            Ok(both[0].Before == null && !both[0].Env.ContainsKey("COMPOSE_FILE"), "proyek yang tidak dialihkan berjalan persis seperti biasa");
+            Ok(both[0].Before.Contains("host.docker.internal:10.0.2.2") && !both[0].Before.Contains("!override"), "proyek yang tidak dialihkan hanya mendapat alamat laptop ini");
+            Ok(both[1].Before.Contains("host.docker.internal:10.0.2.2") && both[1].Before.Contains("!override"), "yang dialihkan mendapat keduanya");
+            foreach (var command in new[] { "ps", "logs", "down", "exec", "build" })
+                Ok((await run(toko, "compose", command)).Before == null, "compose " + command + " tidak membuat container, jadi berjalan persis seperti biasa");
             var extra = both[1].Env["COMPOSE_FILE"].Split(':');
             Ok(extra.Length == 2 && extra[0] == "/home/dev/gudang/compose.yaml" && extra[1].StartsWith("/home/dev/.vmcontrol/port/") && both[1].Before.Contains(extra[1]), "file tambahan ada di luar folder proyek: " + extra[1]);
             Ok(CliHost.Script("/home/dev/gudang", both[1].Args, both[1].Env, "1", null, both[1].Before).Contains("&& mkdir -p '/home/dev/gudang' && cd "), "file tambahan ditulis sebelum docker berjalan");
@@ -217,7 +235,7 @@ static partial class Tests
             gudang.PortSets = gudang.PortSets.Where(s => !s.Files.Contains("dev.yml")).ToList();
             answer = ComposeJson(("web", Port((port + 3).ToString())));
             var changed = await run(gudang, "compose", "up");
-            Ok(gudang.VmPortMap.Count == 0 && changed.Before == null && !changed.Env.ContainsKey("COMPOSE_FILE"), "file compose diubah: catatan lama tidak dipakai lagi");
+            Ok(gudang.VmPortMap.Count == 0 && !changed.Before.Contains("!override") && !changed.Before.Contains("\"db\""), "file compose diubah: catatan lama tidak dipakai lagi, termasuk layanan yang sudah dihapus");
             int before = reads;
             File.WriteAllText(Path.Combine(gudang.WindowsDir, ".env"), "PORT=1");
             await run(gudang, "compose", "up");
@@ -231,7 +249,7 @@ static partial class Tests
             answer = ComposeJson(("web", Port(port.ToString())));
             gudang.FixedPorts = true;
             f = await run(gudang, "compose", "up");
-            Ok(gudang.VmPortMap.Count == 0 && f.Before == null && gudang.Claims().Contains(port), "Selalu pakai port asli: tidak dialihkan, tetapi portnya tetap dihormati proyek lain");
+            Ok(gudang.VmPortMap.Count == 0 && !f.Before.Contains("!override") && f.Before.Contains("extra_hosts") && gudang.Claims().Contains(port), "Selalu pakai port asli: tidak dialihkan, tetapi portnya tetap dihormati proyek lain");
             gudang.FixedPorts = false;
             answer = null;
             File.WriteAllText(Path.Combine(gudang.WindowsDir, "compose.yaml"), "rusak:");
@@ -270,6 +288,14 @@ static partial class Tests
             await keeper.Prepare(toko, CliPlan.SetOf(toko), said.Add, default);
             await keeper.Prepare(gudang, CliPlan.SetOf(gudang), said.Add, default);
             Ok(gudang.VmPortMap[port] == port + 1 && (await run(gudang, "compose", "ps")).Env["COMPOSE_FILE"].Split(':')[1] == keeper.FileFor(gudang, CliPlan.SetOf(gudang)).Path, "tombol dan terminal memakai file tambahan yang sama");
+
+            // Catatan dari versi sebelumnya belum berisi layanannya.
+            answer = ComposeJson(("web", null));
+            toko.PortSets.ForEach(s => s.Hosts = null);
+            int again = reads;
+            var old = await run(toko, "compose", "up");
+            await run(toko, "compose", "up");
+            Ok(reads == again + 1 && old.Before.Contains("extra_hosts"), "catatan lama dibaca ulang satu kali");
         }
         finally { await DeleteSoon(root); }
     }

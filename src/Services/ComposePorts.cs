@@ -31,12 +31,50 @@ public static class ComposePorts
         return all;
     }
 
-    /// <summary>Layanan yang dibangun dari Dockerfile proyek, bukan image jadi seperti database.</summary>
-    public static List<string> Built(string json)
+    /// <summary>Layanan yang dibangun dari Dockerfile proyek, bukan image jadi seperti database, dan NODE_OPTIONS-nya.</summary>
+    public static Dictionary<string, string> Built(string json)
     {
         using var doc = JsonDocument.Parse(json);
         return doc.RootElement.TryGetProperty("services", out var services) && services.ValueKind == JsonValueKind.Object
-            ? services.EnumerateObject().Where(s => s.Value.TryGetProperty("build", out _)).Select(s => s.Name).ToList() : new List<string>();
+            ? services.EnumerateObject().Where(s => s.Value.TryGetProperty("build", out _)).ToDictionary(s => s.Name, s =>
+                s.Value.TryGetProperty("environment", out var env) && env.ValueKind == JsonValueKind.Object && env.TryGetProperty("NODE_OPTIONS", out var node) ? node.ToString() : "") : new();
+    }
+
+    /// <summary>Nama laptop Windows dilihat dari container, seperti di Docker Desktop.</summary>
+    public const string WindowsHost = "host.docker.internal";
+
+    /// <summary>Layanan yang bisa diberi alamat WindowsHost. Yang sudah menetapkannya sendiri, atau memakai jaringan milik container lain, dibiarkan.</summary>
+    public static List<string> Hosts(string json)
+    {
+        using var doc = JsonDocument.Parse(json);
+        return doc.RootElement.TryGetProperty("services", out var services) && services.ValueKind == JsonValueKind.Object
+            ? services.EnumerateObject().Where(s => !(s.Value.TryGetProperty("network_mode", out var mode) && mode.ValueKind == JsonValueKind.String) &&
+                !(s.Value.TryGetProperty("extra_hosts", out var hosts) && Names(hosts).Contains(WindowsHost))).Select(s => s.Name).ToList() : new List<string>();
+    }
+
+    // Tergantung versi compose: ["nama=alamat"], ["nama:alamat"], atau {"nama": "alamat"}.
+    static IEnumerable<string> Names(JsonElement hosts) => hosts.ValueKind switch
+    {
+        JsonValueKind.Array => hosts.EnumerateArray().Select(h => h.ToString().Split('=', ':')[0].Trim()).ToList(),
+        JsonValueKind.Object => hosts.EnumerateObject().Select(h => h.Name).ToList(),
+        _ => new List<string>()
+    };
+
+    /// <summary>Menambahkan alamat WindowsHost ke file tambahan, yang boleh kosong.</summary>
+    public static string AddHosts(string text, IEnumerable<string> services) => Add(text, services, "    extra_hosts:\n      - \"" + WindowsHost + ":" + SeedIso.Host + "\"\n");
+
+    /// <summary>Menambahkan isian yang sama ke beberapa layanan di file tambahan, yang boleh kosong.</summary>
+    public static string Add(string text, IEnumerable<string> services, string body)
+    {
+        if (text.Length == 0)
+            text = "# Dibuat VM Control.\nservices:\n";
+        foreach (var name in services)
+        {
+            var head = "  " + JsonSerializer.Serialize(name).Replace("$", "$$") + ":\n";
+            int at = text.IndexOf("\n" + head, StringComparison.Ordinal);
+            text = at < 0 ? text + head + body : text.Insert(at + 1 + head.Length, body);
+        }
+        return text;
     }
 
     /// <summary>Port yang diminta, tanpa duplikat.</summary>

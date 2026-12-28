@@ -28,8 +28,12 @@ public class QemuService
         Knock = () => ssh.Run("echo READY", 25);
         Kill = ForceStop;
         // ShellExecute: VM tidak mewarisi pipa aplikasi ini dan tetap hidup saat aplikasi ditutup.
-        Launch = args => Process.Start(new ProcessStartInfo(QemuExe, args) { UseShellExecute = true, WindowStyle = ProcessWindowStyle.Hidden })?.Dispose();
+        Launch = args => Process.Start(StartInfo(args))?.Dispose();
     }
+
+    /// <summary>Folder kerjanya folder QEMU. Folder aplikasi akan terkunci selama VM menyala, sehingga installer versi baru ditolak Windows.</summary>
+    internal ProcessStartInfo StartInfo(string args) =>
+        new ProcessStartInfo(QemuExe, args) { UseShellExecute = true, WindowStyle = ProcessWindowStyle.Hidden, WorkingDirectory = Cfg.QemuDir };
 
     // Diganti oleh tes.
     internal Func<bool> CanAccelerate = Acceleration.Available;

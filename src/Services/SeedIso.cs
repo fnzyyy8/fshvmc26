@@ -22,7 +22,7 @@ public record SeedOptions(string InstanceId, string User, string PublicKey, stri
 public static class SeedIso
 {
     /// <summary>Alamat laptop ini dilihat dari dalam VM (jaringan "user" QEMU).</summary>
-    const string Host = "10.0.2.2";
+    public const string Host = "10.0.2.2";
     public const string Script = "/usr/local/sbin/vmcontrol-siapkan";
     /// <summary>Dibuat setelah Docker terbukti berjalan.</summary>
     public const string Done = "/var/lib/vmcontrol/siap";

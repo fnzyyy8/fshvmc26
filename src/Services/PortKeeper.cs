@@ -16,7 +16,7 @@ namespace VmControl;
 /// <param name="Command">Bagian perintah sebelum "up", misalnya "compose -f x.yml".</param>
 public record ComposeSet(string Dir, IReadOnlyList<string> Files, string Key, IReadOnlyList<string> Command, IReadOnlyDictionary<string, string> Env);
 
-/// <summary>File tambahan yang mengganti port atau melewati migrasi, di luar folder proyek.</summary>
+/// <summary>File tambahan yang mengganti port, melewati perintah skrip start, atau menambah alamat laptop ini, di luar folder proyek.</summary>
 /// <param name="Before">Skrip yang menyiapkan file lain yang dipakainya, atau kosong.</param>
 public record PortFile(string Path, string Text, string Before = "")
 {
@@ -57,24 +57,25 @@ public class PortKeeper
             return;
         var id = string.Join(":", set.Files);
         List<ComposePort> ports = null;
-        List<string> built = null;
+        Dictionary<string, string> built = null;
+        List<string> hosts = null;
         while (true)
         {
             var p = config.Projects.FirstOrDefault(x => x.Name == project.Name) ?? project; // setelannya bisa disimpan selama menunggu
             var known = p.PortSets.FirstOrDefault(s => s.Files == id);
-            if (ports != null || known != null && known.Key == set.Key && set.Key.Length > 0 && (!p.SkipMigrate || known.Built != null))
+            if (ports != null || known != null && known.Key == set.Key && set.Key.Length > 0 && known.Hosts != null && (!(p.SkipMigrate || p.SkipInstall) || known.Built != null))
             {
                 var asked = ports != null ? ComposePorts.Asked(ports) : known.Asked;
                 var moved = Choose(p, asked);
                 if (ports != null || Same(moved, known.Moved))
                 {
                     if (ports != null)
-                        Record(p, new PortSet { Files = id, Key = set.Key, Asked = asked, Moved = moved, Override = ComposePorts.Override(ports, moved), Built = built });
+                        Record(p, new PortSet { Files = id, Key = set.Key, Asked = asked, Moved = moved, Override = ComposePorts.Override(ports, moved), Built = built, Hosts = hosts });
                     foreach (var m in moved)
                         if (User(p, m.Key) is string user)
                             info(T.PortMoved(m.Key, user, p.Name, m.Value));
-                    if (p.SkipMigrate && (built ?? known.Built).Count == 0)
-                        info(T.MigrateNoService(p.Name));
+                    if ((p.SkipMigrate || p.SkipInstall) && (built ?? known.Built).Count == 0)
+                        info(T.StartNoService(p.Name));
                     return;
                 }
             }
@@ -86,6 +87,7 @@ public class PortKeeper
             {
                 ports = ComposePorts.Parse(text);
                 built = ComposePorts.Built(text);
+                hosts = ComposePorts.Hosts(text);
             }
             catch (JsonException) { return; }
         }
@@ -95,17 +97,21 @@ public class PortKeeper
         "docker " + string.Join(" ", set.Command.Select(Shell.Quote)) + " --profile '*' config --format json";
 
     /// <summary>File tambahan untuk kumpulan file compose ini, atau null jika tidak ada yang perlu diganti.</summary>
-    public PortFile FileFor(ProjectConfig p, ComposeSet set)
+    /// <param name="creating">Perintahnya membuat container. Hanya itu yang perlu alamat laptop ini, dan daftar layanannya baru saja dibaca Prepare.
+    /// Untuk perintah lain daftarnya bisa sudah lama, dan docker menolak file tambahan yang menyebut layanan yang sudah dihapus.</param>
+    public PortFile FileFor(ProjectConfig p, ComposeSet set, bool creating = false)
     {
         if (p == null || set == null)
             return null;
         var id = string.Join(":", set.Files);
         var known = p.PortSets.FirstOrDefault(s => s.Files == id);
         var text = known == null || p.FixedPorts ? "" : known.Override;
-        bool guard = p.SkipMigrate && known?.Built?.Count > 0;
+        bool guard = (p.SkipMigrate || p.SkipInstall) && known?.Built?.Count > 0;
         if (guard)
-            text = MigrateGuard.AddTo(text, known.Built, config.User);
-        return text.Length == 0 ? null : new PortFile("/home/" + config.User + "/.vmcontrol/port/" + Hash(p.VmDir + "\n" + id).Substring(0, 16) + ".yaml", text, guard ? MigrateGuard.Script(config.User) : "");
+            text = StartGuard.AddTo(text, known.Built, config.User, p.SkipMigrate, p.SkipInstall);
+        if (creating && known?.Hosts?.Count > 0 && known.Key == set.Key)
+            text = ComposePorts.AddHosts(text, known.Hosts);
+        return text.Length == 0 ? null : new PortFile("/home/" + config.User + "/.vmcontrol/port/" + Hash(p.VmDir + "\n" + id).Substring(0, 16) + ".yaml", text, guard ? StartGuard.Script(config.User) : "");
     }
 
     /// <summary>Port milik proyek yang belum pernah dibaca diambil dari container-nya, supaya proyek lain tidak merebutnya saat proyek itu dimatikan.</summary>

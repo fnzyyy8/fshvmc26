@@ -50,7 +50,7 @@ public partial class AppState : ObservableObject
         Qemu = new QemuService(config, Ssh);
         Docker = new DockerService(Ssh);
         Keeper = new PortKeeper(config, Ssh, () => Status);
-        Docker.Ports = p => CliPlan.SetOf(p) is ComposeSet set && Keeper.FileFor(p, set) is PortFile file ? (file, set) : null;
+        Docker.Ports = (p, creating) => CliPlan.SetOf(p) is ComposeSet set && Keeper.FileFor(p, set, creating) is PortFile file ? (file, set) : null;
         System = new SystemService(Ssh);
         Tunnels = new TunnelService(config, Ssh);
         Clock = new VmClock((script, root) => Ssh.Run(script, 15, root), Log);

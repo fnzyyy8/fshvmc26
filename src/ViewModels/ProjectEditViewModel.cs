@@ -36,6 +36,7 @@ public partial class ProjectEditViewModel : ObservableObject
         AutoStart = p.AutoStart;
         FixedPorts = p.FixedPorts;
         SkipMigrate = p.SkipMigrate;
+        SkipInstall = p.SkipInstall;
         if (start != null)
             (givenName, givenVmDir) = (Name, VmDir);
     }
@@ -55,6 +56,7 @@ public partial class ProjectEditViewModel : ObservableObject
     [ObservableProperty] public partial bool AutoStart { get; set; }
     [ObservableProperty] public partial bool FixedPorts { get; set; }
     [ObservableProperty] public partial bool SkipMigrate { get; set; }
+    [ObservableProperty] public partial bool SkipInstall { get; set; }
     [ObservableProperty] public partial string Error { get; set; }
     /// <summary>Pengaturan lain terbuka.</summary>
     [ObservableProperty] public partial bool ShowMore { get; set; }
@@ -100,6 +102,7 @@ public partial class ProjectEditViewModel : ObservableObject
         p.AutoStart = AutoStart;
         p.FixedPorts = FixedPorts;
         p.SkipMigrate = SkipMigrate;
+        p.SkipInstall = SkipInstall;
         if (FixedPorts)
         {
             p.PortMap = new();

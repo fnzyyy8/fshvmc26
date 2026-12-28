@@ -148,7 +148,7 @@ public class CliHost : IDisposable
                 var set = plan.ReadSet();
                 if (plan.Command.CreatesContainers)
                     await app.Keeper.Prepare(plan.Match.Project, set, info, ct);
-                plan.Attach(set, app.Keeper.FileFor(app.Config.Projects.FirstOrDefault(p => p.Name == plan.Match.Project.Name), set));
+                plan.Attach(set, app.Keeper.FileFor(app.Config.Projects.FirstOrDefault(p => p.Name == plan.Match.Project.Name), set, plan.Command.CreatesContainers));
             }
             if (plan.Command.ChangesContainers)
                 app.Log(T.FromTerminal(DockerInfo.MaskText(string.Join(" ", args))));

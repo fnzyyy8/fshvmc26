@@ -31,10 +31,10 @@ public class DockerService
         };
     }
 
-    /// <summary>File tambahan yang mengganti port proyek ini, dan file compose yang mendahuluinya. null jika tidak ada.</summary>
-    public Func<ProjectConfig, (PortFile File, ComposeSet Set)?> Ports = _ => null;
+    /// <summary>File tambahan dari PortKeeper untuk proyek ini, dan file compose yang mendahuluinya. null jika tidak ada. Isian keduanya: perintahnya membuat container.</summary>
+    public Func<ProjectConfig, bool, (PortFile File, ComposeSet Set)?> Ports = (_, _) => null;
 
-    string Compose(ProjectConfig p, string arguments) => Ports(p) is var (file, set)
+    string Compose(ProjectConfig p, string arguments, bool creating = false) => Ports(p, creating) is var (file, set)
         ? "cd " + Shell.Quote(p.VmDir) + " && " + file.Script + " && COMPOSE_FILE=" + Shell.Quote(string.Join(":", set.Files.Append(file.Path))) + " COMPOSE_PATH_SEPARATOR=: docker compose " + arguments
         : ComposeScript(p, arguments);
 
@@ -48,7 +48,7 @@ public class DockerService
     {
         // Up dan build bisa mengunduh image dan memasang dependensi.
         bool slow = command == ComposeCommand.Up || command == ComposeCommand.Build;
-        return ssh.Stream(Compose(p, Arguments(command)), false, timeoutSec ?? (slow ? 7200 : 600), onLine, ct);
+        return ssh.Stream(Compose(p, Arguments(command), slow), false, timeoutSec ?? (slow ? 7200 : 600), onLine, ct);
     }
 
     public LogStream Logs(ProjectConfig p, Action<string> onLine) => new LogStream(ssh, Compose(p, "logs -f --tail 200 --no-color"), onLine);

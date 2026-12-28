@@ -258,7 +258,7 @@ Hal berikut disampaikan terus terang di panduan:
 - Build dan aplikasi berat lebih lambat jika laptop tidak menyediakan akselerasi Windows (WHPX), karena CPU VM lalu diemulasikan.
 - Perintah pertama setelah laptop menyala harus menunggu VM booting.
 - Folder dependensi berada di VM, kecuali diambil secara manual.
-- `host.docker.internal` tidak otomatis tersedia seperti di Docker Desktop.
+- `host.docker.internal` ditambahkan VM Control untuk container dari `docker compose`, tidak untuk `docker run`.
 - Ekstensi IDE yang langsung memakai API Docker belum didukung. Perintah dari terminal IDE tetap bekerja.
 - Port UDP tidak bisa dibuka dari Windows.
 

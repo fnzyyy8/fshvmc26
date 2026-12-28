@@ -22,8 +22,10 @@ public class PortSet
     /// <summary>Yang sudah ditulis di Override.</summary>
     public Dictionary<int, int> Moved { get; set; } = new();
     public string Override { get; set; } = "";
-    /// <summary>Layanan yang dibangun dari Dockerfile. null jika dicatat sebelum isian ini ada.</summary>
-    public List<string> Built { get; set; }
+    /// <summary>Layanan yang dibangun dari Dockerfile, dan NODE_OPTIONS di file compose-nya. null jika dicatat sebelum isian ini ada.</summary>
+    public Dictionary<string, string> Built { get; set; }
+    /// <summary>Layanan yang diberi alamat host.docker.internal. null jika dicatat sebelum isian ini ada.</summary>
+    public List<string> Hosts { get; set; }
 }
 
 public class ProjectConfig
@@ -58,6 +60,8 @@ public class ProjectConfig
     public bool FixedPorts { get; set; }
     /// <summary>"php artisan migrate" dari skrip start container dilewati. Mati kecuali dinyalakan pengguna.</summary>
     public bool SkipMigrate { get; set; }
+    /// <summary>"composer install" dan "npm ci" dari skrip start dilewati jika daftar paketnya tidak berubah. Mati kecuali dinyalakan pengguna.</summary>
+    public bool SkipInstall { get; set; }
 
     /// <summary>Port di Windows untuk port VM ini.</summary>
     public int LocalPort(int vmPort) => FixedPorts ? vmPort : PortMap.GetValueOrDefault(vmPort, vmPort);
