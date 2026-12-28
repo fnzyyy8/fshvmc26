@@ -98,6 +98,8 @@ public class CliPlan
         if (extra == null)
             return;
         Before = extra.Script;
+        if (extra.Before.Length > 0 && Args[Command.ComposeAt] == "run")
+            Args.InsertRange(Command.ComposeAt + 1, new[] { "-e", StartGuard.Off });
         if (Command.ComposeFiles.Count > 0)
             Args.InsertRange(Command.ComposeAt, new[] { "-f", extra.Path });
         else

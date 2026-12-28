@@ -8,9 +8,9 @@ using System.Text.Json;
 namespace VmControl;
 
 /// <summary>
-/// Melewati perintah yang diulang skrip start container: "php artisan migrate", serta "composer install" dan "npm ci" yang daftar paketnya tidak berubah.
+/// Melewati perintah yang dijalankan skrip start container tanpa diminta: "php artisan migrate" dan "db:seed", serta "composer install" dan "npm ci" yang daftar paketnya tidak berubah.
 /// PHP dan Node membaca file kecil ini lebih dulu, jadi file proyek dan image-nya tidak berubah.
-/// Perintah lewat "docker compose exec" tidak berasal dari proses pertama container, jadi tetap berjalan.
+/// Perintah lewat "docker compose exec" tidak berasal dari proses pertama container, jadi tetap berjalan. "docker compose run" juga, lihat Off.
 /// </summary>
 public static class StartGuard
 {
@@ -32,22 +32,27 @@ public static class StartGuard
         return string.Join(" && ", files.Select(f => new PortFile(dir + "/" + f.Item1, f.Item2).Script)) + " && chmod -R a+rX " + Shell.Quote(dir);
     }
 
+    /// <summary>Ditambahkan ke "docker compose run", yang selalu diminta pengguna: container itu menjalankan semuanya.</summary>
+    public const string Off = Name + "=";
+    const string Name = "VMCONTROL_LEWATI";
+
     /// <summary>Menambahkan pelewatnya ke file tambahan milik PortKeeper, yang boleh kosong.</summary>
-    /// <param name="services">Layanan yang dibangun dari Dockerfile proyek, dan NODE_OPTIONS di file compose-nya.</param>
-    public static string AddTo(string text, IReadOnlyDictionary<string, string> services, string user, bool migrate, bool install)
+    /// <param name="read">Isi Dockerfile dari letaknya di VM, atau "" jika tidak terbaca.</param>
+    public static string AddTo(string text, IEnumerable<GuardedService> services, string user, bool migrate, bool install, Func<string, string> read)
     {
-        if (text.Length == 0)
-            text = "# Dibuat VM Control.\nservices:\n";
         var skip = string.Join(",", new[] { migrate ? "migrasi" : null, install ? "paket" : null }.Where(x => x != null));
-        foreach (var (name, node) in services)
+        foreach (var s in services)
         {
-            var head = "  " + Quote(name) + ":\n";
-            // Titik dua di depan mempertahankan folder setelan PHP bawaan image.
-            var body = "    environment:\n      VMCONTROL_LEWATI: \"" + skip + "\"\n      PHP_INI_SCAN_DIR: \":" + Inside + "\"\n" +
-                (install ? "      NODE_OPTIONS: " + Quote((node + " --require " + Inside + "/mulai.cjs").Trim()) + "\n" : "") +
-                "    volumes:\n      - \"" + Folder(user) + ":" + Inside + ":ro\"\n";
-            int at = text.IndexOf("\n" + head, StringComparison.Ordinal);
-            text = at < 0 ? text + head + body : text.Insert(at + 1 + head.Length, body);
+            var image = s.Dockerfile == null ? "" : read(s.Dockerfile);
+            // Nilai dari Dockerfile akan hilang jika ditimpa di sini, jadi layanan itu tidak dijaga lewat jalan tersebut.
+            var php = s.Php == null && image.Contains("PHP_INI_SCAN_DIR") ? null : s.Php + ":" + Inside; // titik dua di depan mempertahankan folder bawaan image
+            var node = !install || s.Node == null && image.Contains("NODE_OPTIONS") ? null : (s.Node + " --require " + Inside + "/mulai.cjs").Trim();
+            if (php == null && node == null)
+                continue;
+            text = ComposePorts.Add(text, [s.Name], "    environment:\n      " + Name + ": \"" + skip + "\"\n" +
+                (php == null ? "" : "      PHP_INI_SCAN_DIR: " + Quote(php) + "\n") +
+                (node == null ? "" : "      NODE_OPTIONS: " + Quote(node) + "\n") +
+                "    volumes:\n      - \"" + Folder(user) + ":" + Inside + ":ro\"\n");
         }
         return text;
     }

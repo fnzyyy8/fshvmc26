@@ -8,14 +8,14 @@
         return;
     }
     $words = array_values(array_filter(array_slice($args, 1), static fn ($a) => $a === '' || $a[0] !== '-'));
-    $migrate = $tool === 'artisan' && in_array('migrasi', $on, true) && preg_match('/^migrate(:(?!status$).+)?$/', $words[0] ?? '');
+    $migrate = $tool === 'artisan' && in_array('migrasi', $on, true) && preg_match('/^(migrate(:(?!status$).+)?|db:(seed|wipe))$/', $words[0] ?? '');
     $install = $tool !== 'artisan' && in_array('paket', $on, true) && $words === ['install'] && !getenv('VMCONTROL_DALAM');
     if (!$migrate && !$install) {
         return;
     }
     // Proses dari "docker exec" berinduk 0, sedangkan milik skrip start berujung di proses 1.
     $pid = getmypid();
-    if ($pid === 1) {
+    if ($pid === 1 && $install) {
         return;
     }
     while ($pid > 1) {
@@ -26,7 +26,7 @@
         return;
     }
     if ($migrate) {
-        echo 'VM Control: migrasi saat container menyala dilewati. Jalankan sendiri lewat docker compose exec.', PHP_EOL;
+        echo "VM Control: \"php artisan {$words[0]}\" saat container menyala dilewati. Jalankan sendiri jika perlu.", PHP_EOL;
         exit(0);
     }
 

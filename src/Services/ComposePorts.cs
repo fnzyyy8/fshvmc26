@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace VmControl;
 
@@ -31,13 +32,31 @@ public static class ComposePorts
         return all;
     }
 
-    /// <summary>Layanan yang dibangun dari Dockerfile proyek, bukan image jadi seperti database, dan NODE_OPTIONS-nya.</summary>
-    public static Dictionary<string, string> Built(string json)
+    /// <summary>Layanan yang menjalankan kode proyek: dibangun dari Dockerfile, atau perintahnya menyebut artisan, composer, atau npm. Image jadi seperti database dibiarkan.</summary>
+    public static List<GuardedService> Guarded(string json)
     {
         using var doc = JsonDocument.Parse(json);
-        return doc.RootElement.TryGetProperty("services", out var services) && services.ValueKind == JsonValueKind.Object
-            ? services.EnumerateObject().Where(s => s.Value.TryGetProperty("build", out _)).ToDictionary(s => s.Name, s =>
-                s.Value.TryGetProperty("environment", out var env) && env.ValueKind == JsonValueKind.Object && env.TryGetProperty("NODE_OPTIONS", out var node) ? node.ToString() : "") : new();
+        var all = new List<GuardedService>();
+        if (!doc.RootElement.TryGetProperty("services", out var services) || services.ValueKind != JsonValueKind.Object)
+            return all;
+        foreach (var s in services.EnumerateObject())
+        {
+            bool built = s.Value.TryGetProperty("build", out var build) && build.ValueKind == JsonValueKind.Object;
+            if (!built && !new[] { "command", "entrypoint" }.Any(k => s.Value.TryGetProperty(k, out var c) && Regex.IsMatch(c.ToString(), @"\b(artisan|composer|npm)\b")))
+                continue;
+            bool hasEnv = s.Value.TryGetProperty("environment", out var env) && env.ValueKind == JsonValueKind.Object;
+            string value(string name) => hasEnv && env.TryGetProperty(name, out var v) && v.ValueKind != JsonValueKind.Null ? v.ToString() : null;
+            string field(string name) => built && build.TryGetProperty(name, out var v) ? v.ToString() : null;
+            var file = field("dockerfile") ?? "Dockerfile";
+            all.Add(new GuardedService
+            {
+                Name = s.Name,
+                Node = value("NODE_OPTIONS"),
+                Php = value("PHP_INI_SCAN_DIR"),
+                Dockerfile = !built ? null : file.StartsWith('/') ? file : (field("context") ?? "").TrimEnd('/') + "/" + file
+            });
+        }
+        return all;
     }
 
     /// <summary>Nama laptop Windows dilihat dari container, seperti di Docker Desktop.</summary>

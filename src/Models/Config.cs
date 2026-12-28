@@ -22,10 +22,21 @@ public class PortSet
     /// <summary>Yang sudah ditulis di Override.</summary>
     public Dictionary<int, int> Moved { get; set; } = new();
     public string Override { get; set; } = "";
-    /// <summary>Layanan yang dibangun dari Dockerfile, dan NODE_OPTIONS di file compose-nya. null jika dicatat sebelum isian ini ada.</summary>
-    public Dictionary<string, string> Built { get; set; }
+    /// <summary>Layanan yang perintah start-nya dijaga StartGuard. null jika dicatat sebelum isian ini ada.</summary>
+    public List<GuardedService> Guarded { get; set; }
     /// <summary>Layanan yang diberi alamat host.docker.internal. null jika dicatat sebelum isian ini ada.</summary>
     public List<string> Hosts { get; set; }
+}
+
+/// <summary>Layanan yang menjalankan kode proyek.</summary>
+public class GuardedService
+{
+    public string Name { get; set; } = "";
+    /// <summary>NODE_OPTIONS dan PHP_INI_SCAN_DIR di file compose. null jika tidak ditulis di sana.</summary>
+    public string Node { get; set; }
+    public string Php { get; set; }
+    /// <summary>Letaknya di VM. null jika layanannya memakai image jadi.</summary>
+    public string Dockerfile { get; set; }
 }
 
 public class ProjectConfig
@@ -58,10 +69,11 @@ public class ProjectConfig
     public List<PortSet> PortSets { get; set => field = value ?? new(); } = new();
     /// <summary>Port tidak pernah dialihkan. Untuk aplikasi yang menulis portnya sendiri.</summary>
     public bool FixedPorts { get; set; }
-    /// <summary>"php artisan migrate" dari skrip start container dilewati. Mati kecuali dinyalakan pengguna.</summary>
-    public bool SkipMigrate { get; set; }
-    /// <summary>"composer install" dan "npm ci" dari skrip start dilewati jika daftar paketnya tidak berubah. Mati kecuali dinyalakan pengguna.</summary>
-    public bool SkipInstall { get; set; }
+    // Nama di file setelan sengaja baru: versi 3.0.2 menyimpan false untuk semua proyek, karena dulu bawaannya mati.
+    /// <summary>"php artisan migrate" dan "db:seed" dari skrip start container dilewati. Menyala kecuali dimatikan pengguna.</summary>
+    [JsonPropertyName("GuardMigrate")] public bool SkipMigrate { get; set; } = true;
+    /// <summary>"composer install" dan "npm ci" dari skrip start dilewati jika daftar paketnya tidak berubah. Menyala kecuali dimatikan pengguna.</summary>
+    [JsonPropertyName("GuardInstall")] public bool SkipInstall { get; set; } = true;
 
     /// <summary>Port di Windows untuk port VM ini.</summary>
     public int LocalPort(int vmPort) => FixedPorts ? vmPort : PortMap.GetValueOrDefault(vmPort, vmPort);

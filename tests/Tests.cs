@@ -360,6 +360,11 @@ static partial class Tests
                 return;
             }
 
+            if (part == "jaga")
+            {
+                await StartGuardLive(ssh, root, name);
+                return;
+            }
             if (part == "port")
             {
                 await SharedPortLive(ssh, root, name);
