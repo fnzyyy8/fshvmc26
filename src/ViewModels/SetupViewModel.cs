@@ -84,7 +84,7 @@ public partial class SetupViewModel : PageViewModel
     public bool ShowRun => !IsRunning && !IsDone;
     public string RunText => State switch { SetupState.Failed => T.TryAgain, SetupState.Unfinished => T.Continue, _ => T.SetUp };
     public string DetailsText => app.ShowDetails ? T.HideOutput : T.ShowOutput;
-    public string StartLine => "vmc docker compose up -d";
+    public string StartLine => "vmc init";
 
     /// <summary>Selesai ditekan setelah penyiapan berhasil.</summary>
     public event Action Finished;

@@ -129,30 +129,16 @@ public class CliHost : IDisposable
             await Exec(q, args, inbox, send, info, ct);
             return;
         }
-        Func<string, bool> taken = null;
-        Func<CliPlan> create = () => CliPlan.Create(app.Config, args, q.Cwd, q.Env ?? new Dictionary<string, string>(), taken);
-        var plan = create();
+        if (q.Vmc)
+            ProjectFinder.Registered(app.Config, q.Cwd);
+        var plan = CliPlan.Create(app.Config, args, q.Cwd, q.Env ?? new Dictionary<string, string>());
+        if (plan.Match is { IsNew: true })
+            throw new InvalidOperationException(T.VmcNoProject(plan.Match.Project.WindowsDir));
         using (app.BeginCommand(plan.Command.ChangesContainers))
         {
             await app.EnsureVm(info, ct);
             if (plan.Match != null)
             {
-                if (plan.Match.IsNew)
-                {
-                    var first = plan.Match.Project.VmDir;
-                    taken = await app.Sync.TakenFolders(plan.Match.Project.WindowsDir);
-                    plan = create();
-                    if (plan.Match.IsNew && plan.Match.Project.VmDir != first)
-                        info(T.FolderTaken(first, plan.Match.Project.VmDir));
-                    await Confirm(plan.Match.Project, q.CanAsk, inbox, send, info, ct);
-                    plan = create(); // terminal lain bisa sudah mendaftarkan folder ini selama pertanyaan tadi
-                    if (plan.Match.IsNew)
-                    {
-                        app.Config.Projects.Add(plan.Match.Project);
-                        app.Config.Save();
-                        app.RaiseRefreshed();
-                    }
-                }
                 await Flush(plan.Match.Project, info, ct);
                 var set = plan.ReadSet();
                 if (plan.Command.CreatesContainers)
@@ -180,6 +166,17 @@ public class CliHost : IDisposable
     /// </summary>
     async Task Exec(CliMessage q, string[] args, Channel<CliMessage> inbox, Func<CliMessage, Task> send, Action<string> info, CancellationToken ct)
     {
+        if (args.Length > 0 && args[0] == "init")
+        {
+            await Register(q, args.Length, inbox, send, info, ct);
+            return;
+        }
+        var match = ProjectFinder.Registered(app.Config, q.Cwd);
+        if (args.Length == 1 && args[0] == "ping") // "vmc ping db" tetap program ping di container
+        {
+            await Ping(match.Project, send, info);
+            return;
+        }
         if (args.Length > 0 && args[0] == "install")
         {
             await Install(q, args.Skip(1).ToList(), inbox, send, info, ct);
@@ -195,23 +192,16 @@ public class CliHost : IDisposable
         }
         if (asked == null && args.Length == 0)
             throw new InvalidOperationException(T.VmcOption("-s"));
-        var match = ProjectFinder.Find(app.Config, q.Cwd, null, true);
         bool compose = ProjectFinder.HasCompose(match.Project, q.Cwd);
-        if (compose && match.IsNew)
-            throw new InvalidOperationException(T.VmcNoProject(match.Project.WindowsDir));
         using (app.BeginCommand(false))
         {
             if (compose && !SetupService.Needed(app.Config) && app.Power == PowerPhase.None && !await Task.Run(() => app.Qemu.IsRunning))
                 throw new InvalidOperationException(T.VmcVmOff);
             await app.EnsureVm(info, ct);
-            var near = new List<ServiceContainer>();
-            if (!match.IsNew)
-            {
-                var r = await app.Ssh.Run(ServicePicker.Script, 60, false, null, ct);
-                if (!r.Ok)
-                    throw new InvalidOperationException(T.DockerNotAnswering);
-                near = ServicePicker.Near(ServicePicker.Parse(r.Out), match.Project, match.VmPath);
-            }
+            var r = await app.Ssh.Run(ServicePicker.Script, 60, false, null, ct);
+            if (!r.Ok)
+                throw new InvalidOperationException(T.DockerNotAnswering);
+            var near = ServicePicker.Near(ServicePicker.Parse(r.Out), match.Project, match.VmPath);
             if (near.Count > 0)
                 await InContainer(q, args, asked, match, near, inbox, send, info, ct);
             else if (compose || asked != null)
@@ -250,28 +240,59 @@ public class CliHost : IDisposable
         await send(new CliMessage { Type = "done", Code = code });
     }
 
-    async Task InVm(CliMessage q, string[] args, ProjectMatch match, Channel<CliMessage> inbox, Func<CliMessage, Task> send, Action<string> info, CancellationToken ct)
+    /// <summary>"vmc init": satu-satunya perintah yang mendaftarkan folder, juga saat VM mati. File-nya disalin oleh sinkronisasi biasa.</summary>
+    async Task Register(CliMessage q, int count, Channel<CliMessage> inbox, Func<CliMessage, Task> send, Action<string> info, CancellationToken ct)
     {
-        if (match.IsNew)
+        if (count > 1)
+            throw new InvalidOperationException(T.VmcInitAlone);
+        var match = ProjectFinder.Find(app.Config, q.Cwd, null, true);
+        if (!match.IsNew)
+            info(T.VmcAlready(match.Project.Name, match.Project.WindowsDir));
+        else
         {
-            var root = match.Project.WindowsDir;
-            if (match.Plain && Directory.EnumerateFileSystemEntries(root).Any())
-                await Agree(T.VmcAskFolder(root), T.VmcFolderNeedsAnswer(root), q.CanAsk, inbox, send, ct);
-            var taken = await app.Sync.TakenFolders(root);
+            var first = match.Project.VmDir;
+            var taken = await TakenFolders(match.Project.WindowsDir);
             match = ProjectFinder.Find(app.Config, q.Cwd, taken, true);
+            bool compose = ProjectFinder.HasCompose(match.Project, q.Cwd);
             if (match.IsNew)
             {
-                ProjectConfig.NewInVm(match.Project);
-                await Confirm(match.Project, q.CanAsk, inbox, send, info, ct);
+                if (match.Project.VmDir != first)
+                    info(T.FolderTaken(first, match.Project.VmDir));
+                await Confirm(compose ? match.Project : ProjectConfig.NewInVm(match.Project), q.CanAsk, inbox, send, info, ct);
                 match = ProjectFinder.Find(app.Config, q.Cwd, taken, true); // terminal lain bisa sudah mendaftarkannya selama pertanyaan tadi
-                if (match.IsNew)
-                {
-                    app.Config.Projects.Add(ProjectConfig.NewInVm(match.Project));
-                    app.Config.Save();
-                    app.RaiseRefreshed();
-                }
             }
+            if (match.IsNew)
+            {
+                app.Config.Projects.Add(compose ? match.Project : ProjectConfig.NewInVm(match.Project));
+                app.Config.Save();
+                app.RaiseRefreshed();
+            }
+            info(T.VmcRegistered(match.Project.Name, match.Project.WindowsDir));
         }
+        await send(new CliMessage { Type = "done" });
+    }
+
+    /// <summary>null jika VM mati atau tidak menjawab. Sinkronisasi pertama tetap menolak folder yang berisi data lain.</summary>
+    async Task<Func<string, bool>> TakenFolders(string windowsDir)
+    {
+        if (app.Power != PowerPhase.None || !await Task.Run(() => app.Qemu.IsRunning))
+            return null;
+        try
+        {
+            return await app.Sync.TakenFolders(windowsDir);
+        }
+        catch (Exception) { return null; }
+    }
+
+    /// <summary>"vmc ping": folder ini terdaftar atau tidak, dan keadaan VM. Tidak menyalakan apa pun.</summary>
+    async Task Ping(ProjectConfig p, Func<CliMessage, Task> send, Action<string> info)
+    {
+        info(T.VmcPing(p.Name, p.WindowsDir, await Task.Run(() => app.Qemu.IsRunning) ? T.VmcPingOn : T.VmcPingOff));
+        await send(new CliMessage { Type = "done" });
+    }
+
+    async Task InVm(CliMessage q, string[] args, ProjectMatch match, Channel<CliMessage> inbox, Func<CliMessage, Task> send, Action<string> info, CancellationToken ct)
+    {
         var p = match.Project;
         await Flush(p, info, ct);
         if (!p.TwoWay)

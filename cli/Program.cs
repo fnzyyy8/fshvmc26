@@ -29,14 +29,15 @@ static class Program
         var config = string.IsNullOrEmpty(custom) ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VMControl", "config.json") : custom;
         Lang.Use(Language.English); // terminal selalu berbahasa Inggris
         var type = "request";
-        if (Path.GetFileNameWithoutExtension(Environment.ProcessPath).Equals("vmc", StringComparison.OrdinalIgnoreCase))
+        bool vmc = Path.GetFileNameWithoutExtension(Environment.ProcessPath).Equals("vmc", StringComparison.OrdinalIgnoreCase);
+        if (vmc)
         {
             if (args.Length == 0 || args[0] is "-h" or "--help")
             {
                 Console.WriteLine(CliText.VmcUsage);
                 return 0;
             }
-            // "vmc docker ..." sama persis dengan "docker ...". Selain itu dijalankan di container proyek.
+            // "vmc docker ..." sama dengan "docker ...", tetapi hanya di folder proyek terdaftar. Selain itu dijalankan di container proyek.
             if (args[0].Equals("docker", StringComparison.OrdinalIgnoreCase))
                 args = args[1..];
             else
@@ -45,7 +46,7 @@ static class Program
         try
         {
             using var pipe = await Connect(config, custom);
-            return await Talk(pipe, type, args);
+            return await Talk(pipe, type, args, vmc);
         }
         catch (System.ComponentModel.Win32Exception e)
         {
@@ -126,7 +127,7 @@ static class Program
         }
     }
 
-    static async Task<int> Talk(Stream pipe, string type, string[] args)
+    static async Task<int> Talk(Stream pipe, string type, string[] args, bool vmc)
     {
         var env = new Dictionary<string, string>();
         foreach (DictionaryEntry e in Environment.GetEnvironmentVariables())
@@ -134,6 +135,7 @@ static class Program
         await CliProtocol.Write(pipe, new CliMessage
         {
             Type = type,
+            Vmc = vmc,
             Version = CliProtocol.Version,
             Args = args,
             Cwd = Environment.CurrentDirectory,

@@ -86,6 +86,7 @@ public partial class GuideViewModel : PageViewModel
     {
         new GuideSection(Start, T.GuideStart, [
             Say(T.GuideStartTerminal),
+            Say(T.GuideStartRegister), Run("vmc init"),
             Say(T.GuideStartRun), Run("vmc docker compose up -d"),
             Say(T.GuideStartWait),
             Say(T.GuideStartOpen(T.Projects)),

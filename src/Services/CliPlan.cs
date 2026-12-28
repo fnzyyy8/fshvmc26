@@ -24,8 +24,7 @@ public class CliPlan
     public string Before;
     List<string> windowsFiles;
 
-    public static CliPlan Create(AppConfig config, IReadOnlyList<string> args, string cwd, IReadOnlyDictionary<string, string> windowsEnv,
-        Func<string, bool> taken = null)
+    public static CliPlan Create(AppConfig config, IReadOnlyList<string> args, string cwd, IReadOnlyDictionary<string, string> windowsEnv)
     {
         var c = new CliPlan { Command = DockerCommandLine.Parse(args), VmPath = "/home/" + config.User };
         if (!c.Command.NeedsProject)
@@ -34,7 +33,7 @@ public class CliPlan
             c.Env = ComposeEnvironment.Select(new string[0], c.Command.EnvNames, windowsEnv);
             return c;
         }
-        c.Match = ProjectFinder.Find(config, cwd, taken);
+        c.Match = ProjectFinder.Find(config, cwd);
         c.VmPath = c.Match.VmPath;
         var p = c.Match.Project;
         foreach (var o in c.Command.Outputs)

@@ -53,6 +53,7 @@ static partial class Tests
             int moved;
             using (var app = new HeadlessApp(config))
             {
+                Register(app, dirs);
                 var both = await Task.WhenAll(dirs.Select(d => RunDocker(config, d, "compose", "up", "-d")));
                 Ok(both.All(r => r.Code == 0), "dua proyek dengan port yang sama dijalankan bersamaan: " + string.Join(" | ", both.Select(r => r.Code + " " + r.Err)));
                 var maps = app.Get(a => a.Config.Projects.ToDictionary(p => p.Name, p => p.VmPort(port)));

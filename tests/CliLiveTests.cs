@@ -55,6 +55,15 @@ static partial class Tests
         }
     }
 
+    /// <summary>Mendaftarkan folder seperti lewat halaman Proyek.</summary>
+    static void Register(HeadlessApp app, params string[] dirs) => app.Get(a =>
+    {
+        foreach (var d in dirs)
+            a.Config.Projects.Add(ProjectFinder.Find(a.Config, d).Project);
+        a.Config.Save();
+        return 0;
+    });
+
     static async Task<(int Code, string Out, string Err)> RunDocker(string config, string cwd, params string[] args)
     {
         using var p = Process.Start(DockerStart(config, cwd, args));
@@ -139,10 +148,12 @@ static partial class Tests
             using (var app = new HeadlessApp(config))
             {
                 var r = await RunDocker(config, api, "compose", "up", "-d");
+                Ok(r.Code == 1 && r.Err.Contains("is not registered") && app.Get(x => x.Config.Projects.Count) == 0, "folder yang belum terdaftar ditolak: " + r.Err);
+                Register(app, a, b);
+                r = await RunDocker(config, api, "compose", "up", "-d");
                 var t2 = Stopwatch.StartNew();
                 Ok(r.Code == 0, "docker compose up -d dari subfolder: " + r.Code + " " + r.Err);
-                var p = app.Get(x => x.Config.Projects.SingleOrDefault());
-                Ok(p?.WindowsDir == a && AppConfig.Load(config).Projects.Count == 1, "proyek terdaftar otomatis: " + p?.WindowsDir);
+                var p = app.Get(x => x.Config.Projects.SingleOrDefault(q => q.WindowsDir == a));
                 Ok(p != null && await Eventually(() => app.Get(x => x.ContainersOf(p)).Any(c => c.Running)), "container dikenali sebagai milik proyek");
 
                 Ok(r.Err.Contains("[VM Control]") && r.Err.Contains("localhost:" + app.Get(x => x.LocalPort(port))) && r.Out == "", "up -d menampilkan alamat di stderr: " + r.Err.Split('\n').Last());

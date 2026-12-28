@@ -71,7 +71,20 @@ Container bisa memanggil program di Windows lewat `host.docker.internal`, misaln
 
 Aktifkan sekali di **Setelan** > **Aktifkan perintah vmc di terminal Windows**, lalu buka terminal baru. Tidak memerlukan admin. Setelah itu VM dipakai seperti komputer kedua dari cmd, PowerShell, VS Code, atau Git Bash. IDE dan terminal tetap di Windows, perintahnya dikerjakan di VM. Pesan di terminal selalu berbahasa Inggris.
 
-**1. Pasang alat, sekali untuk semua proyek**
+**1. Daftarkan folder proyek, sekali**
+
+```powershell
+mkdir toko
+cd toko
+vmc init
+vmc ping
+```
+
+`vmc init` langsung mendaftarkan foldernya, juga saat VM mati. `vmc ping` memberi tahu apakah folder ini terdaftar dan apakah VM menyala. `vmc --help` menampilkan semua perintah.
+
+Semua perintah `vmc` lain, termasuk `vmc docker` dan `vmc install`, ditolak di folder yang belum terdaftar. Folder juga bisa didaftarkan lewat **Tambah proyek**. Salinan pertama di atas 1 GB atau 50.000 file ditanyakan dulu. Folder tanpa file Compose didaftarkan dengan sinkronisasi dua arah.
+
+**2. Pasang alat, sekali untuk semua proyek**
 
 ```powershell
 vmc install php node
@@ -79,20 +92,18 @@ vmc install php node
 
 Yang dikenal: `php` (dengan Composer), `node` (dengan npm), `java` (dengan Maven), `python` (dengan pip), dan `go`. Nama lain dianggap nama paket Ubuntu. Alat yang sudah ada tidak dipasang lagi. Node diambil dari nodejs.org dan dicocokkan dengan hash-nya; yang lain dari Ubuntu. VM hanya punya satu versi tiap alat. Proyek yang butuh versi lain menentukannya di `Dockerfile`.
 
-**2. Buat proyek, tanpa Docker**
+**3. Buat proyek, tanpa Docker**
 
 ```powershell
-mkdir toko
-cd toko
 vmc composer create-project --no-scripts laravel/laravel .
 vmc composer require inertiajs/inertia-laravel
 vmc npm install vue @inertiajs/vue3
 vmc npm run dev
 ```
 
-`--no-scripts` mencegah Laravel menjalankan migrasi sendiri. Perintah pertama mendaftarkan folder itu sebagai proyek dengan sinkronisasi dua arah, jadi file buatannya muncul di Windows. `vendor` dan `node_modules` tetap di VM. Folder biasa yang sudah berisi file ditanyakan dulu. Aplikasi yang membuka port dari folder proyek terbuka di `localhost` Windows.
+`--no-scripts` mencegah Laravel menjalankan migrasi sendiri. File buatan perintahnya muncul di Windows, sedangkan `vendor` dan `node_modules` tetap di VM. Aplikasi yang membuka port dari folder proyek terbuka di `localhost` Windows.
 
-**3. Setelah ada file Compose**
+**4. Setelah ada file Compose**
 
 ```powershell
 vmc docker compose up -d
@@ -123,7 +134,6 @@ Setelah `up -d`, layanannya ditampilkan:
 Untuk `vmc docker`:
 
 - VM Control terbuka dan VM menyala sendiri jika belum.
-- Folder yang berisi `.git`, file Compose, atau `Dockerfile` didaftarkan sebagai proyek saat pertama kali dipakai. Salinan pertama di atas 1 GB atau 50.000 file ditanyakan dulu.
 - File terbaru dikirim ke VM sebelum perintahnya berjalan. Jika ada file yang gagal dikirim, perintahnya dibatalkan.
 - Pesan dari VM Control diawali `[VM Control]`. Sisanya adalah keluaran Docker.
 - Setelah `run -d`, alamatnya ditampilkan, misalnya `[VM Control] Address: localhost:8000`.

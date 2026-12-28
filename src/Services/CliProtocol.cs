@@ -24,6 +24,8 @@ public class CliMessage
     public Dictionary<string, string> Env;
     /// <summary>Tty: stdin dan stdout adalah terminal. CanAsk: pengguna bisa membaca pertanyaan dan menjawabnya.</summary>
     public bool Tty, CanAsk, Yes;
+    /// <summary>Diketik dengan vmc, yang hanya melayani folder proyek terdaftar.</summary>
+    public bool Vmc;
     public int Code;
     public string Text, Exe, Arguments;
 }

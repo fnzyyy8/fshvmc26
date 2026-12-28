@@ -9,13 +9,21 @@ namespace VmControl;
 /// <summary>Tidak ada .git, file compose, atau Dockerfile di folder itu maupun induknya.</summary>
 public class UnknownProjectException(string message) : InvalidOperationException(message);
 
-/// <param name="Plain">Folder biasa: tidak ada penanda proyek di folder itu maupun induknya.</param>
-public record ProjectMatch(ProjectConfig Project, bool IsNew, string VmPath, bool Plain = false);
+public record ProjectMatch(ProjectConfig Project, bool IsNew, string VmPath);
 
 /// <summary>Mengenali proyek dari folder tempat perintah diketik.</summary>
 public static class ProjectFinder
 {
     static readonly string[] Markers = { "compose.yaml", "compose.yml", "docker-compose.yaml", "docker-compose.yml", "Dockerfile" };
+
+    /// <summary>Folder ini, atau induknya, terdaftar di VM Control. Selain itu melempar pesan yang menjelaskan cara mendaftarkannya.</summary>
+    public static ProjectMatch Registered(AppConfig config, string cwd)
+    {
+        // Diperiksa lebih dulu, supaya folder yang terlalu luas pun mendapat pesan yang sama.
+        if (string.IsNullOrEmpty(cwd) || !config.Projects.Any(p => ToVm(p, Clean(cwd)) != null))
+            throw new InvalidOperationException(T.VmcNoProject(cwd));
+        return Find(config, cwd);
+    }
 
     /// <summary>Melempar InvalidOperationException dengan pesan untuk pengguna. Proyek baru belum dimasukkan ke config.</summary>
     /// <param name="taken">Folder VM yang tidak boleh dipakai proyek baru, karena sudah berisi data lain.</param>
@@ -42,7 +50,7 @@ public static class ProjectFinder
         var project = ProjectConfig.New();
         project.WindowsDir = root;
         Name(config, project, Path.GetFileName(root), taken ?? (_ => false));
-        return new ProjectMatch(project, true, ToVm(project, dir), marked == null);
+        return new ProjectMatch(project, true, ToVm(project, dir));
     }
 
     /// <summary>Proyek ini memakai Docker Compose: ada file compose di folder ini, atau di folder induknya sampai akar proyek.</summary>

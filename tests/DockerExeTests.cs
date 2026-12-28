@@ -145,11 +145,11 @@ static partial class Tests
             }
             var done = new CliMessage { Type = "done" };
             var r = await play("", done, "docker", "compose", "up", "-d");
-            Ok(r.Request.Type == "request" && string.Join(" ", r.Request.Args) == "compose up -d", "vmc docker: sama dengan docker");
+            Ok(r.Request.Type == "request" && r.Request.Vmc && string.Join(" ", r.Request.Args) == "compose up -d", "vmc docker: sama dengan docker");
             r = await play("", done, "php", "artisan", "migrate", "a b", "--x=App\\Models");
             Ok(r.Request.Type == "exec" && string.Join("|", r.Request.Args) == "php|artisan|migrate|a b|--x=App\\Models" && r.Request.Cwd == root, "vmc: perintah untuk container dikirim apa adanya");
             r = await play("", null);
-            Ok(r.Code == 0 && r.Out.Contains("vmc install php node") && r.Out.Contains("vmc docker compose up -d") && r.Err == "", "vmc tanpa argumen menjelaskan pemakaiannya, juga saat aplikasi tertutup");
+            Ok(r.Code == 0 && r.Out.Contains("vmc init") && r.Out.Contains("vmc ping") && r.Out.Contains("vmc --help") && (await play("", null, "--help")).Out == r.Out && r.Out.Contains("vmc install php node") && r.Out.Contains("vmc docker compose up -d") && r.Err == "", "vmc tanpa argumen menjelaskan pemakaiannya, juga saat aplikasi tertutup");
             var choose = new CliMessage { Type = "choose", Text = "Yang mana?", Args = ["app", "antrean"] };
             r = await play("9\r\nx\r\n2\r\n", choose, "ls");
             Ok(r.Answer.Code == 2 && r.Code == 3 && r.Err.Contains("  2. antrean") && r.Err.Split("Number (1-2):").Length == 4, "pilihan ditanya ulang sampai benar: " + r.Err);

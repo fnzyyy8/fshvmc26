@@ -72,11 +72,11 @@ static partial class Tests
             var sub = Directory.CreateDirectory(Path.Combine(root, "toko", "api", "src")).FullName;
             var toko = Path.Combine(root, "toko");
             var m = ProjectFinder.Find(c, toko, null, true);
-            Ok(m.IsNew && m.Plain && m.Project.WindowsDir == toko && Throws(() => ProjectFinder.Find(c, toko)), "folder biasa menjadi proyek hanya untuk vmc");
+            Ok(m.IsNew && m.Project.WindowsDir == toko && Throws(() => ProjectFinder.Find(c, toko)), "folder biasa menjadi proyek hanya lewat vmc init");
             Ok(!ProjectFinder.HasCompose(m.Project, sub), "tanpa file compose: berjalan langsung di VM");
             File.WriteAllText(Path.Combine(toko, "api", "compose.yaml"), "services: {}");
             Ok(ProjectFinder.HasCompose(m.Project, sub) && !ProjectFinder.HasCompose(m.Project, toko), "file compose di folder induk ditemukan, yang di subfolder tidak dihitung");
-            Ok(!ProjectFinder.Find(c, sub, null, true).Plain && ProjectFinder.Find(c, sub, null, true).Project.WindowsDir == Path.Combine(toko, "api"), "penanda proyek tetap didahulukan");
+            Ok(ProjectFinder.Find(c, sub, null, true).Project.WindowsDir == Path.Combine(toko, "api"), "penanda proyek tetap didahulukan");
             Ok(Throws(() => ProjectFinder.Find(c, Path.GetPathRoot(root), null, true)), "akar drive tetap ditolak");
             var p = ProjectConfig.NewInVm(ProjectConfig.New());
             var skip = ProjectConfig.Split(p.Exclude);
@@ -123,10 +123,18 @@ static partial class Tests
         {
             using var app = new HeadlessApp(config);
             var r = await vmc(dir, "ls");
-            Ok(r.Code == 1 && r.Err.Contains("is not connected") && app.Get(a => a.Config.Projects.Count) == 0, "sebelum dijalankan: " + r.Err);
+            Ok(r.Code == 1 && r.Err.Contains("is not registered") && app.Get(a => a.Config.Projects.Count) == 0, "sebelum didaftarkan: " + r.Err);
+            r = await vmc(dir, "docker", "compose", "up", "-d");
+            Ok(r.Code == 1 && r.Err.Contains("is not registered") && app.Get(a => a.Config.Projects.Count) == 0, "vmc docker compose up tidak mendaftarkan: " + r.Err);
+            r = await vmc(dir, "init");
+            Ok(r.Code == 0 && r.Err.Contains("is registered") && app.Get(a => a.Config.Projects.Single()) is { TwoWay: false } && AppConfig.Load(config).Projects.Count == 1, "vmc init mendaftarkan: " + r.Err);
             r = await vmc(dir, "docker", "compose", "up", "-d");
             Ok(r.Code == 0 && r.Err.Contains("SERVICE") && r.Err.Contains("  app       running") && r.Err.Contains("  db        running"), "vmc docker compose up -d menampilkan tabel layanan: " + r.Err);
             extra = app.Get(a => a.Keeper.FileFor(a.Config.Projects.Single(), CliPlan.SetOf(a.Config.Projects.Single()), true)?.Path);
+            r = await vmc(sub, "ping");
+            Ok(r.Code == 0 && r.Err.Contains(name + "-vmc is registered in VM Control.") && r.Err.Contains("Folder: " + dir) && r.Err.EndsWith("VM: on"), "vmc ping: " + r.Err);
+            r = await vmc(dir, "init");
+            Ok(r.Code == 0 && r.Err.Contains("is already registered") && app.Get(a => a.Config.Projects.Count) == 1, "vmc init kedua kali: " + r.Err);
             r = await vmc(sub, "pwd");
             Ok(r is { Code: 0, Out: "/app/Src", Err: "" }, "dijalankan di container, di folder yang sama, tanpa pesan tambahan: " + r.Out + " " + r.Err);
             r = await vmc(sub, "sh", @".\a.sh", @"App\Models $HOME 'x' ""y""");
@@ -167,7 +175,10 @@ static partial class Tests
     /// <summary>Proyek tanpa file compose. Hanya memakai program yang selalu ada di Ubuntu, jadi tidak ada yang dipasang.</summary>
     static async Task DirectLive(HeadlessApp app, SshClient ssh, Func<string, string[], Task<(int Code, string Out, string Err)>> vmc, string exe, string config, string dir)
     {
-        var r = await vmc(dir, ["sh", "-c", "pwd; mkdir -p src vendor; echo satu > src/a.txt; echo x > vendor/b.txt"]);
+        var r = await vmc(dir, ["pwd"]);
+        Ok(r.Code == 1 && r.Out == "" && r.Err.Contains("is not registered"), "folder kosong yang belum terdaftar ditolak: " + r.Err);
+        await vmc(dir, ["init"]);
+        r = await vmc(dir, ["sh", "-c", "pwd; mkdir -p src vendor; echo satu > src/a.txt; echo x > vendor/b.txt"]);
         var p = app.Get(a => a.Config.Projects.SingleOrDefault(x => x.WindowsDir == dir));
         Ok(r.Code == 0 && r.Out == p?.VmDir && p.TwoWay, "folder kosong langsung bisa dipakai, di folder yang sama di VM: " + r.Out + " " + r.Err);
         Ok(File.Exists(Path.Combine(dir, "src", "a.txt")) && !Directory.Exists(Path.Combine(dir, "vendor")), "file buatan perintah sudah ada di Windows saat selesai, vendor tidak");

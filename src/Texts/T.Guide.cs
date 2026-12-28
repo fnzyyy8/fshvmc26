@@ -7,6 +7,7 @@ public static partial class T
     public static string OpenGuide => Lang.Text();
     public static string GuideStart => Lang.Text();
     public static string GuideStartTerminal => Lang.Text();
+    public static string GuideStartRegister => Lang.Text();
     public static string GuideStartRun => Lang.Text();
     public static string GuideStartWait => Lang.Text();
     public static string GuideStartOpen(string projects) => Lang.Text([projects]);

@@ -94,7 +94,7 @@ static partial class Tests
         late.Report((SetupStep.Boot, "terlambat"));
         Ok(page.State == SetupState.Done && page.Rows.All(r => r.State == RowState.Done) && ui.Notified.Single().Contains("Docker siap dipakai"), "selesai: semua langkah tercentang, notifikasi terkirim");
         page.CopyStartCommand.Execute(null);
-        Ok(ui.Copied == "vmc docker compose up -d", "Salin menyalin perintahnya");
+        Ok(ui.Copied == "vmc init", "Salin menyalin perintahnya");
         page.FinishCommand.Execute(null);
         Ok(finished, "Selesai menutup halaman");
         ui.Notified.Clear();

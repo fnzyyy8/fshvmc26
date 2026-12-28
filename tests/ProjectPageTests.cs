@@ -104,7 +104,7 @@ static partial class Tests
             cli.Enabled = true;
             page.Select(true);
             page.CopyStartCommand.Execute(null);
-            Ok(ui.Copied == "vmc docker compose up -d" && page.StartLine == ui.Copied, "Salin menyalin perintahnya: " + app.StatusText);
+            Ok(ui.Copied == "vmc init" && page.StartLine == ui.Copied, "Salin menyalin perintahnya: " + app.StatusText);
             page.Search = "x";
             Ok(!page.NoProjectsYet && page.EmptyText.Contains("\"x\""), "pencarian tanpa hasil: " + page.EmptyText);
             page.Search = "";

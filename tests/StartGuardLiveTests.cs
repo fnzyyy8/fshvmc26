@@ -29,6 +29,7 @@ static partial class Tests
         try
         {
             using var app = new HeadlessApp(config);
+            Register(app, dir);
             async Task<string> logs(string s)
             {
                 for (int i = 0; ; i++)
