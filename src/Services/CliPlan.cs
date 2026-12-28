@@ -18,7 +18,9 @@ public class CliPlan
     /// <summary>Folder yang harus ada di VM sebelum perintahnya menulis ke sana.</summary>
     public List<string> Folders = new List<string>();
 
-    /// <summary>Dijalankan di VM sebelum docker, atau null.</summary>
+    /// <summary>Argumennya dijalankan langsung di VM, bukan oleh docker.</summary>
+    public bool OnVm;
+    /// <summary>Dijalankan di VM sebelum perintahnya, atau null.</summary>
     public string Before;
     List<string> windowsFiles;
 

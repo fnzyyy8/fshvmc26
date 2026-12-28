@@ -159,7 +159,7 @@ static partial class Tests
                 var busy = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, port);
                 busy.Start();
                 r = await RunDocker(config, a, "compose", "up", "-d");
-                Ok(r.Code == 0 && r.Err.Contains("Port " + port + " dipakai Tests.") && r.Err.Contains("localhost:" + (port + 1)), "port yang dipakai program Windows dialihkan: " + r.Err.Split('\n').Last());
+                Ok(r.Code == 0 && r.Err.Contains("Port " + port + " is used by Tests.") && r.Err.Contains("localhost:" + (port + 1)), "port yang dipakai program Windows dialihkan: " + r.Err.Split('\n').Last());
                 busy.Stop();
 
                 File.WriteAllText(Path.Combine(a, "isi.txt"), "dua");

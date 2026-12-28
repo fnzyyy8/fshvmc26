@@ -62,7 +62,11 @@ public class CliHost : IDisposable
             try
             {
                 var request = await Next(inbox, gone.Token);
-                Func<CliMessage, Task> send = m => CliProtocol.Write(pipe, m, gone.Token);
+                Func<CliMessage, Task> send = m =>
+                {
+                    m.Text = Lang.English(m.Text);
+                    return CliProtocol.Write(pipe, m, gone.Token);
+                };
                 try
                 {
                     await Handle(request, inbox, send, gone.Token);
@@ -122,7 +126,7 @@ public class CliHost : IDisposable
         var args = q.Args ?? new string[0];
         if (q.Type == "exec")
         {
-            await InContainer(q, args, inbox, send, info, ct);
+            await Exec(q, args, inbox, send, info, ct);
             return;
         }
         Func<string, bool> taken = null;
@@ -170,9 +174,17 @@ public class CliHost : IDisposable
         }
     }
 
-    /// <summary>"vmc php artisan migrate": dijalankan di container proyek yang sedang berjalan. VM dan container yang mati tidak dinyalakan.</summary>
-    async Task InContainer(CliMessage q, string[] args, Channel<CliMessage> inbox, Func<CliMessage, Task> send, Action<string> info, CancellationToken ct)
+    /// <summary>
+    /// "vmc php artisan migrate". Proyek dengan file compose: di container-nya yang sedang berjalan; yang mati tidak dinyalakan.
+    /// Proyek lain: langsung di VM, seperti komputer biasa.
+    /// </summary>
+    async Task Exec(CliMessage q, string[] args, Channel<CliMessage> inbox, Func<CliMessage, Task> send, Action<string> info, CancellationToken ct)
     {
+        if (args.Length > 0 && args[0] == "install")
+        {
+            await Install(q, args.Skip(1).ToList(), inbox, send, info, ct);
+            return;
+        }
         string asked = null;
         if (args.Length > 0 && args[0].StartsWith('-'))
         {
@@ -181,61 +193,177 @@ public class CliHost : IDisposable
             asked = args[1];
             args = args.Skip(2).ToArray();
         }
-        var match = ProjectFinder.Find(app.Config, q.Cwd);
-        if (match.IsNew)
+        if (asked == null && args.Length == 0)
+            throw new InvalidOperationException(T.VmcOption("-s"));
+        var match = ProjectFinder.Find(app.Config, q.Cwd, null, true);
+        bool compose = ProjectFinder.HasCompose(match.Project, q.Cwd);
+        if (compose && match.IsNew)
             throw new InvalidOperationException(T.VmcNoProject(match.Project.WindowsDir));
         using (app.BeginCommand(false))
         {
-            if (!SetupService.Needed(app.Config) && app.Power == PowerPhase.None && !await Task.Run(() => app.Qemu.IsRunning))
+            if (compose && !SetupService.Needed(app.Config) && app.Power == PowerPhase.None && !await Task.Run(() => app.Qemu.IsRunning))
                 throw new InvalidOperationException(T.VmcVmOff);
-            await app.EnsureVm(info, ct); // VM yang sedang menyala ditunggu
-            var r = await app.Ssh.Run(ServicePicker.Script, 60, false, null, ct);
-            if (!r.Ok)
-                throw new InvalidOperationException(T.DockerNotAnswering);
-            var p = match.Project;
-            var near = ServicePicker.Near(ServicePicker.Parse(r.Out), p, match.VmPath);
-            if (near.Count == 0)
-                throw new InvalidOperationException(T.VmcNoContainer(p.Name));
-            var service = asked ?? await Service(near, p, match.VmPath, q.CanAsk, inbox, send, ct);
-            var all = near.Where(c => c.Service == service).ToList();
-            if (all.Count == 0)
-                throw new InvalidOperationException(T.VmcNoService(service, string.Join(", ", near.Select(c => c.Service).Distinct())));
-            if (args.Length == 0)
+            await app.EnsureVm(info, ct);
+            var near = new List<ServiceContainer>();
+            if (!match.IsNew)
             {
-                Remember(p, near[0].WorkingDir, service);
-                info(T.VmcChosen(p.Name, service));
-                await send(new CliMessage { Type = "done" });
-                return;
+                var r = await app.Ssh.Run(ServicePicker.Script, 60, false, null, ct);
+                if (!r.Ok)
+                    throw new InvalidOperationException(T.DockerNotAnswering);
+                near = ServicePicker.Near(ServicePicker.Parse(r.Out), match.Project, match.VmPath);
             }
-            var target = all.FirstOrDefault(c => c.Running) ?? throw new InvalidOperationException(Stopped(all));
-            await Flush(p, info, ct);
-            var inside = target.Inside(match.VmPath);
-            var plan = new CliPlan
-            {
-                VmPath = p.VmDir,
-                Env = new Dictionary<string, string>(),
-                Args = new[] { "exec", "-i" }.Concat(q.Tty ? ["-t"] : []).Concat(inside == null ? [] : ["-w", inside]).Append(target.Name).Concat(args.Select(ServicePicker.Argument)).ToList()
-            };
-            int code = await Execute(plan, q.Tty, inbox, send, ct);
-            await FetchFiles(p, info, ct);
-            await send(new CliMessage { Type = "done", Code = code });
+            if (near.Count > 0)
+                await InContainer(q, args, asked, match, near, inbox, send, info, ct);
+            else if (compose || asked != null)
+                throw new InvalidOperationException(T.VmcNoContainer(match.Project.Name));
+            else
+                await InVm(q, args, match, inbox, send, info, ct);
         }
+    }
+
+    async Task InContainer(CliMessage q, string[] args, string asked, ProjectMatch match, List<ServiceContainer> near, Channel<CliMessage> inbox, Func<CliMessage, Task> send, Action<string> info, CancellationToken ct)
+    {
+        var p = match.Project;
+        var service = asked ?? await Service(near, p, match.VmPath, args[0], q.CanAsk, inbox, send, ct);
+        var all = near.Where(c => c.Service == service).ToList();
+        if (all.Count == 0)
+            throw new InvalidOperationException(T.VmcNoService(service, string.Join(", ", near.Select(c => c.Service).Distinct())));
+        if (args.Length == 0)
+        {
+            Remember(p, near[0].WorkingDir, service);
+            info(T.VmcChosen(p.Name, service));
+            await send(new CliMessage { Type = "done" });
+            return;
+        }
+        var target = all.FirstOrDefault(c => c.Running) ?? throw new InvalidOperationException(Stopped(all));
+        await Flush(p, info, ct);
+        var inside = target.Inside(match.VmPath);
+        var plan = new CliPlan
+        {
+            VmPath = p.VmDir,
+            Folders = [match.VmPath], // folder kosong tidak disinkronkan, jadi bisa belum ada di VM
+            Env = new Dictionary<string, string>(),
+            Args = new[] { "exec", "-i" }.Concat(q.Tty ? ["-t"] : []).Concat(inside == null ? [] : ["-w", inside]).Append(target.Name).Concat(args.Select(ServicePicker.Argument)).ToList()
+        };
+        int code = await Execute(plan, q.Tty, inbox, send, ct);
+        await FetchFiles(p, info, ct);
+        await send(new CliMessage { Type = "done", Code = code });
+    }
+
+    async Task InVm(CliMessage q, string[] args, ProjectMatch match, Channel<CliMessage> inbox, Func<CliMessage, Task> send, Action<string> info, CancellationToken ct)
+    {
+        if (match.IsNew)
+        {
+            var root = match.Project.WindowsDir;
+            if (match.Plain && Directory.EnumerateFileSystemEntries(root).Any())
+                await Agree(T.VmcAskFolder(root), T.VmcFolderNeedsAnswer(root), q.CanAsk, inbox, send, ct);
+            var taken = await app.Sync.TakenFolders(root);
+            match = ProjectFinder.Find(app.Config, q.Cwd, taken, true);
+            if (match.IsNew)
+            {
+                ProjectConfig.NewInVm(match.Project);
+                await Confirm(match.Project, q.CanAsk, inbox, send, info, ct);
+                match = ProjectFinder.Find(app.Config, q.Cwd, taken, true); // terminal lain bisa sudah mendaftarkannya selama pertanyaan tadi
+                if (match.IsNew)
+                {
+                    app.Config.Projects.Add(ProjectConfig.NewInVm(match.Project));
+                    app.Config.Save();
+                    app.RaiseRefreshed();
+                }
+            }
+        }
+        var p = match.Project;
+        await Flush(p, info, ct);
+        if (!p.TwoWay)
+            info(T.VmcOneWay(p.Name));
+        var plan = new CliPlan
+        {
+            OnVm = true,
+            VmPath = match.VmPath,
+            Env = new Dictionary<string, string>(),
+            Args = args.Select(ServicePicker.Argument).ToList(),
+            Before = ToolInstaller.Prepare(args[0], Lang.English(T.VmcMissing(args[0], ToolInstaller.For(args[0]))))
+        };
+        int code;
+        using (var ended = CancellationTokenSource.CreateLinkedTokenSource(ct))
+        {
+            _ = OpenPorts(ended.Token);
+            try
+            {
+                code = await Execute(plan, q.Tty, inbox, send, ct);
+            }
+            finally { ended.Cancel(); }
+        }
+        await FetchFiles(p, info, ct);
+        await send(new CliMessage { Type = "done", Code = code });
+    }
+
+    /// <summary>Aplikasi yang baru dijalankan langsung di VM segera terbuka di localhost. Tidak ada "docker events" yang memberi tahu portnya.</summary>
+    async Task OpenPorts(CancellationToken ended)
+    {
+        try
+        {
+            for (int i = 0; i < 30; i++)
+            {
+                await Task.Delay(2000, ended);
+                if (!app.IsBusy)
+                    await app.Refresh(true, true);
+            }
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception e) { app.Log(T.StatusFailed(e.Message)); }
+    }
+
+    async Task Install(CliMessage q, List<string> names, Channel<CliMessage> inbox, Func<CliMessage, Task> send, Action<string> info, CancellationToken ct)
+    {
+        if (names.Count == 0)
+            throw new InvalidOperationException(T.VmcInstallWhat);
+        var script = ToolInstaller.Script(names);
+        using (app.BeginCommand(false))
+        {
+            await app.EnsureVm(info, ct);
+            app.Log(T.VmcInstalling(string.Join(" ", names)));
+            var plan = new CliPlan { OnVm = true, VmPath = "/home/" + app.Config.User, Env = new Dictionary<string, string>(), Args = ["sudo", "-n", "bash", "-c", script] };
+            await send(new CliMessage { Type = "done", Code = await Execute(plan, q.Tty, inbox, send, ct) });
+        }
+    }
+
+    async Task Agree(string question, string cannotAsk, bool canAsk, Channel<CliMessage> inbox, Func<CliMessage, Task> send, CancellationToken ct)
+    {
+        if (!canAsk)
+            throw new InvalidOperationException(cannotAsk);
+        await send(new CliMessage { Type = "ask", Text = question });
+        var answer = await Next(inbox, ct);
+        if (answer.Type != "answer" || !answer.Yes)
+            throw new InvalidOperationException(T.CopyDeclined);
     }
 
     static string Stopped(IReadOnlyList<ServiceContainer> all) => all.FirstOrDefault(c => c.State == "restarting") is ServiceContainer looping
         ? T.VmcRestarting(looping.Name, looping.Service) : T.VmcContainerOff(string.Join(", ", all.Select(c => c.Name)));
 
-    /// <summary>Ditanyakan hanya jika ada beberapa layanan yang mungkin, lalu diingat.</summary>
-    async Task<string> Service(List<ServiceContainer> near, ProjectConfig p, string vmPath, bool canAsk, Channel<CliMessage> inbox, Func<CliMessage, Task> send, CancellationToken ct)
+    /// <summary>Layanan yang punya program ini. Ditanyakan hanya jika ada beberapa, lalu diingat.</summary>
+    async Task<string> Service(List<ServiceContainer> near, ProjectConfig p, string vmPath, string program, bool canAsk, Channel<CliMessage> inbox, Func<CliMessage, Task> send, CancellationToken ct)
     {
-        if (p.Services.TryGetValue(near[0].WorkingDir, out var known) && near.Any(c => c.Service == known))
-            return known;
+        var known = p.Services.TryGetValue(near[0].WorkingDir, out var chosen) ? near.Where(c => c.Service == chosen).ToList() : [];
+        if (known.Count > 0 && !known.Any(c => c.Running))
+            return chosen; // pilihan pengguna tidak diganti diam-diam; pemanggilnya menjelaskan bahwa container-nya mati
         var options = ServicePicker.Services(near, p, vmPath);
+        var those = near.Where(c => options.Contains(c.Service)).ToList();
+        if (known.Count == 0 && !those.Any(c => c.Running))
+            throw new InvalidOperationException(Stopped(those));
+        var running = near.Where(c => c.Running).ToList();
+        if (running.Select(c => c.Service).Distinct().Count() > 1 && !program.Contains('/'))
+        {
+            var r = await app.Ssh.Run(ServicePicker.WhoHas(running.Select(c => c.Name), program), 60, false, null, ct);
+            var having = r.Out.Split('\n', StringSplitOptions.TrimEntries).ToHashSet();
+            if (known.Any(c => having.Contains(c.Name)))
+                return chosen;
+            options = ServicePicker.Route(options, near, having);
+        }
+        else if (known.Count > 0)
+            return chosen;
         if (options.Count == 1)
             return options[0];
-        var those = near.Where(c => options.Contains(c.Service)).ToList();
-        if (!those.Any(c => c.Running))
-            throw new InvalidOperationException(Stopped(those));
         if (!canAsk)
             throw new InvalidOperationException(T.VmcManyServices(string.Join(", ", options), options[0]));
         await send(new CliMessage { Type = "choose", Text = T.VmcWhichService(p.Name), Args = options.ToArray() });
@@ -263,17 +391,28 @@ public class CliHost : IDisposable
             // Tanpa proyek: hanya port yang baru muncul karena perintah ini.
             var ports = p != null ? DockerPorts.Of(app.ContainersOf(p)) : DockerPorts.Of(app.Status.Containers).Except(before);
             var states = await app.WaitPorts(ports.Select(x => x.Port).ToHashSet(), limit.Token);
-            foreach (var line in AddressLines(states, port => app.OwnerOf(port)?.Name))
+            foreach (var line in AddressLines(states, port => app.OwnerOf(port)?.Name, p == null))
                 info(line);
+            if (p != null)
+                info(T.VmcServices(p.Name, ServiceTable(app.ContainersOf(p), states)));
         }
     }
 
+    /// <summary>Satu baris untuk setiap layanan: namanya, keadaannya, dan alamatnya di Windows.</summary>
+    public static string ServiceTable(IEnumerable<ContainerInfo> containers, IReadOnlyList<PortState> states)
+    {
+        var rows = containers.Select(c => new[] { string.IsNullOrEmpty(c.Service) ? c.Name : c.Service, c.Unhealthy ? "unhealthy" : c.State,
+            string.Join(", ", !c.Running ? [] : DockerPorts.Parse(c.Ports).Select(x => states.FirstOrDefault(s => s.Port == x.Port)).Where(s => s != null && s.Problem == null).Select(Address)) })
+            .Prepend(["SERVICE", "STATUS", "ADDRESS"]).ToList();
+        return string.Concat(rows.Select(r => "\n  " + (r[0].PadRight(rows.Max(x => x[0].Length) + 3) + r[1].PadRight(rows.Max(x => x[1].Length) + 3) + r[2]).TrimEnd()));
+    }
+
     /// <summary>Port yang berpindah karena program Windows, alamat yang bisa dibuka, lalu port yang bermasalah.</summary>
-    public static List<string> AddressLines(IReadOnlyList<PortState> states, Func<int, string> project)
+    public static List<string> AddressLines(IReadOnlyList<PortState> states, Func<int, string> project, bool addresses = true)
     {
         var good = states.Where(x => x.Problem == null).ToList();
         var lines = good.Where(x => x.Holder != null && x.Asked == x.Port).Select(x => T.PortMoved(x.Port, x.Holder, project(x.Port), x.Local)).ToList();
-        if (good.Count > 0)
+        if (addresses && good.Count > 0)
             lines.Add(T.Addresses(string.Join(", ", good.Select(Address))));
         lines.AddRange(states.Where(x => x.Problem != null).Select(x => x.Problem));
         return lines;
@@ -284,8 +423,8 @@ public class CliHost : IDisposable
         var text = "localhost:" + x.Local;
         // Pemakainya sudah disebut di atas, atau sebelum container dibuat.
         if (x.Local != x.Asked && (x.Holder == null || x.Asked != x.Port))
-            text = T.AddressAsked(text, x.Asked);
-        return x.Open ? text : T.StillConnecting(text);
+            text = Lang.English(T.AddressAsked(text, x.Asked));
+        return x.Open ? text : Lang.English(T.StillConnecting(text));
     }
 
     /// <summary>Folder baru dan besar disalin hanya setelah disetujui.</summary>
@@ -296,12 +435,7 @@ public class CliHost : IDisposable
         var text = T.CopySize(size.Files, size.Bytes >> 20, p.WindowsDir);
         if (size.Bytes > AskBytes || size.Files > AskFiles)
         {
-            if (!canAsk)
-                throw new InvalidOperationException(T.BigProject(text));
-            await send(new CliMessage { Type = "ask", Text = T.AskCopy(text) });
-            var answer = await Next(inbox, ct);
-            if (answer.Type != "answer" || !answer.Yes)
-                throw new InvalidOperationException(T.CopyDeclined);
+            await Agree(T.AskCopy(text), T.BigProject(text), canAsk, inbox, send, ct);
         }
         info(T.NewProject(p.Name, text));
         var skipped = await Task.Run(() => sync.SkippedFolders());
@@ -352,7 +486,7 @@ public class CliHost : IDisposable
         if (r.Waiting.Count > 0)
             info(T.WaitingForAnswer(r.Waiting.Count));
         if (r.Skipped.Count > 0)
-            info(T.NotSynced(r.Skipped.Count, Some(r.Skipped.Select(s => s.Key + " (" + s.Value + ")").ToList())));
+            info(T.NotSynced(r.Skipped.Count, Some(r.Skipped.Select(s => s.Key + " (" + Lang.English(s.Value) + ")").ToList())));
     }
 
     static string Some(List<string> names)
@@ -365,18 +499,18 @@ public class CliHost : IDisposable
 
     static string PidFile(string id) => "/tmp/vmcontrol-" + id + ".pid";
 
-    public static string Script(string vmPath, IEnumerable<string> args, IReadOnlyDictionary<string, string> env, string id, IEnumerable<string> folders = null, string before = null)
+    public static string Script(string vmPath, IEnumerable<string> args, IReadOnlyDictionary<string, string> env, string id, IEnumerable<string> folders = null, string before = null, string program = "docker ")
     {
         var dir = Shell.Quote(vmPath);
         return "echo $$ > " + PidFile(id) + "\n" + (before == null ? "" : before + " && ") +
             "mkdir -p " + string.Join(" ", (folders ?? new string[0]).Select(Shell.Quote).Prepend(dir)) + " && cd " + dir + " && exec env " + string.Concat(env.Select(e => Shell.Quote(e.Key + "=" + e.Value) + " ")) +
-            "docker " + string.Join(" ", args.Select(Shell.Quote));
+            program + string.Join(" ", args.Select(Shell.Quote));
     }
 
     async Task<int> Execute(CliPlan plan, bool tty, Channel<CliMessage> inbox, Func<CliMessage, Task> send, CancellationToken ct)
     {
         var id = Guid.NewGuid().ToString("N").Substring(0, 12);
-        var script = Script(plan.VmPath, plan.Args, plan.Env, id, plan.Folders, plan.Before);
+        var script = Script(plan.VmPath, plan.Args, plan.Env, id, plan.Folders, plan.Before, plan.OnVm ? "" : "docker ");
         // Pilihan pertama yang dipakai ssh, jadi pesan "Connection closed" tidak muncul setelah tiap perintah.
         var arguments = "-o LogLevel=ERROR " + app.Ssh.Options(true) + (tty ? " -t " : " -T ") + app.Ssh.Target + " " +
             (tty ? SshClient.TerminalCommand(script) : SshClient.RemoteCommand(script, false));

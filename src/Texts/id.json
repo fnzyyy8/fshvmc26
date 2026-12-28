@@ -631,8 +631,8 @@
   "ConnectChecked": "Hubungkan yang dicentang",
   "FoundHint": "Centang proyek yang ingin dihubungkan. Proyeknya belum dijalankan.",
   "NothingFound": "Tidak ada proyek baru di {0}. Yang dicari hanya folder berisi file compose, paling dalam 3 tingkat. Pilih folder yang lebih dekat ke proyeknya.",
-  "PlainDockerLabel": "Sediakan juga perintah docker tanpa vmc",
-  "VmcOption": "Opsi {0} tidak dikenali atau tidak lengkap. Jalankan misalnya: vmc -s app php artisan migrate.",
+  "PlainDockerLabel": "Izinkan juga perintah docker tanpa vmc",
+  "VmcOption": "Opsi {0} tidak dikenali atau tidak lengkap. Jalankan misalnya: vmc -s app php artisan migrate",
   "VmcNoProject": "Folder {0} belum terhubung ke VM. Jalankan dulu: vmc docker compose up -d",
   "VmcVmOff": "VM mati, jadi tidak ada container yang berjalan. Nyalakan dulu: vmc docker compose up -d",
   "VmcNoContainer": "Proyek {0} belum punya container. Nyalakan dulu: vmc docker compose up -d",
@@ -642,5 +642,14 @@
   "VmcManyServices": "Ada beberapa layanan: {0}. Pilih satu kali untuk seterusnya, misalnya: vmc -s {1}",
   "VmcWhichService": "Perintah vmc di proyek {0} dijalankan di layanan mana? Jawabannya diingat.",
   "VmcNotChosen": "Tidak ada yang dijalankan. Ulangi perintahnya, lalu pilih salah satu nomor.",
-  "VmcChosen": "Perintah vmc di proyek {0} sekarang dijalankan di layanan {1}."
+  "VmcChosen": "Perintah vmc di proyek {0} sekarang dijalankan di layanan {1}.",
+  "VmcBadPackage": "{0} bukan nama paket yang benar. Pakai misalnya: vmc install php node",
+  "VmcInstallWhat": "Pilih yang ingin dipasang: php (Composer), node (npm), java (Maven), python (pip), go. Nama paket Ubuntu lain juga bisa. Contoh: vmc install php node",
+  "VmcInstalling": "Terminal: memasang {0} di VM.",
+  "VmcMissing": "{0} belum terpasang di VM. Jalankan: vmc install {1}",
+  "VmcAskFolder": "Folder {0} belum menjadi proyek. Salin isinya ke VM dan jadikan proyek?",
+  "VmcFolderNeedsAnswer": "Folder {0} belum menjadi proyek. Jalankan perintah ini langsung di terminal supaya bisa ditanyakan dulu.",
+  "VmcFolderHasProjects": "Folder {0} berisi proyek lain, yaitu {1}. Jalankan perintah ini dari folder proyeknya.",
+  "VmcOneWay": "File yang dibuat perintah ini hanya ada di VM. Nyalakan pilihan dua arah di Ubah proyek > Pengaturan lain untuk {0}.",
+  "VmcServices": "Layanan di {0}:{1}"
 }

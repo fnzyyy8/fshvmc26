@@ -69,35 +69,64 @@ Container bisa memanggil program di Windows lewat `host.docker.internal`, misaln
 
 ## Perintah vmc di terminal Windows
 
-Aktifkan sekali di **Setelan** > **Aktifkan perintah vmc di terminal Windows**, lalu buka terminal baru. Tidak memerlukan admin. Setelah itu, semua dikendalikan dari folder proyek di Windows lewat cmd, PowerShell, VS Code, atau Git Bash, dan dikerjakan di VM:
+Aktifkan sekali di **Setelan** > **Aktifkan perintah vmc di terminal Windows**, lalu buka terminal baru. Tidak memerlukan admin. Setelah itu VM dipakai seperti komputer kedua dari cmd, PowerShell, VS Code, atau Git Bash. IDE dan terminal tetap di Windows, perintahnya dikerjakan di VM. Pesan di terminal selalu berbahasa Inggris.
+
+**1. Pasang alat, sekali untuk semua proyek**
 
 ```powershell
-cd C:\Kerja\toko
+vmc install php node
+```
+
+Yang dikenal: `php` (dengan Composer), `node` (dengan npm), `java` (dengan Maven), `python` (dengan pip), dan `go`. Nama lain dianggap nama paket Ubuntu. Alat yang sudah ada tidak dipasang lagi. Node diambil dari nodejs.org dan dicocokkan dengan hash-nya; yang lain dari Ubuntu. VM hanya punya satu versi tiap alat. Proyek yang butuh versi lain menentukannya di `Dockerfile`.
+
+**2. Buat proyek, tanpa Docker**
+
+```powershell
+mkdir toko
+cd toko
+vmc composer create-project --no-scripts laravel/laravel .
+vmc composer require inertiajs/inertia-laravel
+vmc npm install vue @inertiajs/vue3
+vmc npm run dev
+```
+
+`--no-scripts` mencegah Laravel menjalankan migrasi sendiri. Perintah pertama mendaftarkan folder itu sebagai proyek dengan sinkronisasi dua arah, jadi file buatannya muncul di Windows. `vendor` dan `node_modules` tetap di VM. Folder biasa yang sudah berisi file ditanyakan dulu. Aplikasi yang membuka port dari folder proyek terbuka di `localhost` Windows.
+
+**3. Setelah ada file Compose**
+
+```powershell
 vmc docker compose up -d
 vmc php artisan migrate
-vmc npm run dev
-vmc docker compose logs -f
-vmc docker compose down
+```
+
+Setelah `up -d`, layanannya ditampilkan:
+
+```text
+[VM Control] Services in toko:
+  SERVICE   STATUS    ADDRESS
+  app       running   localhost:8000
+  vite      running   localhost:5173
+  db        running   localhost:3306
 ```
 
 | Perintah | Dikerjakan di | Jika VM mati | Jika container mati |
 | --- | --- | --- | --- |
 | `vmc docker ...` | Docker di VM | VM dinyalakan dulu | Seperti Docker biasa |
-| `vmc <perintah lain>` | Container proyek yang sedang berjalan | Ditolak | Ditolak |
+| `vmc <perintah lain>`, proyek dengan file Compose | Container yang sedang berjalan | Ditolak | Ditolak |
+| `vmc <perintah lain>`, proyek tanpa file Compose | VM langsung | VM dinyalakan dulu | - |
 
-- `vmc` tidak bergantung pada bahasa: `vmc mvn test`, `vmc node index.js`, dan `vmc bash` bekerja jika programnya ada di container.
-- Perintahnya berjalan di folder yang sama dengan folder terminal, jika folder itu dipasang (`volumes:`) ke container. Selain itu, di folder kerja container.
-- Layanannya dipilih sendiri: yang memasang folder proyek, atau yang dibangun dari Dockerfile. Jika ada beberapa, Anda ditanya sekali. Pakai `vmc -s NAMA perintah` untuk sekali ini, atau `vmc -s NAMA` untuk seterusnya.
-- Perintah `docker` tanpa `vmc` tetap tersedia dan sama persis dengan `vmc docker`. Matikan lewat **Sediakan juga perintah docker tanpa vmc**.
+- Di container, perintahnya berjalan di folder yang sama dengan folder terminal, jika folder itu dipasang (`volumes:`). Selain itu, di folder kerja container.
+- Layanannya dipilih sendiri: yang berisi kode proyek dan punya programnya. Jika ada beberapa, Anda ditanya sekali. Pakai `vmc -s NAMA perintah` untuk sekali ini, atau `vmc -s NAMA` untuk seterusnya.
+- Docker dipakai lewat `vmc docker`. Perintah `docker` tanpa `vmc` tidak tersedia, kecuali **Izinkan juga perintah docker tanpa vmc** dicentang, misalnya untuk ekstensi IDE yang memanggil `docker`.
 - Agar terbuka di `localhost`, aplikasi di container harus mendengarkan di `0.0.0.0`, bukan `127.0.0.1`, dan portnya ditulis di `ports:`.
 
-Untuk perintah `docker`, dengan atau tanpa `vmc`:
+Untuk `vmc docker`:
 
 - VM Control terbuka dan VM menyala sendiri jika belum.
 - Folder yang berisi `.git`, file Compose, atau `Dockerfile` didaftarkan sebagai proyek saat pertama kali dipakai. Salinan pertama di atas 1 GB atau 50.000 file ditanyakan dulu.
 - File terbaru dikirim ke VM sebelum perintahnya berjalan. Jika ada file yang gagal dikirim, perintahnya dibatalkan.
 - Pesan dari VM Control diawali `[VM Control]`. Sisanya adalah keluaran Docker.
-- Setelah `up -d`, `start`, `restart`, atau `run -d`, alamatnya ditampilkan, misalnya `[VM Control] Alamat: localhost:8000`.
+- Setelah `run -d`, alamatnya ditampilkan, misalnya `[VM Control] Address: localhost:8000`.
 - Menutup terminal menghentikan perintahnya di VM. Container yang dijalankan dengan `-d` tetap berjalan.
 - Path di luar folder proyek, misalnya `-v D:\lain:/x`, ditolak karena tidak ada di VM.
 
@@ -264,7 +293,8 @@ Service utama:
 | `VmReader`, `VmWatcher`, `RecoveryStore` | Mengambil file dari VM, memantau perubahannya, dan menyimpan cadangan |
 | `ProjectFinder`, `DockerCommandLine`, `ComposeEnvironment` | Menerjemahkan folder, argumen, dan variabel perintah docker ke VM |
 | `ServicePicker` | Memilih container untuk perintah `vmc` |
-| `CliInstaller` | Memasang `vmc.exe`, `docker.exe`, dan PATH pengguna |
+| `CliInstaller` | Memasang `vmc.exe`, `docker.exe` jika dipilih, dan PATH pengguna |
+| `ToolInstaller` | `vmc install`: memasang alat di VM |
 | `Removal` | Yang dilepas saat aplikasi dicopot |
 | `Farewell`, `LeftoverData` | Pilihan simpan atau hapus data setelah dicopot |
 | `AppRelease` | Versi aplikasi dan alamat halaman rilis |

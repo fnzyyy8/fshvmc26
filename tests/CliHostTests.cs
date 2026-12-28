@@ -51,23 +51,33 @@ static partial class Tests
             {
                 host.Start();
                 var m = await Ask(pipe, toko, 99, "ps");
-                Ok(m.Type == "fail" && m.Text.Contains("buka ulang VM Control"), "versi berbeda ditolak: " + m.Text);
+                Ok(m.Type == "fail" && m.Text.Contains("reopen VM Control"), "versi berbeda ditolak: " + m.Text);
                 m = await Ask(pipe, Path.Combine(root, "kosong"), 1, "compose", "up");
                 Ok(m.Type == "fail" && m.Text.Contains("kosong"), "folder tanpa penanda ditolak: " + m.Text);
                 m = await Ask(pipe, toko, 1, "run", "-v", @"D:\lain:/x", "y");
                 Ok(m.Type == "fail" && m.Text.Contains(@"D:\lain"), "volume di luar proyek ditolak: " + m.Text);
                 m = await Ask(pipe, toko, 1, "ps");
-                Ok(m.Type == "fail" && m.Text.Contains("Program VM tidak ditemukan") && app.Power == PowerPhase.None && app.IsIdle, "VM gagal menyala dijelaskan: " + m.Text);
+                Ok(m.Type == "fail" && m.Text.Contains("The VM program was not found") && app.Power == PowerPhase.None && app.IsIdle, "VM gagal menyala dijelaskan: " + m.Text);
                 Ok(c.Projects.Count == 1, "perintah yang gagal sebelum VM siap tidak mendaftarkan proyek");
                 m = await Ask(pipe, toko, 1, "exec", ["ls"]);
-                Ok(m.Type == "fail" && m.Text.Contains("vmc docker compose up -d") && c.Projects.Count == 1, "vmc di folder yang belum terhubung: dijelaskan, tidak didaftarkan: " + m.Text);
+                Ok(m.Type == "fail" && m.Text.Contains("The VM program was not found") && c.Projects.Count == 1, "vmc tanpa file compose: VM dinyalakan dulu, dan yang gagal tidak didaftarkan: " + m.Text);
+                File.WriteAllText(Path.Combine(toko, "compose.yaml"), "services: {}");
+                m = await Ask(pipe, Path.Combine(toko, "api"), 1, "exec", ["ls"]);
+                Ok(m.Type == "fail" && m.Text.Contains("is not connected") && m.Text.Contains("vmc docker compose up -d") && c.Projects.Count == 1, "vmc di folder compose yang belum terhubung: dijelaskan, tidak didaftarkan: " + m.Text);
+                File.Delete(Path.Combine(toko, "compose.yaml"));
+                m = await Ask(pipe, root, 1, "exec", ["ls"]);
+                Ok(m.Type == "fail" && m.Text.Contains("contains another project, Lama"), "vmc di folder induk proyek lain ditolak: " + m.Text);
+                m = await Ask(pipe, toko, 1, "exec", ["install"]);
+                Ok(m.Type == "fail" && m.Text.Contains("vmc install php node"), "vmc install tanpa nama: dijelaskan: " + m.Text);
+                m = await Ask(pipe, toko, 1, "exec", ["install", "php;reboot"]);
+                Ok(m.Type == "fail" && m.Text.Contains("not a valid package name"), "nama paket berbahaya ditolak: " + m.Text);
                 m = await Ask(pipe, Path.Combine(root, "lama"), 1, "exec", ["ls"]);
-                Ok(m.Type == "fail" && m.Text.StartsWith("VM mati") && app.Power == PowerPhase.None, "vmc saat VM mati: ditolak, VM tidak dinyalakan: " + m.Text);
+                Ok(m.Type == "fail" && m.Text.StartsWith("The VM is off") && app.Power == PowerPhase.None, "vmc saat VM mati: ditolak, VM tidak dinyalakan: " + m.Text);
                 m = await Ask(pipe, Path.Combine(root, "lama"), 1, "exec", ["-x"]);
                 Ok(m.Type == "fail" && m.Text.Contains("-x"), "opsi vmc yang salah dijelaskan: " + m.Text);
                 app.Power = PowerPhase.Stopping;
                 m = await Ask(pipe, toko, 1, "ps");
-                Ok(m.Type == "fail" && m.Text.Contains("VM sedang dimatikan"), "VM yang sedang dimatikan: " + m.Text);
+                Ok(m.Type == "fail" && m.Text.Contains("The VM is turning off"), "VM yang sedang dimatikan: " + m.Text);
                 app.Power = PowerPhase.None;
 
                 var both = await Task.WhenAll(Ask(pipe, Path.Combine(root, "kosong"), 1, "build", "."), Ask(pipe, Path.Combine(root, "kosong"), 1, "compose", "ps"));

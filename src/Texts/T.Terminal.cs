@@ -5,6 +5,15 @@ public static partial class T
     public static string TerminalUnavailable(string message) => Lang.Text([message]);
     public static string VersionMismatch => Lang.Text();
     public static string VmcOption(string option) => Lang.Text([option]);
+    public static string VmcBadPackage(string name) => Lang.Text([name]);
+    public static string VmcInstallWhat => Lang.Text();
+    public static string VmcInstalling(string names) => Lang.Text([names]);
+    public static string VmcMissing(string command, string tool) => Lang.Text([command, tool]);
+    public static string VmcAskFolder(string folder) => Lang.Text([folder]);
+    public static string VmcFolderNeedsAnswer(string folder) => Lang.Text([folder]);
+    public static string VmcFolderHasProjects(string folder, string project) => Lang.Text([folder, project]);
+    public static string VmcOneWay(string project) => Lang.Text([project]);
+    public static string VmcServices(string project, string table) => Lang.Text([project, table]);
     public static string VmcNoProject(string folder) => Lang.Text([folder]);
     public static string VmcVmOff => Lang.Text();
     public static string VmcNoContainer(string project) => Lang.Text([project]);

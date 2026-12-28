@@ -125,6 +125,14 @@ public class ProjectConfig
     /// <summary>Aturan proyek baru, baik yang ditambahkan sendiri maupun yang dikenali dari terminal.</summary>
     public static ProjectConfig New() => new ProjectConfig { Exclude = ".git", FirstCopyOnly = "", UseGitIgnore = true, NewVmDir = true };
 
+    /// <summary>Proyek yang perintahnya berjalan langsung di VM. File buatan perintah itu harus muncul di IDE, sedangkan paketnya tetap di VM walaupun belum ada .gitignore.</summary>
+    public static ProjectConfig NewInVm(ProjectConfig p)
+    {
+        p.TwoWay = true;
+        p.Exclude = ".git, node_modules, .venv, __pycache__, /vendor, /target";
+        return p;
+    }
+
     public const string DefaultExclude = "/vendor, node_modules, .git, .idea, /public/build, /public/hot";
 
     public static List<string> Split(string s)
@@ -208,7 +216,7 @@ public class AppConfig
     public bool Extras { get; set; }
     /// <summary>Hanya berlaku jika aplikasi dibuka saat masuk Windows.</summary>
     public bool StartAtLogin { get; set; }
-    /// <summary>"id" atau "en". Dibaca juga oleh docker.exe.</summary>
+    /// <summary>"id" atau "en". Hanya untuk aplikasinya; terminal selalu berbahasa Inggris.</summary>
     public string Language { get; set; }
     public List<ProjectConfig> Projects { get; set; }
 

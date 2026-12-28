@@ -74,8 +74,8 @@ static partial class Tests
                     before.Reverse();
                 }
                 moved = port + 1;
-                var r = both.Single(x => x.Err.Contains("dipakai"));
-                Ok(r.Err.Contains("Port " + port + " dipakai " + toko + ". " + gudang + " memakai " + moved + "."), "terminal menyebut port barunya: " + r.Err.Replace("\n", " "));
+                var r = both.Single(x => x.Err.Contains("is used by"));
+                Ok(r.Err.Contains("Port " + port + " is used by " + toko + ". " + gudang + " uses " + moved + " instead."), "terminal menyebut port barunya: " + r.Err.Replace("\n", " "));
 
                 var first = await id(gudang);
                 foreach (var command in new[] { "ps -q", "logs", "up -d", "restart" })
@@ -94,7 +94,7 @@ static partial class Tests
                 xampp.Start();
                 r = await RunDocker(config, dirs[0], "compose", "up", "-d");
                 int local = app.Get(a => a.LocalPort(port));
-                Ok(r.Code == 0 && local > port && r.Err.Contains("dipakai Tests") && await page(local) == toko && await id(toko) == same, "program Windows memakai port itu: dibuka di " + local + " tanpa membuat ulang container: " + r.Err.Split('\n').Last());
+                Ok(r.Code == 0 && local > port && r.Err.Contains("is used by Tests") && await page(local) == toko && await id(toko) == same, "program Windows memakai port itu: dibuka di " + local + " tanpa membuat ulang container: " + r.Err.Split('\n').Last());
                 xampp.Stop();
             }
             // Aplikasi dibuka lagi.

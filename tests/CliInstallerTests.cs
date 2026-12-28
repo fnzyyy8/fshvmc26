@@ -15,7 +15,7 @@ static partial class Tests
         var root = TempDir();
         var name = @"Software\VMControlTes-" + Guid.NewGuid().ToString("N");
         var bin = Path.Combine(root, "bin");
-        var exe = Path.Combine(bin, "docker.exe");
+        var exe = Path.Combine(bin, "vmc.exe");
         try
         {
             using var key = Registry.CurrentUser.CreateSubKey(name);
@@ -26,7 +26,7 @@ static partial class Tests
             cli.Update();
             Ok(!cli.Enabled && !Directory.Exists(bin), "belum diaktifkan: tidak ada yang dipasang");
             cli.Enabled = true;
-            Ok(cli.Enabled && path() == bin && File.ReadAllText(exe) == "satu" && File.ReadAllText(Path.Combine(bin, "app.path")) == Environment.ProcessPath, "PATH yang belum ada dibuat, docker.exe dan app.path ditulis");
+            Ok(cli.Enabled && path() == bin && File.ReadAllText(exe) == "satu" && File.ReadAllText(Path.Combine(bin, "app.path")) == Environment.ProcessPath, "PATH yang belum ada dibuat, vmc.exe dan app.path ditulis");
             cli.Enabled = false;
             Ok(!cli.Enabled && path() == null, "melepas dari PATH yang tadinya tidak ada");
 
@@ -54,7 +54,7 @@ static partial class Tests
                 bool alive = !running.HasExited;
                 content = Encoding.ASCII.GetBytes("tiga");
                 cli.Update();
-                Ok(alive && !running.HasExited && File.ReadAllText(exe) == "tiga", "diperbarui dua kali saat docker.exe lama masih berjalan");
+                Ok(alive && !running.HasExited && File.ReadAllText(exe) == "tiga", "diperbarui dua kali saat vmc.exe lama masih berjalan");
                 running.Kill();
                 running.WaitForExit();
             }
@@ -63,22 +63,23 @@ static partial class Tests
             Func<bool> clean = () =>
             {
                 cli.Update();
-                return Directory.GetFiles(bin).Length == 3;
+                return Directory.GetFiles(bin).Length == 2;
             };
             // Windows bisa memegang salinannya lebih dari 5 detik.
             Ok(await Eventually(clean) || await Eventually(clean) || await Eventually(clean), "sisa docker.exe lama dibersihkan: " + string.Join(", ", Directory.GetFiles(bin).Select(Path.GetFileName)));
 
-            var vmc = Path.Combine(bin, "vmc.exe");
-            Ok(cli.Docker && File.ReadAllText(vmc) == "tiga", "vmc.exe dipasang bersama docker.exe");
-            cli.Docker = false;
+            var docker = Path.Combine(bin, "docker.exe");
+            Ok(!cli.Docker && !File.Exists(docker) && cli.FindOther() == null, "hanya vmc.exe yang dipasang, docker tanpa vmc tidak");
+            cli.Docker = true;
             content = Encoding.ASCII.GetBytes("empat");
             cli.Update();
-            Ok(!cli.Docker && !File.Exists(exe) && File.ReadAllText(vmc) == "empat" && cli.FindOther() == null, "docker dimatikan: tetap mati setelah pembaruan, dan vmc tetap ada");
-            cli.Docker = true;
-            Ok(cli.Docker && File.ReadAllText(exe) == "empat", "docker dinyalakan lagi");
-            File.Delete(vmc);
+            Ok(cli.Docker && File.ReadAllText(docker) == "empat" && File.ReadAllText(exe) == "empat", "docker dinyalakan: tetap ada setelah pembaruan");
+            cli.Docker = false;
             cli.Update();
-            Ok(cli.Docker && File.Exists(vmc), "pembaruan dari versi tanpa vmc: keduanya ada");
+            Ok(!cli.Docker && !File.Exists(docker) && File.ReadAllText(exe) == "empat", "docker dimatikan lagi, vmc tetap ada");
+            File.Move(exe, docker);
+            cli.Update();
+            Ok(!cli.Docker && !File.Exists(docker) && File.Exists(exe), "pembaruan dari versi lama yang hanya punya docker.exe: diganti vmc.exe");
 
             var other = Path.Combine(root, "lain");
             Directory.CreateDirectory(other);

@@ -7,5 +7,5 @@
   "CliYesNo": "(y/t)",
   "CliConnectionLost": "Sambungan ke VM Control terputus. Buka VM Control, lalu ulangi.",
   "CliNumber": "Nomor (1-{0}):",
-  "VmcUsage": "Menjalankan perintah di VM dari folder proyek di Windows.\n\n  vmc docker compose up -d      Docker di VM. VM dinyalakan jika perlu.\n  vmc php artisan migrate       Perintah apa pun di container proyek yang sedang berjalan.\n  vmc -s antrean php -v         Sekali ini di layanan lain.\n  vmc -s antrean                Mulai sekarang di layanan itu."
+  "VmcUsage": "VM sebagai komputer kedua, dikendalikan dari folder proyek di Windows.\n\n  vmc install php node          Memasang alat di VM, sekali untuk semua proyek.\n  vmc composer install          Berjalan di container proyek, atau di VM jika belum ada file Compose.\n  vmc docker compose up -d      Docker di VM. VM dinyalakan jika perlu.\n  vmc -s worker php -v          Sekali ini di layanan lain.\n  vmc -s worker                 Mulai sekarang di layanan itu."
 }

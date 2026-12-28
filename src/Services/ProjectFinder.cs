@@ -9,7 +9,8 @@ namespace VmControl;
 /// <summary>Tidak ada .git, file compose, atau Dockerfile di folder itu maupun induknya.</summary>
 public class UnknownProjectException(string message) : InvalidOperationException(message);
 
-public record ProjectMatch(ProjectConfig Project, bool IsNew, string VmPath);
+/// <param name="Plain">Folder biasa: tidak ada penanda proyek di folder itu maupun induknya.</param>
+public record ProjectMatch(ProjectConfig Project, bool IsNew, string VmPath, bool Plain = false);
 
 /// <summary>Mengenali proyek dari folder tempat perintah diketik.</summary>
 public static class ProjectFinder
@@ -18,7 +19,8 @@ public static class ProjectFinder
 
     /// <summary>Melempar InvalidOperationException dengan pesan untuk pengguna. Proyek baru belum dimasukkan ke config.</summary>
     /// <param name="taken">Folder VM yang tidak boleh dipakai proyek baru, karena sudah berisi data lain.</param>
-    public static ProjectMatch Find(AppConfig config, string cwd, Func<string, bool> taken = null)
+    /// <param name="plain">Folder tanpa penanda juga diterima, dan menjadi proyek sendiri.</param>
+    public static ProjectMatch Find(AppConfig config, string cwd, Func<string, bool> taken = null, bool plain = false)
     {
         if (string.IsNullOrEmpty(cwd) || cwd.StartsWith(@"\\") || !Directory.Exists(cwd))
             throw new InvalidOperationException(T.FolderUnusable(cwd));
@@ -29,16 +31,29 @@ public static class ProjectFinder
         if (known != null)
             return new ProjectMatch(known, false, ToVm(known, dir));
 
-        var root = Up(dir, d => Directory.Exists(Path.Combine(d, ".git")) || File.Exists(Path.Combine(d, ".git")))
-            ?? Up(dir, d => Markers.Any(m => File.Exists(Path.Combine(d, m))))
-            ?? throw new UnknownProjectException(T.ProjectUnknown(dir));
+        var marked = Up(dir, d => Directory.Exists(Path.Combine(d, ".git")) || File.Exists(Path.Combine(d, ".git")))
+            ?? Up(dir, d => Markers.Any(m => File.Exists(Path.Combine(d, m))));
+        var root = marked ?? (plain ? dir : throw new UnknownProjectException(T.ProjectUnknown(dir)));
         if (TooBroad(root))
             throw new InvalidOperationException(T.FolderTooBroad(root));
+        if (marked == null && config.Projects.FirstOrDefault(p => !string.IsNullOrWhiteSpace(p.WindowsDir) && Relative(root, p.WindowsDir) != null) is ProjectConfig inner)
+            throw new InvalidOperationException(T.VmcFolderHasProjects(root, inner.Name));
 
         var project = ProjectConfig.New();
         project.WindowsDir = root;
         Name(config, project, Path.GetFileName(root), taken ?? (_ => false));
-        return new ProjectMatch(project, true, ToVm(project, dir));
+        return new ProjectMatch(project, true, ToVm(project, dir), marked == null);
+    }
+
+    /// <summary>Proyek ini memakai Docker Compose: ada file compose di folder ini, atau di folder induknya sampai akar proyek.</summary>
+    public static bool HasCompose(ProjectConfig p, string cwd)
+    {
+        if (ProjectConfig.Split(p.ComposeFiles).Count > 0)
+            return true;
+        for (var d = Clean(cwd); d != null && Relative(p.WindowsDir, d) != null; d = Path.GetDirectoryName(d))
+            if (ComposeLook.FilesIn(d).Count > 0)
+                return true;
+        return false;
     }
 
     /// <summary>Path Windows absolut di dalam proyek menjadi path VM. null jika di luar proyek.</summary>

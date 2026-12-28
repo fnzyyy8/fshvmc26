@@ -27,7 +27,7 @@ static class Program
         };
         var custom = Environment.GetEnvironmentVariable("VMCONTROL_CONFIG");
         var config = string.IsNullOrEmpty(custom) ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VMControl", "config.json") : custom;
-        Lang.Use(CliText.FromConfig(config));
+        Lang.Use(Language.English); // terminal selalu berbahasa Inggris
         var type = "request";
         if (Path.GetFileNameWithoutExtension(Environment.ProcessPath).Equals("vmc", StringComparison.OrdinalIgnoreCase))
         {

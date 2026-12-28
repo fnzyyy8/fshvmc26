@@ -144,6 +144,7 @@ public partial class AppState : ObservableObject
             if (s.DockerOk) // Docker yang sesaat tidak menjawab bukan alasan menutup port
             {
                 published = DockerPorts.Of(s.Containers);
+                published.AddRange(s.Apps.Where(a => Config.Projects.Any(p => p.Owns(a.Dir))).Select(a => a.Port).DistinctBy(a => a.Port).Where(a => published.All(p => p.Port != a.Port)).ToList());
                 if (Keeper.Observe(s))
                     Config.Save();
             }
@@ -221,7 +222,8 @@ public partial class AppState : ObservableObject
     public ProjectConfig OwnerOf(int vmPort)
     {
         var c = Status.Containers.FirstOrDefault(c => c.Running && DockerPorts.Parse(c.Ports).Any(p => p.Port == vmPort));
-        return c != null ? Config.Projects.FirstOrDefault(p => p.Owns(c.WorkingDir)) : Config.Projects.LastOrDefault(p => p.WebLinks(x => x).Any(l => l.Key == vmPort));
+        var dir = c?.WorkingDir ?? Status.Apps.FirstOrDefault(a => a.Port.Port == vmPort).Dir;
+        return dir != null && Config.Projects.FirstOrDefault(p => p.Owns(dir)) is ProjectConfig owner ? owner : c != null ? null : Config.Projects.LastOrDefault(p => p.WebLinks(x => x).Any(l => l.Key == vmPort));
     }
 
     /// <summary>Port di Windows untuk port VM ini.</summary>

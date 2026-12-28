@@ -56,11 +56,11 @@ public class CliInstaller
 
     string Exe(string name) => Path.Combine(binDir, name + ".exe");
 
-    /// <summary>Perintah docker juga bisa dipakai tanpa vmc. Menyala kecuali dimatikan pengguna.</summary>
+    /// <summary>Perintah docker juga bisa dipakai tanpa vmc. Mati kecuali dinyalakan pengguna.</summary>
     public bool Docker
     {
-        // vmc.exe selalu ditulis terakhir, jadi hanya ada tanpa docker.exe jika pengguna memilihnya.
-        get => !File.Exists(Exe("vmc")) || File.Exists(Exe("docker"));
+        // docker.exe tanpa vmc.exe berasal dari versi lama, bukan pilihan pengguna.
+        get => File.Exists(Exe("vmc")) && File.Exists(Exe("docker"));
         set
         {
             if (value == Docker)
@@ -116,6 +116,8 @@ public class CliInstaller
         }
         if (docker)
             Replace("docker", content);
+        else
+            Remove("docker");
         Replace("vmc", content);
         File.WriteAllText(Path.Combine(binDir, "app.path"), Environment.ProcessPath);
     }

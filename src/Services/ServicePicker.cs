@@ -63,6 +63,24 @@ public static class ServicePicker
         return (code.Count > 0 ? code : near).Select(c => c.Service).Distinct().ToList();
     }
 
+    /// <summary>Menulis nama container yang punya program ini.</summary>
+    public static string WhoHas(IEnumerable<string> containers, string program) =>
+        "for c in " + string.Join(" ", containers.Select(Shell.Quote)) + "; do timeout 10 docker exec $c sh -c 'command -v \"$1\"' sh " + Shell.Quote(program) + " >/dev/null 2>&1 </dev/null && echo $c; done; exit 0";
+
+    /// <summary>Menyempitkan pilihan ke layanan yang punya programnya.</summary>
+    /// <param name="code">Layanan yang berisi kode proyek.</param>
+    /// <param name="having">Container berjalan yang punya programnya.</param>
+    public static List<string> Route(List<string> code, IReadOnlyList<ServiceContainer> near, HashSet<string> having)
+    {
+        var have = near.Where(c => having.Contains(c.Name)).Select(c => c.Service).Distinct().ToList();
+        var both = code.Where(have.Contains).ToList();
+        if (both.Count > 0)
+            return both;
+        // Layanan yang mati bisa saja punya programnya. Perintahnya tidak boleh diam-diam pindah ke database.
+        bool allRunning = code.All(s => near.Any(c => c.Service == s && c.Running));
+        return allRunning && have.Count > 0 ? have : code;
+    }
+
     /// <summary>".\artisan" dari terminal Windows menjadi "./artisan". Argumen lain dibiarkan, karena "App\Models" adalah nama kelas PHP.</summary>
     public static string Argument(string typed) => typed.StartsWith(@".\") || typed.StartsWith(@"..\") ? typed.Replace('\\', '/') : typed;
 }

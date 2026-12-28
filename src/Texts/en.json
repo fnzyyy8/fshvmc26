@@ -631,8 +631,8 @@
   "ConnectChecked": "Connect selected",
   "FoundHint": "Select the projects to connect. They won't be started yet.",
   "NothingFound": "No new projects in {0}. Only folders with a compose file are listed, up to 3 levels deep. Choose a folder closer to the project.",
-  "PlainDockerLabel": "Also provide the docker command without vmc",
-  "VmcOption": "Option {0} is unknown or incomplete. Run, for example: vmc -s app php artisan migrate.",
+  "PlainDockerLabel": "Also allow the docker command without vmc",
+  "VmcOption": "Option {0} is unknown or incomplete. Run, for example: vmc -s app php artisan migrate",
   "VmcNoProject": "Folder {0} is not connected to the VM yet. First run: vmc docker compose up -d",
   "VmcVmOff": "The VM is off, so no container is running. Start it first: vmc docker compose up -d",
   "VmcNoContainer": "Project {0} has no containers yet. Start it first: vmc docker compose up -d",
@@ -642,5 +642,14 @@
   "VmcManyServices": "There are several services: {0}. Choose one for good, for example: vmc -s {1}",
   "VmcWhichService": "Which service should vmc commands in project {0} run in? The answer is remembered.",
   "VmcNotChosen": "Nothing was run. Run the command again, then choose a number.",
-  "VmcChosen": "vmc commands in project {0} now run in service {1}."
+  "VmcChosen": "vmc commands in project {0} now run in service {1}.",
+  "VmcBadPackage": "{0} is not a valid package name. Use, for example: vmc install php node",
+  "VmcInstallWhat": "Choose what to install: php (Composer), node (npm), java (Maven), python (pip), go. Other Ubuntu package names work too. Example: vmc install php node",
+  "VmcInstalling": "Terminal: installing {0} in the VM.",
+  "VmcMissing": "{0} is not installed in the VM. Run: vmc install {1}",
+  "VmcAskFolder": "Folder {0} is not a project yet. Copy its contents to the VM and make it a project?",
+  "VmcFolderNeedsAnswer": "Folder {0} is not a project yet. Run this command directly in a terminal so you can be asked first.",
+  "VmcFolderHasProjects": "Folder {0} contains another project, {1}. Run this command from the project folder.",
+  "VmcOneWay": "Files created by this command stay in the VM. Turn on the two-way option in Edit project > More settings for {0}.",
+  "VmcServices": "Services in {0}:{1}"
 }

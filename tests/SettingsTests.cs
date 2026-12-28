@@ -22,7 +22,7 @@ static partial class Tests
             c.Cpus = 1;
             var app = new AppState(c, new FakeDialogs());
             Stream exe = null;
-            var cli = new CliInstaller(Path.Combine(dir, "bin"), reg, () => exe);
+            var cli = new CliInstaller(Path.Combine(dir, "bin"), reg, () => exe == null ? null : new MemoryStream(((MemoryStream)exe).ToArray()));
             var link = Path.Combine(dir, "uji.lnk");
             var s = new SettingsViewModel(app, new Autostart(link), cli);
             await SavedAtOnce(app, s, cli, link, () => exe = new MemoryStream(new byte[] { 1 }));
@@ -95,7 +95,9 @@ static partial class Tests
         s.DockerCommand = true;
         Ok(cli.Enabled && app.StatusText.Contains("Buka terminal baru"), "perintah docker langsung diaktifkan");
         var docker = Path.Combine(app.Config.DataDir, "bin", "docker.exe");
-        Ok(s.PlainDocker && File.Exists(docker), "perintah docker tanpa vmc ikut tersedia");
+        Ok(!s.PlainDocker && !File.Exists(docker), "perintah docker tanpa vmc tidak tersedia secara bawaan");
+        s.PlainDocker = true;
+        Ok(File.Exists(docker), "perintah docker tanpa vmc dinyalakan");
         s.PlainDocker = false;
         Ok(!File.Exists(docker) && cli.Enabled && app.StatusText == "Pengaturan disimpan.", "docker saja yang dimatikan");
         s.DockerCommand = false;

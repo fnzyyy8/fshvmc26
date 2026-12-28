@@ -10,6 +10,8 @@ public class VmStatus
     public string Load = "";
     public int MemTotal, MemUsed, DiskTotal, DiskUsed;
     public List<ContainerInfo> Containers = new List<ContainerInfo>();
+    /// <summary>Port aplikasi yang berjalan langsung di VM, tanpa container, dan folder kerjanya.</summary>
+    public List<(PublishedPort Port, string Dir)> Apps = new();
     /// <summary>Nama proyek -> hasil cek URL. Tidak ada = tidak dicek.</summary>
     public Dictionary<string, bool> Urls = new Dictionary<string, bool>();
     /// <summary>Proyek yang belum bisa dibuka karena container-nya baru dinyalakan.</summary>

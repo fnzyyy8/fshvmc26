@@ -47,6 +47,19 @@ static partial class Tests
             await ReportSuite();
             await ReleaseSuite();
         }
+        else if (a[0] == "skrip-alat")
+        {
+            Console.WriteLine(ToolInstaller.Script(a.Skip(1)));
+            return 0;
+        }
+        else if (a[0] == "terminal")
+        {
+            PickService();
+            OwnComputer();
+            await Cli();
+            await SettingsSuite();
+            Languages();
+        }
         else if (a[0] == "kosong")
             FreshSuite();
         else if (a[0] == "pesan")
@@ -120,6 +133,7 @@ static partial class Tests
         PortPicking();
         PortShift();
         PickService();
+        OwnComputer();
         ComposePortFiles();
         MigrateFiles();
         HostNames();

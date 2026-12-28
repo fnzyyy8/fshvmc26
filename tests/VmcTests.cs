@@ -34,6 +34,61 @@ static partial class Tests
         Ok(ServicePicker.Argument(@".\src\a.js") == "./src/a.js" && ServicePicker.Argument(@"..\a") == "../a" && ServicePicker.Argument(@"App\Models\User") == @"App\Models\User" && ServicePicker.Argument(".") == ".", "hanya path yang jelas dari Windows yang diterjemahkan");
     }
 
+    /// <summary>VM dipakai seperti komputer sendiri: alat, proyek tanpa file compose, dan tabel layanan.</summary>
+    static void OwnComputer()
+    {
+        var near = new List<ServiceContainer>
+        {
+            new("t-app-1", "app", "running", "", []), new("t-vite-1", "vite", "running", "", []), new("t-db-1", "db", "running", "", [])
+        };
+        string route(string having, params string[] code) => string.Join(" ", ServicePicker.Route([.. code], near, having.Split(' ').ToHashSet()));
+        Ok(route("t-app-1", "app", "vite") == "app" && route("t-vite-1", "app", "vite") == "vite", "layanan yang punya programnya dipilih");
+        Ok(route("t-app-1 t-vite-1 t-db-1", "app", "vite") == "app vite", "beberapa layanan punya programnya: ditanyakan, tanpa database");
+        Ok(route("t-db-1", "app", "vite") == "db", "hanya database yang punya programnya, misalnya mysql");
+        Ok(route("", "app", "vite") == "app vite", "tidak ada yang punya: pilihannya tetap");
+        near[1] = near[1] with { State = "exited" };
+        Ok(route("t-db-1", "app", "vite") == "app vite", "layanan yang mati tidak diam-diam diganti database");
+
+        var s = ToolInstaller.Script(["PHP", "composer", "npm", "redis-tools"]);
+        Ok(s.Split("php-cli").Length == 2 && s.Contains("nodejs.org") && s.Contains("sha256sum -c") && s.Contains("dpkg-query -W -f='${Status}' redis-tools"), "vmc install: nama lain dikenali, satu kali saja, dan paket Ubuntu lain diterima");
+        Ok(!ToolInstaller.Script(["php"]).Contains("nodejs.org") && s.Contains("NEEDRESTART_SUSPEND=1"), "node tidak ikut terpasang, dan Docker tidak dinyalakan ulang");
+        Ok(Throws(() => ToolInstaller.Script(["-y"])) && Throws(() => ToolInstaller.Script(["a b"])) && Throws(() => ToolInstaller.Script(["a\nb"])), "nama paket yang bisa menjadi opsi atau perintah ditolak");
+        Ok(ToolInstaller.For("composer") == "php" && ToolInstaller.For("npx") == "node" && ToolInstaller.For("mvn") == "java" && ToolInstaller.For("jq") == "jq", "alat yang belum ada: nama untuk vmc install");
+
+        var status = new VmStatus();
+        StatusService.Parse("@@ports\n127.0.0.1\t5173\t/home/dev/toko/web\n[::1]\t5174\t/home/dev/toko\n0.0.0.0\t80\t/home/dev/toko\nrusak\n@@ps\ntoko-app-1\tx\trunning\tUp 1 minute\t/home/dev/toko\t0.0.0.0:8000->80/tcp\tapp\nlain\tx\texited\tExited (0)\t\t\n@@dockerok\n@@end\n", status);
+        Ok(string.Join(" ", status.Apps.Select(a => a.Port.Host + ":" + a.Port.Port + a.Dir)) == "127.0.0.1:5173/home/dev/toko/web ::1:5174/home/dev/toko", "port aplikasi yang berjalan langsung di VM terbaca");
+        Ok(status.Containers[0].Service == "app" && status.Containers[1].Service == "", "nama layanan terbaca");
+
+        status.Containers.Add(new ContainerInfo { Name = "toko-db-1", Service = "db", State = "running", Status = "Up 1 minute (unhealthy)", Ports = "3306/tcp" });
+        var table = CliHost.ServiceTable(status.Containers, [new PortState(8000, true, null, 8001)]);
+        Ok(table == "\n  SERVICE   STATUS      ADDRESS\n  app       running     localhost:8001 (asked for 8000)\n  lain      exited\n  db        unhealthy", "tabel layanan: " + table);
+
+        var root = TempDir();
+        try
+        {
+            var c = AppConfig.Load(Path.Combine(root, "data", "config.json"));
+            c.Projects.Clear();
+            var sub = Directory.CreateDirectory(Path.Combine(root, "toko", "api", "src")).FullName;
+            var toko = Path.Combine(root, "toko");
+            var m = ProjectFinder.Find(c, toko, null, true);
+            Ok(m.IsNew && m.Plain && m.Project.WindowsDir == toko && Throws(() => ProjectFinder.Find(c, toko)), "folder biasa menjadi proyek hanya untuk vmc");
+            Ok(!ProjectFinder.HasCompose(m.Project, sub), "tanpa file compose: berjalan langsung di VM");
+            File.WriteAllText(Path.Combine(toko, "api", "compose.yaml"), "services: {}");
+            Ok(ProjectFinder.HasCompose(m.Project, sub) && !ProjectFinder.HasCompose(m.Project, toko), "file compose di folder induk ditemukan, yang di subfolder tidak dihitung");
+            Ok(!ProjectFinder.Find(c, sub, null, true).Plain && ProjectFinder.Find(c, sub, null, true).Project.WindowsDir == Path.Combine(toko, "api"), "penanda proyek tetap didahulukan");
+            Ok(Throws(() => ProjectFinder.Find(c, Path.GetPathRoot(root), null, true)), "akar drive tetap ditolak");
+            var p = ProjectConfig.NewInVm(ProjectConfig.New());
+            var skip = ProjectConfig.Split(p.Exclude);
+            Ok(p.TwoWay && ProjectSync.Matches("vendor/a.php", skip) && ProjectSync.Matches("web/node_modules/a.js", skip) && !ProjectSync.Matches("composer.lock", skip), "file buatan perintah muncul di Windows, paketnya tidak");
+        }
+        finally { Directory.Delete(root, true); }
+
+        var said = VmControl.T.VmcNoContainer("Toko");
+        Ok(said.StartsWith("Proyek Toko") && Lang.English(said).StartsWith("Project Toko") && Lang.Current == Language.Indonesian, "kalimat terminal berbahasa Inggris, aplikasinya tidak berubah");
+        Ok(Lang.English(VmControl.T.AskCopy(VmControl.T.CopySize(3, 4, "C:\\x"))) is var nested && !nested.Contains("salin", StringComparison.OrdinalIgnoreCase) && Lang.English("lain") == "lain" && Lang.English(null) == null, "kalimat di dalam kalimat ikut diterjemahkan: " + nested);
+    }
+
     static async Task<(int Code, string Out, string Err)> RunVmc(string exe, string config, string cwd, params string[] args)
     {
         var start = DockerStart(config, cwd, args);
@@ -68,9 +123,9 @@ static partial class Tests
         {
             using var app = new HeadlessApp(config);
             var r = await vmc(dir, "ls");
-            Ok(r.Code == 1 && r.Err.Contains("belum terhubung") && app.Get(a => a.Config.Projects.Count) == 0, "sebelum dijalankan: " + r.Err);
+            Ok(r.Code == 1 && r.Err.Contains("is not connected") && app.Get(a => a.Config.Projects.Count) == 0, "sebelum dijalankan: " + r.Err);
             r = await vmc(dir, "docker", "compose", "up", "-d");
-            Ok(r.Code == 0, "vmc docker compose up -d: " + r.Err);
+            Ok(r.Code == 0 && r.Err.Contains("SERVICE") && r.Err.Contains("  app       running") && r.Err.Contains("  db        running"), "vmc docker compose up -d menampilkan tabel layanan: " + r.Err);
             extra = app.Get(a => a.Keeper.FileFor(a.Config.Projects.Single(), CliPlan.SetOf(a.Config.Projects.Single()), true)?.Path);
             r = await vmc(sub, "pwd");
             Ok(r is { Code: 0, Out: "/app/Src", Err: "" }, "dijalankan di container, di folder yang sama, tanpa pesan tambahan: " + r.Out + " " + r.Err);
@@ -97,14 +152,56 @@ static partial class Tests
             await vmc(dir, "docker", "compose", "stop");
             r = await vmc(dir, "pwd");
             var states = (await ssh.Run("docker ps -q --filter label=com.docker.compose.project=" + name + "-vmc")).Out.Trim();
-            Ok(r.Code == 1 && r.Out == "" && r.Err.Contains(name + "-vmc-antrean-1 mati") && states == "", "container mati: ditolak dan tidak dinyalakan: " + r.Err);
+            Ok(r.Code == 1 && r.Out == "" && r.Err.Contains(name + "-vmc-antrean-1 is stopped") && states == "", "container mati: ditolak dan tidak dinyalakan: " + r.Err);
             await vmc(dir, "docker", "compose", "down");
             r = await vmc(dir, "pwd");
-            Ok(r.Code == 1 && r.Err.Contains("belum punya container"), "setelah down: " + r.Err);
+            Ok(r.Code == 1 && r.Err.Contains("has no containers yet"), "setelah down: " + r.Err);
+            await DirectLive(app, ssh, vmc, exe, config, Directory.CreateDirectory(Path.Combine(root, name + "-langsung")).FullName);
         }
         finally
         {
-            await ssh.Run("docker ps -aq --filter label=com.docker.compose.project=" + name + "-vmc | xargs -r docker rm -f; rm -rf -- /home/dev/" + name + "-vmc" + (extra == null ? "" : "; rm -f -- " + Shell.Quote(extra)), 90);
+            await ssh.Run("docker ps -aq --filter label=com.docker.compose.project=" + name + "-vmc | xargs -r docker rm -f; rm -rf -- /home/dev/" + name + "-vmc /home/dev/" + name + "-langsung" + (extra == null ? "" : "; rm -f -- " + Shell.Quote(extra)), 90);
+        }
+    }
+
+    /// <summary>Proyek tanpa file compose. Hanya memakai program yang selalu ada di Ubuntu, jadi tidak ada yang dipasang.</summary>
+    static async Task DirectLive(HeadlessApp app, SshClient ssh, Func<string, string[], Task<(int Code, string Out, string Err)>> vmc, string exe, string config, string dir)
+    {
+        var r = await vmc(dir, ["sh", "-c", "pwd; mkdir -p src vendor; echo satu > src/a.txt; echo x > vendor/b.txt"]);
+        var p = app.Get(a => a.Config.Projects.SingleOrDefault(x => x.WindowsDir == dir));
+        Ok(r.Code == 0 && r.Out == p?.VmDir && p.TwoWay, "folder kosong langsung bisa dipakai, di folder yang sama di VM: " + r.Out + " " + r.Err);
+        Ok(File.Exists(Path.Combine(dir, "src", "a.txt")) && !Directory.Exists(Path.Combine(dir, "vendor")), "file buatan perintah sudah ada di Windows saat selesai, vendor tidak");
+        File.WriteAllText(Path.Combine(dir, "src", "a.txt"), "dua");
+        r = await vmc(Path.Combine(dir, "src"), ["cat", @".\a.txt"]);
+        Ok(r is { Code: 0, Out: "dua", Err: "" }, "perubahan di Windows langsung terbaca, tanpa pesan tambahan: " + r.Out + " " + r.Err);
+        r = await vmc(dir, ["sh", "-c", "exit 7"]);
+        Ok(r.Code == 7, "kode keluar diteruskan: " + r.Code);
+        r = await vmc(dir, ["tidak-ada-program"]);
+        Ok(r.Code == 127 && r.Err.EndsWith("[VM Control] tidak-ada-program is not installed in the VM. Run: vmc install tidak-ada-program"), "alat yang belum ada dijelaskan: " + r.Code + " " + r.Err);
+
+        int port = new Random().Next(20000, 30000);
+        var start = DockerStart(config, dir, "python3", "-m", "http.server", port.ToString(), "--bind", "127.0.0.1");
+        start.FileName = exe;
+        using (var server = Process.Start(start))
+        {
+            var output = server.StandardOutput.ReadToEndAsync();
+            var error = server.StandardError.ReadToEndAsync();
+            bool open = false;
+            for (int i = 0; i < 60 && !open; i++)
+            {
+                await Task.Delay(500);
+                open = await Task.Run(() => TunnelService.Listening().Contains(port) && StatusService.CheckUrl("http://localhost:" + port + "/src/a.txt"));
+            }
+            Ok(open, "aplikasi yang berjalan langsung di VM terbuka di localhost:" + port);
+            Ok(app.Get(a => a.OwnerOf(port)?.Name) == p.Name, "portnya dikenali sebagai milik proyek ini");
+            server.Kill(true);
+            bool gone = false;
+            for (int i = 0; i < 40 && !gone; i++)
+            {
+                await Task.Delay(500);
+                gone = !(await ssh.Run("ss -Hltn")).Out.Contains(":" + port + " ");
+            }
+            Ok(gone, "terminal ditutup: aplikasinya ikut berhenti di VM");
         }
     }
 }

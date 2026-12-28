@@ -82,7 +82,7 @@ static partial class Tests
                 Ok(p.ExitCode == 1 && (await error).StartsWith("[VM Control] ") && !(await error).Contains("   at "), "docker.exe: ssh yang tidak bisa dijalankan dijelaskan");
             }
             a = await play("", new CliMessage[0]);
-            Ok(a.Out == "" && a.Err.Contains("buka VM Control", StringComparison.OrdinalIgnoreCase) && a.Code == 1, "docker.exe: aplikasi tertutup di tengah jalan: " + a.Err.Trim());
+            Ok(a.Out == "" && a.Err.Contains("open VM Control", StringComparison.OrdinalIgnoreCase) && a.Code == 1, "docker.exe: aplikasi tertutup di tengah jalan: " + a.Err.Trim());
 
             await DockerLanguage(config, root);
 
@@ -149,10 +149,10 @@ static partial class Tests
             r = await play("", done, "php", "artisan", "migrate", "a b", "--x=App\\Models");
             Ok(r.Request.Type == "exec" && string.Join("|", r.Request.Args) == "php|artisan|migrate|a b|--x=App\\Models" && r.Request.Cwd == root, "vmc: perintah untuk container dikirim apa adanya");
             r = await play("", null);
-            Ok(r.Code == 0 && r.Out.Contains("vmc php artisan migrate") && r.Err == "", "vmc tanpa argumen menjelaskan pemakaiannya, juga saat aplikasi tertutup");
+            Ok(r.Code == 0 && r.Out.Contains("vmc install php node") && r.Out.Contains("vmc docker compose up -d") && r.Err == "", "vmc tanpa argumen menjelaskan pemakaiannya, juga saat aplikasi tertutup");
             var choose = new CliMessage { Type = "choose", Text = "Yang mana?", Args = ["app", "antrean"] };
             r = await play("9\r\nx\r\n2\r\n", choose, "ls");
-            Ok(r.Answer.Code == 2 && r.Code == 3 && r.Err.Contains("  2. antrean") && r.Err.Split("Nomor (1-2):").Length == 4, "pilihan ditanya ulang sampai benar: " + r.Err);
+            Ok(r.Answer.Code == 2 && r.Code == 3 && r.Err.Contains("  2. antrean") && r.Err.Split("Number (1-2):").Length == 4, "pilihan ditanya ulang sampai benar: " + r.Err);
             r = await play("", choose, "ls");
             Ok(r.Answer.Code == 0, "tanpa jawaban: tidak memilih apa pun");
         }
@@ -185,17 +185,13 @@ static partial class Tests
             await p.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(20));
             return (await error, answer.Yes);
         };
-        const string indonesian = "[VM Control] VM Control belum berjalan dan letaknya tidak diketahui. Buka VM Control, lalu ulangi.";
         const string english = "[VM Control] VM Control is not running and its location is unknown. Open VM Control, then try again.";
-        Ok(await closed() == indonesian, "docker.exe: tanpa file setelan memakai Indonesia");
-        Ok((await ask("ya")).Err.Contains("? (y/t)"), "docker.exe: pertanyaan Indonesia");
-        File.WriteAllText(config, "{ \"Cpus\": 2 }");
-        Ok(await closed() == indonesian, "docker.exe: setelan lama tanpa bahasa memakai Indonesia");
+        Ok(await closed() == english, "docker.exe: tanpa file setelan berbahasa Inggris");
         File.WriteAllText(config, "{ \"Language\": ");
-        Ok(await closed() == indonesian, "docker.exe: setelan rusak tidak menghentikan perintah");
-        File.WriteAllText(config, "{ \"Language\": \"en\" }");
+        Ok(await closed() == english, "docker.exe: setelan rusak tidak menghentikan perintah");
+        File.WriteAllText(config, "{ \"Language\": \"id\" }");
         var said = await closed();
-        Ok(said == english, "docker.exe: bahasa Inggris dari setelan: " + said);
+        Ok(said == english, "docker.exe: tetap bahasa Inggris saat aplikasinya berbahasa Indonesia: " + said);
         bool yes = true;
         foreach (var word in new[] { "y", "ya", "YES" })
         {
@@ -204,7 +200,7 @@ static partial class Tests
         }
         Ok(yes && !(await ask("n")).Yes && !(await ask("t")).Yes, "docker.exe: pertanyaan Inggris menerima y, ya, dan yes");
         using (File.Open(config, FileMode.Open, FileAccess.Read, FileShare.None))
-            Ok(CliText.FromConfig(config) == Language.Indonesian && await closed() == indonesian, "docker.exe: setelan yang terkunci tidak menghentikan perintah");
+            Ok(await closed() == english, "docker.exe: setelan yang terkunci tidak menghentikan perintah");
         File.Delete(config);
     }
 

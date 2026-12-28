@@ -152,7 +152,7 @@ static partial class Tests
         app.ShowPorts(new List<PortState> { new PortState(8001, true, null) { Asked = 8000, Holder = "Toko" } });
         app.RaiseRefreshed();
         Ok(p.PortMoves.Single() == new PortMove(8001, "localhost:8001, diminta 8000, dipakai Toko", null), "dipakai proyek lain: " + p.PortMoves.Single().Text);
-        Ok(CliHost.AddressLines(app.Ports, _ => "Api").Single() == "Alamat: localhost:8001 (diminta 8000)", "terminal: pemakainya sudah disebut sebelum container dibuat");
+        Ok(CliHost.AddressLines(app.Ports, _ => "Api").Single() == "Alamat: localhost:8001 (asked for 8000)", "terminal: pemakainya sudah disebut sebelum container dibuat");
         app.ShowPorts(new List<PortState> { new PortState(8001, true, null) { Asked = 8000 } });
         api.Url = "http://localhost:8000/admin";
         using var site = new FakeServer(FakeServer.Says("HTTP/1.1 200 OK\r\n\r\n"));
