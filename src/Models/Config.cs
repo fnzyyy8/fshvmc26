@@ -22,6 +22,21 @@ public class PortSet
     /// <summary>Yang sudah ditulis di Override.</summary>
     public Dictionary<int, int> Moved { get; set; } = new();
     public string Override { get; set; } = "";
+    /// <summary>Layanan yang perintah start-nya dijaga StartGuard. null jika dicatat sebelum isian ini ada.</summary>
+    public List<GuardedService> Guarded { get; set; }
+    /// <summary>Layanan yang diberi alamat host.docker.internal. null jika dicatat sebelum isian ini ada.</summary>
+    public List<string> Hosts { get; set; }
+}
+
+/// <summary>Layanan yang menjalankan kode proyek.</summary>
+public class GuardedService
+{
+    public string Name { get; set; } = "";
+    /// <summary>NODE_OPTIONS dan PHP_INI_SCAN_DIR di file compose. null jika tidak ditulis di sana.</summary>
+    public string Node { get; set; }
+    public string Php { get; set; }
+    /// <summary>Letaknya di VM. null jika layanannya memakai image jadi.</summary>
+    public string Dockerfile { get; set; }
 }
 
 public class ProjectConfig
@@ -36,14 +51,16 @@ public class ProjectConfig
     public string Ports { get; set; }
     public bool AutoSync { get; set; }
     public bool AutoStart { get; set; }
-    /// <summary>Tidak pernah disalin. "/nama" = hanya di akar proyek, "nama" = di folder mana pun.</summary>
+    /// <summary>Tidak pernah disalin. "/nama" = hanya di akar proyek, "nama" = di folder mana pun, "nama@file" = di folder mana pun yang juga berisi file itu.</summary>
     public string Exclude { get; set; }
     /// <summary>Hanya disalin saat folder di VM belum ada.</summary>
     public string FirstCopyOnly { get; set; }
     /// <summary>Lewati folder yang diabaikan .gitignore, dan hapus di VM file yang dihapus di Windows. Mati untuk proyek lama.</summary>
     public bool UseGitIgnore { get; set; }
-    /// <summary>Perubahan di VM juga diambil ke Windows. Masih uji coba, jadi mati kecuali dinyalakan pengguna.</summary>
+    /// <summary>Perubahan di VM juga diambil ke Windows. Menyala untuk proyek baru; proyek lama tidak berubah.</summary>
     public bool TwoWay { get; set; }
+    /// <summary>vendor, node_modules, dan sejenisnya disalin dari VM ke Windows, supaya IDE bisa membacanya. Tidak pernah dikirim balik.</summary>
+    public bool CopyPackages { get; set; } = true;
     /// <summary>Folder di VM belum pernah dipakai proyek ini. Jika ternyata sudah berisi file, tidak ada yang disalin ke sana.</summary>
     public bool NewVmDir { get; set; }
 
@@ -54,6 +71,14 @@ public class ProjectConfig
     public List<PortSet> PortSets { get; set => field = value ?? new(); } = new();
     /// <summary>Port tidak pernah dialihkan. Untuk aplikasi yang menulis portnya sendiri.</summary>
     public bool FixedPorts { get; set; }
+    // Nama di file setelan sengaja baru: versi 3.0.2 menyimpan false untuk semua proyek, karena dulu bawaannya mati.
+    /// <summary>"php artisan migrate" dan "db:seed" dari skrip start container dilewati. Menyala kecuali dimatikan pengguna.</summary>
+    [JsonPropertyName("GuardMigrate")] public bool SkipMigrate { get; set; } = true;
+    /// <summary>"composer install" dan "npm ci" dari skrip start dilewati jika daftar paketnya tidak berubah. Menyala kecuali dimatikan pengguna.</summary>
+    [JsonPropertyName("GuardInstall")] public bool SkipInstall { get; set; } = true;
+
+    /// <summary>Layanan yang dipakai "vmc", untuk setiap folder compose di VM. Diganti seluruhnya, seperti PortMap.</summary>
+    public Dictionary<string, string> Services { get; set => field = value ?? new(); } = new();
 
     /// <summary>Port di Windows untuk port VM ini.</summary>
     public int LocalPort(int vmPort) => FixedPorts ? vmPort : PortMap.GetValueOrDefault(vmPort, vmPort);
@@ -100,7 +125,14 @@ public class ProjectConfig
     }
 
     /// <summary>Aturan proyek baru, baik yang ditambahkan sendiri maupun yang dikenali dari terminal.</summary>
-    public static ProjectConfig New() => new ProjectConfig { Exclude = ".git", FirstCopyOnly = "", UseGitIgnore = true, NewVmDir = true };
+    public static ProjectConfig New() => new ProjectConfig { Exclude = ".git, node_modules, .venv, __pycache__", FirstCopyOnly = "", UseGitIgnore = true, NewVmDir = true, TwoWay = true };
+
+    /// <summary>Proyek yang perintahnya berjalan langsung di VM. Paketnya tidak dikirim dari Windows walaupun belum ada .gitignore.</summary>
+    public static ProjectConfig NewInVm(ProjectConfig p)
+    {
+        p.Exclude += ", vendor@composer.json, target@pom.xml, target@Cargo.toml";
+        return p;
+    }
 
     public const string DefaultExclude = "/vendor, node_modules, .git, .idea, /public/build, /public/hot";
 
@@ -178,16 +210,38 @@ public class AppConfig
     public string User { get; set; }
     public int SshPort { get; set; }
     public int Cpus { get; set; }
+    /// <summary>Ukuran disk VM dalam GB. 0 = biarkan. Disk hanya bisa dibesarkan, saat VM dinyalakan.</summary>
+    public int DiskGb { get; set; }
     public int MemoryMb { get; set; }
-    public bool DockerTunnel { get; set; }
+    // Nama di file setelan sengaja baru: aksesnya tanpa password, jadi yang dulu menyala ditutup satu kali.
+    [JsonPropertyName("OpenDockerPort")] public bool DockerTunnel { get; set; }
     public bool Notify { get; set; }
     /// <summary>VM ini punya Portainer dan desktop Ubuntu. Tidak ada di VM hasil penyiapan otomatis; setelan lama tanpa isian ini berarti ada.</summary>
     public bool Extras { get; set; }
     /// <summary>Hanya berlaku jika aplikasi dibuka saat masuk Windows.</summary>
     public bool StartAtLogin { get; set; }
-    /// <summary>"id" atau "en". Dibaca juga oleh docker.exe.</summary>
+    /// <summary>"id" atau "en". Hanya untuk aplikasinya; terminal selalu berbahasa Inggris.</summary>
     public string Language { get; set; }
     public List<ProjectConfig> Projects { get; set; }
+    /// <summary>Setelan proyek yang dilepas, supaya folder yang didaftarkan lagi kembali ke folder VM dan datanya. null di setelan lama.</summary>
+    public List<ProjectConfig> Removed { get; set; }
+
+    /// <summary>Mendaftarkan proyek. Belum disimpan.</summary>
+    public void Add(ProjectConfig p)
+    {
+        Projects.Add(p);
+        Removed?.RemoveAll(x => x.VmDir == p.VmDir);
+    }
+
+    /// <summary>Melepas proyek dan mengingat setelannya. Belum disimpan.</summary>
+    public void Remove(ProjectConfig p)
+    {
+        if (!Projects.Remove(p))
+            return;
+        Removed ??= new();
+        Removed.RemoveAll(x => x.VmDir == p.VmDir);
+        Removed.Add(p);
+    }
 
     [JsonIgnore] public string FilePath;
     [JsonIgnore] public string DataDir => Path.GetDirectoryName(FilePath);
@@ -207,7 +261,6 @@ public class AppConfig
         SshPort = 2222;
         Cpus = 2;
         MemoryMb = 6144;
-        DockerTunnel = true;
         Notify = true;
         Extras = true;
         Language = "id";
@@ -215,7 +268,7 @@ public class AppConfig
     }
 
     /// <summary>Setelan aplikasi yang baru dipasang: tanpa port Docker yang terbuka tanpa password, dan tanpa layanan tambahan di VM. Booting memakan sekitar satu menit (uji 0A), jadi Docker menyala bersama Windows.</summary>
-    static AppConfig New() => new AppConfig { DockerTunnel = false, Extras = false, StartAtLogin = true };
+    static AppConfig New() => new AppConfig { Removed = new(), Extras = false, StartAtLogin = true };
 
     public static string DefaultPath() => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VMControl", "config.json");
 
@@ -233,12 +286,24 @@ public class AppConfig
                 throw new InvalidDataException(T.ConfigEmpty(path));
             if (c.Projects == null)
                 c.Projects = new List<ProjectConfig>();
+            c.Removed ??= LostFrom(path + ".bak", c);
         }
         else
             c = New();
         c.FilePath = path;
         Directory.CreateDirectory(c.DataDir);
         return c;
+    }
+
+    /// <summary>Versi lama tidak mengingat proyek yang dilepas. Yang terakhir masih ada di setelan cadangan.</summary>
+    static List<ProjectConfig> LostFrom(string backup, AppConfig now)
+    {
+        try
+        {
+            var old = File.Exists(backup) ? JsonSerializer.Deserialize<AppConfig>(File.ReadAllText(backup, Encoding.UTF8), Json)?.Projects : null;
+            return (old ?? new()).Where(p => p != null && now.Projects.All(x => x.VmDir != p.VmDir)).ToList();
+        }
+        catch (Exception e) when (e is JsonException || e is IOException || e is UnauthorizedAccessException) { return new(); }
     }
 
     public void Save()

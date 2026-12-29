@@ -18,21 +18,22 @@ public class CliPlan
     /// <summary>Folder yang harus ada di VM sebelum perintahnya menulis ke sana.</summary>
     public List<string> Folders = new List<string>();
 
-    /// <summary>Dijalankan di VM sebelum docker, atau null.</summary>
+    /// <summary>Argumennya dijalankan langsung di VM, bukan oleh docker.</summary>
+    public bool OnVm;
+    /// <summary>Dijalankan di VM sebelum perintahnya, atau null.</summary>
     public string Before;
     List<string> windowsFiles;
 
-    public static CliPlan Create(AppConfig config, IReadOnlyList<string> args, string cwd, IReadOnlyDictionary<string, string> windowsEnv,
-        Func<string, bool> taken = null)
+    public static CliPlan Create(AppConfig config, IReadOnlyList<string> args, string cwd, IReadOnlyDictionary<string, string> windowsEnv)
     {
-        var c = new CliPlan { Command = DockerCommandLine.Parse(args), VmPath = "/home/" + config.User };
+        var c = new CliPlan { Command = DockerCommandLine.Parse(args, TerminalInput.FromGitBash(windowsEnv)), VmPath = "/home/" + config.User };
         if (!c.Command.NeedsProject)
         {
             c.Args = args.ToList();
             c.Env = ComposeEnvironment.Select(new string[0], c.Command.EnvNames, windowsEnv);
             return c;
         }
-        c.Match = ProjectFinder.Find(config, cwd, taken);
+        c.Match = ProjectFinder.Find(config, cwd);
         c.VmPath = c.Match.VmPath;
         var p = c.Match.Project;
         foreach (var o in c.Command.Outputs)
@@ -98,6 +99,8 @@ public class CliPlan
         if (extra == null)
             return;
         Before = extra.Script;
+        if (extra.Before.Length > 0 && Args[Command.ComposeAt] == "run")
+            Args.InsertRange(Command.ComposeAt + 1, new[] { "-e", StartGuard.Off });
         if (Command.ComposeFiles.Count > 0)
             Args.InsertRange(Command.ComposeAt, new[] { "-f", extra.Path });
         else

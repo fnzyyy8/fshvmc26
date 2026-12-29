@@ -147,7 +147,7 @@ static partial class Tests
         app.ShowPorts(new List<PortState> { moved with { Holder = null } });
         app.RaiseRefreshed();
         Ok(logged() == 1 && p.PortMoves.Single() == new PortMove(asked, "localhost:" + web.Port + ", diminta " + asked, "Kembalikan ke " + asked), "port asli sudah bebas: bisa dikembalikan");
-        Ok(string.Join("|", CliHost.AddressLines(app.Ports, _ => "Api")) == "Alamat: localhost:" + web.Port + " (diminta " + asked + ")", "terminal tetap menyebut port yang diminta");
+        Ok(string.Join("|", CliHost.AddressLines(app.Ports, _ => "Api")) == "Alamat: localhost:" + web.Port + " (asked for " + asked + ")", "terminal tetap menyebut port yang diminta");
         p.RestorePortCommand.Execute(p.PortMoves.Single());
         await Eventually(() => app.IsIdle);
         Ok(api.PortMap[asked] == asked, "Kembalikan: port asli dicoba lagi pada pembaruan berikutnya");

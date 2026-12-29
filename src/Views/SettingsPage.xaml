@@ -13,6 +13,7 @@
           <CheckBox IsChecked="{Binding StartDocker}" IsEnabled="{Binding IsIdle}" Content="{v:Text StartDockerAtLoginLabel}" ToolTip="{v:Text StartDockerAtLoginHint}"/>
           <CheckBox IsChecked="{Binding Notify}" IsEnabled="{Binding IsIdle}" Content="{v:Text NotifyLabel}"/>
           <CheckBox IsChecked="{Binding DockerCommand}" IsEnabled="{Binding IsIdle}" Content="{v:Text DockerCommandLabel}"/>
+          <CheckBox IsChecked="{Binding PlainDocker}" IsEnabled="{Binding IsIdle}" Visibility="{Binding DockerCommand, Converter={StaticResource Show}}" Content="{v:Text PlainDockerLabel}" Margin="24,0,0,0"/>
           <TextBlock Text="{Binding DockerWarning}" Visibility="{Binding DockerWarning, Converter={StaticResource ShowText}}" Foreground="{DynamicResource SystemFillColorCriticalBrush}" TextWrapping="Wrap" Margin="0,2,0,0"/>
         </StackPanel>
       </Border>
@@ -29,7 +30,12 @@
             <TextBox Text="{Binding MemoryGb, UpdateSourceTrigger=PropertyChanged}" Width="80"/>
             <TextBlock Text="{Binding MemoryHint}" Style="{DynamicResource Hint}" Margin="10,0" VerticalAlignment="Center"/>
           </StackPanel>
-          <TextBlock Style="{DynamicResource Hint}" Margin="0,8,0,0" Text="{v:Text CapacityHint}"/>
+          <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+            <TextBlock VerticalAlignment="Center" Width="90" Text="{v:Text DiskSize}"/>
+            <TextBox Text="{Binding DiskGb, UpdateSourceTrigger=PropertyChanged}" Width="80"/>
+            <TextBlock Text="{Binding DiskHint}" Style="{DynamicResource Hint}" Margin="10,0" VerticalAlignment="Center"/>
+          </StackPanel>
+          <TextBlock Style="{DynamicResource Hint}" Margin="0,8,0,0" TextWrapping="Wrap" Text="{v:Text CapacityHint}"/>
           <ui:Button Command="{Binding SaveCapacityCommand}" Style="{DynamicResource Primary}" HorizontalAlignment="Left" Margin="0,8,0,0" Content="{v:Text Save}"/>
         </StackPanel>
       </Border>

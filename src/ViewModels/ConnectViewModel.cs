@@ -223,6 +223,8 @@ public partial class ConnectViewModel : ObservableObject
         Problem = look == null ? T.NoComposeHere : look.Broken ? T.ComposeBroken(Path.GetFileName(look.Files[0])) : null;
         if (look != null && Path.GetDirectoryName(look.Files[0]) is string at && !File.Exists(Path.Combine(at, ".env")) && File.Exists(Path.Combine(at, ".env.example")))
             Notes = new List<string> { T.EnvMissing };
+        if (n.Known)
+            Notes = Notes.Append(T.KnownFolder(p.VmDir)).ToList();
         canConnect = true;
         canRun = Problem == null;
         HasProject = true;

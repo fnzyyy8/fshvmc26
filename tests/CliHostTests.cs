@@ -11,12 +11,14 @@ using VmControl;
 static partial class Tests
 {
     /// <summary>Berperan sebagai docker.exe: mengirim satu permintaan, lalu mengumpulkan balasan sampai fail, done, atau run.</summary>
-    static async Task<CliMessage> Ask(string pipe, string cwd, int version, params string[] args)
+    static Task<CliMessage> Ask(string pipe, string cwd, int version, params string[] args) => Ask(pipe, cwd, version, "request", args);
+
+    static async Task<CliMessage> Ask(string pipe, string cwd, int version, string type, string[] args, bool vmc = false)
     {
         using var stop = new CancellationTokenSource(20000);
         using var c = new NamedPipeClientStream(".", pipe, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
         await c.ConnectAsync(stop.Token);
-        await CliProtocol.Write(c, new CliMessage { Type = "request", Version = version, Args = args, Cwd = cwd, Env = new Dictionary<string, string>() }, stop.Token);
+        await CliProtocol.Write(c, new CliMessage { Type = type, Vmc = vmc, Version = version, Args = args, Cwd = cwd, Env = new Dictionary<string, string>() }, stop.Token);
         using var r = new StreamReader(c);
         for (CliMessage m; (m = await CliProtocol.Read(r, stop.Token)) != null;)
             if (m.Type != "info")
@@ -49,17 +51,62 @@ static partial class Tests
             {
                 host.Start();
                 var m = await Ask(pipe, toko, 99, "ps");
-                Ok(m.Type == "fail" && m.Text.Contains("buka ulang VM Control"), "versi berbeda ditolak: " + m.Text);
+                Ok(m.Type == "fail" && m.Text.Contains("reopen VM Control"), "versi berbeda ditolak: " + m.Text);
                 m = await Ask(pipe, Path.Combine(root, "kosong"), 1, "compose", "up");
                 Ok(m.Type == "fail" && m.Text.Contains("kosong"), "folder tanpa penanda ditolak: " + m.Text);
                 m = await Ask(pipe, toko, 1, "run", "-v", @"D:\lain:/x", "y");
                 Ok(m.Type == "fail" && m.Text.Contains(@"D:\lain"), "volume di luar proyek ditolak: " + m.Text);
                 m = await Ask(pipe, toko, 1, "ps");
-                Ok(m.Type == "fail" && m.Text.Contains("Program VM tidak ditemukan") && app.Power == PowerPhase.None && app.IsIdle, "VM gagal menyala dijelaskan: " + m.Text);
+                Ok(m.Type == "fail" && m.Text.Contains("The VM program was not found") && app.Power == PowerPhase.None && app.IsIdle, "VM gagal menyala dijelaskan: " + m.Text);
                 Ok(c.Projects.Count == 1, "perintah yang gagal sebelum VM siap tidak mendaftarkan proyek");
+                foreach (var args in new[] { new[] { "ls" }, ["install"], ["install", "php"], ["-s", "app"], ["-x"], ["ping"] })
+                {
+                    m = await Ask(pipe, toko, 1, "exec", args);
+                    Ok(m.Type == "fail" && m.Text.Contains(toko + " is not registered") && m.Text.Contains("Run vmc init"), "vmc " + string.Join(" ", args) + " di folder yang belum terdaftar ditolak: " + m.Text);
+                }
+                foreach (var args in new[] { new[] { "ps" }, ["compose", "up", "-d"] })
+                {
+                    m = await Ask(pipe, toko, 1, "request", args, true);
+                    Ok(m.Type == "fail" && m.Text.Contains("is not registered"), "vmc docker " + string.Join(" ", args) + " di folder yang belum terdaftar ditolak: " + m.Text);
+                }
+                m = await Ask(pipe, toko, 1, "compose", "up", "-d");
+                Ok(m.Type == "fail" && m.Text.Contains("is not registered"), "docker tanpa vmc juga tidak mendaftarkan folder: " + m.Text);
+                m = await Ask(pipe, @"C:\", 1, "exec", ["install", "php"]);
+                Ok(m.Type == "fail" && m.Text.Contains("is not registered") && app.Power == PowerPhase.None && c.Projects.Count == 1, "folder yang ditolak tidak didaftarkan, dan VM tidak dinyalakan: " + m.Text);
+                m = await Ask(pipe, Path.Combine(root, "lama"), 1, "request", ["ps"], true);
+                Ok(m.Type == "fail" && m.Text.Contains("The VM program was not found"), "proyek terdaftar diteruskan ke VM: " + m.Text);
+                m = await Ask(pipe, root, 1, "exec", ["init"]);
+                Ok(m.Type == "fail" && m.Text.Contains("contains another project, Lama"), "vmc init di folder induk proyek lain ditolak: " + m.Text);
+                m = await Ask(pipe, toko, 1, "exec", ["init", "x"]);
+                Ok(m.Type == "fail" && m.Text.Contains("no other arguments"), "vmc init dengan argumen ditolak: " + m.Text);
+                m = await Ask(pipe, toko, 1, "exec", ["init"]);
+                Ok(m is { Type: "done", Code: 0 } && c.Projects.Count == 2 && AppConfig.Load(c.FilePath).Projects.Any(p => p.WindowsDir == toko && p.TwoWay) && app.Power == PowerPhase.None, "vmc init langsung mendaftarkan, tanpa menyalakan VM");
+                m = await Ask(pipe, Path.Combine(toko, "api"), 1, "exec", ["ping"]);
+                Ok(m is { Type: "done", Code: 0 } && app.Power == PowerPhase.None, "vmc ping di proyek terdaftar berhasil, tanpa menyalakan VM");
+                var was = c.Projects.Single(p => p.WindowsDir == toko);
+                was.VmDir = "/home/dev/toko-lama";
+                c.Remove(was);
+                m = await Ask(pipe, toko, 1, "exec", ["init"]);
+                Ok(m is { Type: "done", Code: 0 } && c.Projects.Single(p => p.WindowsDir == toko).VmDir == "/home/dev/toko-lama", "vmc init setelah dilepas: kembali ke folder VM lamanya");
+                c.Projects.RemoveAll(p => p.WindowsDir == toko);
+                c.Save();
+                m = await Ask(pipe, Path.Combine(root, "lama"), 1, "exec", ["init"]);
+                Ok(m is { Type: "done", Code: 0 } && c.Projects.Count == 1, "vmc init di proyek terdaftar tidak mengubah apa pun");
+                m = await Ask(pipe, Path.Combine(root, "lama"), 1, "exec", ["install"]);
+                Ok(m.Type == "fail" && m.Text.Contains("vmc install php node"), "vmc install tanpa nama: dijelaskan: " + m.Text);
+                m = await Ask(pipe, Path.Combine(root, "lama"), 1, "exec", ["install", "php;reboot"]);
+                Ok(m.Type == "fail" && m.Text.Contains("not a valid package name"), "nama paket berbahaya ditolak: " + m.Text);
+                m = await Ask(pipe, Path.Combine(root, "lama"), 1, "exec", ["ls"]);
+                Ok(m.Type == "fail" && m.Text.StartsWith("The VM is off") && app.Power == PowerPhase.None, "vmc saat VM mati: ditolak, VM tidak dinyalakan: " + m.Text);
+                m = await Ask(pipe, Path.Combine(root, "lama"), 1, "exec", ["langs"]);
+                Ok(m.Type == "fail" && m.Text.Contains("languages cannot be checked") && app.Power == PowerPhase.None, "vmc langs saat VM mati: VM tidak dinyalakan: " + m.Text);
+                m = await Ask(pipe, Path.Combine(root, "lama"), 1, "exec", ["git", "status"]);
+                Ok(m.Type == "fail" && m.Text.Contains("Use git in Windows"), "vmc git diarahkan ke git di Windows: " + m.Text);
+                m = await Ask(pipe, Path.Combine(root, "lama"), 1, "exec", ["-x"]);
+                Ok(m.Type == "fail" && m.Text.Contains("-x"), "opsi vmc yang salah dijelaskan: " + m.Text);
                 app.Power = PowerPhase.Stopping;
                 m = await Ask(pipe, toko, 1, "ps");
-                Ok(m.Type == "fail" && m.Text.Contains("VM sedang dimatikan"), "VM yang sedang dimatikan: " + m.Text);
+                Ok(m.Type == "fail" && m.Text.Contains("The VM is turning off"), "VM yang sedang dimatikan: " + m.Text);
                 app.Power = PowerPhase.None;
 
                 var both = await Task.WhenAll(Ask(pipe, Path.Combine(root, "kosong"), 1, "build", "."), Ask(pipe, Path.Combine(root, "kosong"), 1, "compose", "ps"));

@@ -56,8 +56,37 @@ static partial class Tests
         }
     }
 
+    static void NestedPackages()
+    {
+        using var x = new Pair(null);
+        ProjectConfig.NewInVm(x.P);
+        x.Reopen();
+        x.Vm.Put("toko/composer.json", "{}");
+        x.Vm.Put("toko/vendor/x/a.php", "a");
+        x.Vm.Put("toko/resources/views/vendor/mail.php", "tampilan");
+        x.Vm.Put("jasa/pom.xml", "");
+        x.Vm.Put("jasa/target/a.class", "k");
+        x.Go();
+        Ok(x.Read("toko/composer.json") == "{}" && x.Read("toko/vendor/x/a.php") == null && x.Read("jasa/target/a.class") == null, "vendor dan target di subfolder tidak disalin ke Windows");
+        Ok(x.Read("toko/resources/views/vendor/mail.php") == "tampilan", "folder vendor yang bukan paket Composer tetap disalin");
+        x.Vm.Put("toko/vendor/x/b.php", "b");
+        x.Write("toko/vendor/c.php", "c");
+        x.Sync.VmChanged(["toko/vendor/x/b.php"]);
+        x.Go();
+        Ok(x.Read("toko/vendor/x/b.php") == null && x.Vm.Get("toko/vendor/c.php") == null && x.Read("toko/vendor/c.php") == "c", "paketnya tetap tidak disentuh di kedua arah");
+
+        // composer.json muncul belakangan: file vendor yang sudah tersalin tidak dianggap dihapus.
+        x.Write("lama/vendor/a.php", "a");
+        x.Go();
+        Ok(x.Vm.Get("lama/vendor/a.php") == "a", "tanpa composer.json: folder vendor adalah folder biasa");
+        x.Vm.Put("lama/composer.json", "{}");
+        var r = x.Go();
+        Ok(x.Read("lama/vendor/a.php") == "a" && x.Vm.Get("lama/vendor/a.php") == "a" && r.Recovered.Count == 0 && x.Kept().Count == 0, "composer.json yang muncul belakangan tidak menghapus apa pun");
+    }
+
     static void TwoWaySync()
     {
+        NestedPackages();
         using (var x = new Pair())
         {
             x.Write("a.txt", "a");

@@ -47,6 +47,9 @@ public partial class ProjectSync : IDisposable
     public readonly ProjectConfig P;
     readonly Action<string> log;
     readonly List<string> exclude, firstOnly;
+    readonly List<PackageRule> rules;
+    /// <summary>Folder paket yang pernah terlihat di salah satu sisi. Tidak pernah dikeluarkan lagi, supaya isinya tidak tiba-tiba dianggap dihapus.</summary>
+    readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> packages = new(StringComparer.Ordinal);
     readonly SemaphoreSlim gate = new SemaphoreSlim(1, 1);
     readonly Dictionary<string, DateTime> pending = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
     FileSystemWatcher watcher;
@@ -78,6 +81,7 @@ public partial class ProjectSync : IDisposable
         this.log = log;
         exclude = ProjectConfig.Split(p.Exclude);
         firstOnly = ProjectConfig.Split(p.FirstCopyOnly);
+        rules = exclude.Select(PackageRule.Of).Where(r => r != null).ToList();
         store = new RecoveryStore(client.DataDir);
         if (vm == null)
             StartWatcher = (prune, changed, ready) => new VmWatcher(client, p.VmDir, prune, changed, ready);
@@ -105,6 +109,32 @@ public partial class ProjectSync : IDisposable
         return false;
     }
 
+    /// <summary>Folder paket yang memuat path ini, atau path itu sendiri. Yang baru terlihat di Windows ikut dicatat.</summary>
+    bool InPackages(string rel)
+    {
+        if (rules.Count == 0)
+            return false;
+        for (int end = rel.IndexOf('/'); ; end = rel.IndexOf('/', end + 1))
+        {
+            var folder = end < 0 ? rel : rel.Substring(0, end);
+            if (packages.ContainsKey(folder))
+                return true;
+            if (IsPackage(Src, folder, rules))
+            {
+                packages[folder] = true;
+                return true;
+            }
+            if (end < 0)
+                return false;
+        }
+    }
+
+    static bool IsPackage(string root, string rel, List<PackageRule> rules)
+    {
+        var name = rel.Substring(rel.LastIndexOf('/') + 1);
+        return rules.Any(r => r.Name == name && File.Exists(Path.Combine(root, Parent(rel).Replace('/', '\\'), r.File)));
+    }
+
     static double Unix(DateTime utc) => (utc - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalSeconds;
 
     void ListDir(string relDir, List<string> skip, Dictionary<string, FileEntry> into, HashSet<string> folders = null)
@@ -116,6 +146,8 @@ public partial class ProjectSync : IDisposable
             if ((e.Attributes & FileAttributes.ReparsePoint) != 0 || VmReader.IsTemp(e.Name) || Matches(rel, skip))
                 continue;
             var f = e as FileInfo;
+            if (f == null && InPackages(rel))
+                continue;
             if (f == null && git != null && git.SkipsFolder(rel))
                 continue;
             if (f != null)
@@ -353,7 +385,7 @@ public partial class ProjectSync : IDisposable
         return i < 0 ? "" : rel.Substring(0, i);
     }
 
-    bool Skipped(string file, List<string> patterns) => Matches(file, patterns) || git != null && git.SkipsFolder(Parent(file));
+    bool Skipped(string file, List<string> patterns) => Matches(file, patterns) || InPackages(file) || git != null && git.SkipsFolder(Parent(file));
 
     /// <summary>Hanya file yang benar-benar sudah tidak ada di Windows. Folder yang menjadi kosong ikut dihapus.</summary>
     async Task<int> Delete(List<string> files, Dictionary<string, FileEntry> local)
@@ -491,7 +523,7 @@ public partial class ProjectSync : IDisposable
         if (full.Length <= Src.Length + 1)
             return;
         var rel = full.Substring(Src.Length + 1).Replace('\\', '/');
-        if (Matches(rel, exclude) || Matches(rel, firstOnly))
+        if (Matches(rel, exclude) || Matches(rel, firstOnly) || InPackages(rel))
             return;
         var g = git;
         if (g != null && g.SkipsFolder(Parent(rel)))
@@ -612,6 +644,7 @@ public partial class ProjectSync : IDisposable
     public void Dispose()
     {
         disposed = true;
+        packingStop.Cancel();
         vmWatcher?.Dispose();
         if (watcher != null)
         {

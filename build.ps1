@@ -27,15 +27,18 @@ if ($Format) {
     exit $LASTEXITCODE
 }
 
+$project = [xml](Get-Content "$PSScriptRoot\src\VmControl.csproj")
+$version = if ($PackVersion) { $PackVersion } else { $project.SelectSingleNode('//Version').InnerText }
+
 # docker.exe disertakan di dalam VMControl.exe, jadi harus dibangun lebih dulu.
-& $dotnet publish "$PSScriptRoot\cli\DockerCli.csproj" -c Release -v quiet -o "$PSScriptRoot\artifacts\cli"
+& $dotnet publish "$PSScriptRoot\cli\DockerCli.csproj" -c Release -v quiet "-p:Version=$version" -o "$PSScriptRoot\artifacts\cli"
 if ($LASTEXITCODE) { exit 1 }
 
 if ($Test -or $TestVm -or $TestUi -or $TestLinks -or $TestPower) {
     & $dotnet build "$PSScriptRoot\tests\Tests.csproj" -c Release -v quiet
     if ($LASTEXITCODE) { exit 1 }
     $exe = "$PSScriptRoot\artifacts\bin\Tests\release\Tests.exe"
-    $parts = @(''); if ($TestVm) { $parts += 'compose', 'cancel', 'log', 'sync', 'basic', 'conn', 'cli' }
+    $parts = @(''); if ($TestVm) { $parts += 'compose', 'cancel', 'log', 'sync', 'basic', 'conn', 'cli', 'port', 'jaga', 'vmc' }
     $active = @()
     $run = foreach ($p in $parts) {
         # VM hanya punya 2 CPU emulasi. Lebih dari tiga bagian sekaligus membuat perintah SSH habis waktu.
@@ -60,8 +63,6 @@ if ($Pack) {
     if ($PackId -eq 'VMControl') { throw 'PackId tidak boleh VMControl: setelan pengguna bisa ikut terhapus.' }
     $out = "$PSScriptRoot\artifacts\paket"
     if (Test-Path $out) { Remove-Item -Recurse -Force $out }
-    $project = [xml](Get-Content "$PSScriptRoot\src\VmControl.csproj")
-    $version = if ($PackVersion) { $PackVersion } else { $project.SelectSingleNode('//Version').InnerText }
     $releases = if ($PackReleases) { $PackReleases } else { $project.SelectSingleNode('//ReleasesUrl').InnerText }
     if (-not $releases) { Write-Warning 'ReleasesUrl di src\VmControl.csproj masih kosong, jadi tombol halaman rilis tidak tampil.' }
     & $dotnet publish "$PSScriptRoot\src\VmControl.csproj" -c Release -r win-x64 --self-contained -v quiet "-p:Version=$version" "-p:ReleasesUrl=$releases" -o "$out\app"

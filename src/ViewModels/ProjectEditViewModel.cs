@@ -33,8 +33,11 @@ public partial class ProjectEditViewModel : ObservableObject
         UseGitIgnore = p.UseGitIgnore;
         AutoSync = p.AutoSync;
         TwoWay = p.TwoWay;
+        CopyPackages = p.CopyPackages;
         AutoStart = p.AutoStart;
         FixedPorts = p.FixedPorts;
+        SkipMigrate = p.SkipMigrate;
+        SkipInstall = p.SkipInstall;
         if (start != null)
             (givenName, givenVmDir) = (Name, VmDir);
     }
@@ -51,8 +54,11 @@ public partial class ProjectEditViewModel : ObservableObject
     [ObservableProperty] public partial bool UseGitIgnore { get; set; }
     [ObservableProperty] public partial bool AutoSync { get; set; }
     [ObservableProperty] public partial bool TwoWay { get; set; }
+    [ObservableProperty] public partial bool CopyPackages { get; set; }
     [ObservableProperty] public partial bool AutoStart { get; set; }
     [ObservableProperty] public partial bool FixedPorts { get; set; }
+    [ObservableProperty] public partial bool SkipMigrate { get; set; }
+    [ObservableProperty] public partial bool SkipInstall { get; set; }
     [ObservableProperty] public partial string Error { get; set; }
     /// <summary>Pengaturan lain terbuka.</summary>
     [ObservableProperty] public partial bool ShowMore { get; set; }
@@ -95,8 +101,11 @@ public partial class ProjectEditViewModel : ObservableObject
         p.UseGitIgnore = UseGitIgnore;
         p.AutoSync = AutoSync;
         p.TwoWay = TwoWay;
+        p.CopyPackages = CopyPackages;
         p.AutoStart = AutoStart;
         p.FixedPorts = FixedPorts;
+        p.SkipMigrate = SkipMigrate;
+        p.SkipInstall = SkipInstall;
         if (FixedPorts)
         {
             p.PortMap = new();

@@ -32,6 +32,8 @@
     <TextBlock TextWrapping="Wrap" Text="{v:Text PortsLabel}"/>
     <TextBox Text="{Binding Ports, UpdateSourceTrigger=PropertyChanged}" Margin="0,3,0,8"/>
     <CheckBox IsChecked="{Binding FixedPorts}" Content="{v:Text AlwaysOwnPorts}" ToolTip="{v:Text AlwaysOwnPortsTip}" Margin="0,0,0,8"/>
+    <CheckBox IsChecked="{Binding SkipMigrate}" Content="{v:Text SkipMigrate}" ToolTip="{v:Text SkipMigrateTip}" Margin="0,0,0,8"/>
+    <CheckBox IsChecked="{Binding SkipInstall}" Content="{v:Text SkipInstall}" ToolTip="{v:Text SkipInstallTip}" Margin="0,0,0,8"/>
     <TextBlock Text="{v:Text ExcludeLabel}"/>
     <TextBox Text="{Binding Exclude, UpdateSourceTrigger=PropertyChanged}" Margin="0,3,0,8"/>
     <TextBlock Text="{v:Text FirstCopyLabel}"/>
@@ -39,6 +41,7 @@
     <CheckBox IsChecked="{Binding UseGitIgnore}" Content="{v:Text UseGitIgnore}"/>
     <CheckBox IsChecked="{Binding AutoSync}" Content="{v:Text AutoSync}"/>
     <CheckBox IsChecked="{Binding TwoWay}" Content="{v:Text TwoWay}"/>
+    <CheckBox IsChecked="{Binding CopyPackages}" Content="{v:Text CopyPackages}" ToolTip="{v:Text CopyPackagesTip}"/>
     </StackPanel>
     </Expander>
   </StackPanel>

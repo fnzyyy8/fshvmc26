@@ -53,12 +53,20 @@ static partial class Tests
             int moved;
             using (var app = new HeadlessApp(config))
             {
+                Register(app, dirs);
                 var both = await Task.WhenAll(dirs.Select(d => RunDocker(config, d, "compose", "up", "-d")));
                 Ok(both.All(r => r.Code == 0), "dua proyek dengan port yang sama dijalankan bersamaan: " + string.Join(" | ", both.Select(r => r.Code + " " + r.Err)));
                 var maps = app.Get(a => a.Config.Projects.ToDictionary(p => p.Name, p => p.VmPort(port)));
-                extra = app.Get(a => a.Config.Projects.Select(p => a.Keeper.FileFor(p, CliPlan.SetOf(p))).Where(f => f != null).Select(f => f.Path).ToArray());
-                Ok(maps.Values.Order().SequenceEqual([port, port + 1]) && extra.Length == 1, "satu proyek dialihkan ke port berikutnya: " + string.Join(" ", maps));
+                extra = app.Get(a => a.Config.Projects.Select(p => a.Keeper.FileFor(p, CliPlan.SetOf(p), true)).Where(f => f != null).Select(f => f.Path).ToArray());
+                int shifted = app.Get(a => a.Config.Projects.Count(p => a.Keeper.FileFor(p, CliPlan.SetOf(p)) != null));
+                Ok(maps.Values.Order().SequenceEqual([port, port + 1]) && extra.Length == 2 && shifted == 1, "satu proyek dialihkan ke port berikutnya: " + string.Join(" ", maps));
                 Ok(await page(maps[toko]) == toko && await page(maps[gudang]) == gudang, "keduanya terbuka di alamatnya masing-masing");
+                using (var windows = new FakeServer(FakeServer.Says("HTTP/1.1 200 OK\r\nContent-Length: 7\r\nConnection: close\r\n\r\nWindows")))
+                    foreach (var d in dirs)
+                    {
+                        var got = await RunDocker(config, d, "compose", "exec", "-T", "web", "wget", "-T", "10", "-qO-", "http://host.docker.internal:" + windows.Port + "/");
+                        Ok(got.Code == 0 && got.Out.Contains("Windows"), "container memanggil program di Windows lewat host.docker.internal: " + got.Out + got.Err);
+                    }
                 // Yang dialihkan bisa yang mana saja, karena keduanya dijalankan bersamaan.
                 if (maps[gudang] == port)
                 {
@@ -67,8 +75,8 @@ static partial class Tests
                     before.Reverse();
                 }
                 moved = port + 1;
-                var r = both.Single(x => x.Err.Contains("dipakai"));
-                Ok(r.Err.Contains("Port " + port + " dipakai " + toko + ". " + gudang + " memakai " + moved + "."), "terminal menyebut port barunya: " + r.Err.Replace("\n", " "));
+                var r = both.Single(x => x.Err.Contains("is used by"));
+                Ok(r.Err.Contains("Port " + port + " is used by " + toko + ". " + gudang + " uses " + moved + " instead."), "terminal menyebut port barunya: " + r.Err.Replace("\n", " "));
 
                 var first = await id(gudang);
                 foreach (var command in new[] { "ps -q", "logs", "up -d", "restart" })
@@ -87,7 +95,7 @@ static partial class Tests
                 xampp.Start();
                 r = await RunDocker(config, dirs[0], "compose", "up", "-d");
                 int local = app.Get(a => a.LocalPort(port));
-                Ok(r.Code == 0 && local > port && r.Err.Contains("dipakai Tests") && await page(local) == toko && await id(toko) == same, "program Windows memakai port itu: dibuka di " + local + " tanpa membuat ulang container: " + r.Err.Split('\n').Last());
+                Ok(r.Code == 0 && local > port && r.Err.Contains("is used by Tests") && await page(local) == toko && await id(toko) == same, "program Windows memakai port itu: dibuka di " + local + " tanpa membuat ulang container: " + r.Err.Split('\n').Last());
                 xampp.Stop();
             }
             // Aplikasi dibuka lagi.

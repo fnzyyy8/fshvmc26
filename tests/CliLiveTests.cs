@@ -44,8 +44,12 @@ static partial class Tests
 
         public T Get<T>(Func<AppState, T> read) => ui.Invoke(() => read(App));
 
+        bool closed;
         public void Dispose()
         {
+            if (closed)
+                return;
+            closed = true;
             ui.Invoke(() =>
             {
                 host.Dispose();
@@ -54,6 +58,15 @@ static partial class Tests
             ui.InvokeShutdown();
         }
     }
+
+    /// <summary>Mendaftarkan folder seperti lewat halaman Proyek.</summary>
+    static void Register(HeadlessApp app, params string[] dirs) => app.Get(a =>
+    {
+        foreach (var d in dirs)
+            a.Config.Projects.Add(ProjectFinder.Find(a.Config, d).Project);
+        a.Config.Save();
+        return 0;
+    });
 
     static async Task<(int Code, string Out, string Err)> RunDocker(string config, string cwd, params string[] args)
     {
@@ -76,9 +89,10 @@ static partial class Tests
     /// <summary>File buatan container dan hasil docker cp/save/export sudah ada di Windows saat perintahnya selesai.</summary>
     static async Task CliFiles(SshClient ssh, string config, HeadlessApp app, string a, string b, string image)
     {
+        var p = app.Get(x => x.Config.Projects.Single(q => q.WindowsDir == a));
+        app.Get(x => p.TwoWay = false);
         var r = await RunDocker(config, a, "compose", "cp", "uji:/app/isi.txt", "hasil.txt");
         Ok(r.Code != 0 && !File.Exists(Path.Combine(a, "hasil.txt")), "cp ke Windows ditolak selama perubahan VM tidak diambil: " + r.Err);
-        var p = app.Get(x => x.Config.Projects.Single(q => q.WindowsDir == a));
         app.Get(x => p.TwoWay = true);
         try
         {
@@ -139,10 +153,12 @@ static partial class Tests
             using (var app = new HeadlessApp(config))
             {
                 var r = await RunDocker(config, api, "compose", "up", "-d");
+                Ok(r.Code == 1 && r.Err.Contains("is not registered") && app.Get(x => x.Config.Projects.Count) == 0, "folder yang belum terdaftar ditolak: " + r.Err);
+                Register(app, a, b);
+                r = await RunDocker(config, api, "compose", "up", "-d");
                 var t2 = Stopwatch.StartNew();
                 Ok(r.Code == 0, "docker compose up -d dari subfolder: " + r.Code + " " + r.Err);
-                var p = app.Get(x => x.Config.Projects.SingleOrDefault());
-                Ok(p?.WindowsDir == a && AppConfig.Load(config).Projects.Count == 1, "proyek terdaftar otomatis: " + p?.WindowsDir);
+                var p = app.Get(x => x.Config.Projects.SingleOrDefault(q => q.WindowsDir == a));
                 Ok(p != null && await Eventually(() => app.Get(x => x.ContainersOf(p)).Any(c => c.Running)), "container dikenali sebagai milik proyek");
 
                 Ok(r.Err.Contains("[VM Control]") && r.Err.Contains("localhost:" + app.Get(x => x.LocalPort(port))) && r.Out == "", "up -d menampilkan alamat di stderr: " + r.Err.Split('\n').Last());
@@ -159,7 +175,7 @@ static partial class Tests
                 var busy = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, port);
                 busy.Start();
                 r = await RunDocker(config, a, "compose", "up", "-d");
-                Ok(r.Code == 0 && r.Err.Contains("Port " + port + " dipakai Tests.") && r.Err.Contains("localhost:" + (port + 1)), "port yang dipakai program Windows dialihkan: " + r.Err.Split('\n').Last());
+                Ok(r.Code == 0 && r.Err.Contains("Port " + port + " is used by Tests.") && r.Err.Contains("localhost:" + (port + 1)), "port yang dipakai program Windows dialihkan: " + r.Err.Split('\n').Last());
                 busy.Stop();
 
                 File.WriteAllText(Path.Combine(a, "isi.txt"), "dua");
@@ -202,7 +218,7 @@ static partial class Tests
                     r = await RunDocker(config, d, "compose", "down", "-v");
                     Ok(r.Code == 0, "docker compose down: " + r.Code + " " + r.Err);
                 }
-                Ok(app.Dialogs.Notified.Count == 0, "down dari terminal tidak memunculkan peringatan");
+                Ok(app.Dialogs.Notified.Count == 0, "down dari terminal tidak memunculkan peringatan" + string.Concat(app.Dialogs.Notified.Select(n => "\n        " + n)));
             }
 
             string[] pids = null;

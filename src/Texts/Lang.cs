@@ -49,9 +49,28 @@ public static class Lang
         var p = current;
         if (!p.Keys.Contains(key))
             throw new KeyNotFoundException("Teks tidak ada: " + key);
+        var text = Fill(p, key, args);
+        if (p.Language != Language.English && text.Length > 0)
+            origins.AddOrUpdate(text, new Origin(key, args));
+        return text;
+    }
+
+    static string Fill(Pack p, string key, object[] args)
+    {
         string text = p.Texts[key];
         return args == null ? text : string.Format(p.Filler, text, args);
     }
+
+    sealed record Origin(string Key, object[] Args);
+    /// <summary>Asal tiap kalimat, selama kalimatnya masih dipakai.</summary>
+    static readonly ConditionalWeakTable<string, Origin> origins = new();
+
+    /// <summary>
+    /// Kalimat dari Text dalam bahasa Inggris, untuk terminal. Bahasa aplikasinya tidak berubah.
+    /// Dikenali dari objeknya, jadi kalimat yang sudah digabung atau dipotong dikembalikan apa adanya.
+    /// </summary>
+    public static string English(string text) => text != null && origins.TryGetValue(text, out var o)
+        ? Fill(packs[(int)Language.English], o.Key, o.Args?.Select(a => a is string s ? English(s) : a).ToArray()) : text;
 
     static Pack[] Load()
     {

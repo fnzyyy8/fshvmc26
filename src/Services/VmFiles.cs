@@ -19,6 +19,22 @@ public class VmListing
     public Dictionary<string, FileEntry> Files = new Dictionary<string, FileEntry>(StringComparer.Ordinal);
     /// <summary>Tautan simbolik. Tidak disinkronkan.</summary>
     public List<string> Links = new List<string>();
+    /// <summary>Folder paket yang dilewati karena pola "nama@file".</summary>
+    public List<string> Packages = new List<string>();
+}
+
+/// <summary>Folder paket proyek di VM: di folder proyek, di volume Docker, atau di dalam image.</summary>
+public class PackageListing
+{
+    /// <summary>Tanda isi seluruhnya. Berubah jika ada file yang berubah.</summary>
+    public string Key = "";
+    /// <summary>Isinya masih sama dengan Key yang ditanyakan, jadi daftarnya tidak dikirim.</summary>
+    public bool Same;
+    /// <summary>Folder paket yang tidak kosong, misalnya "vendor". Semua path relatif terhadap akar proyek.</summary>
+    public HashSet<string> Roots = new HashSet<string>(StringComparer.Ordinal);
+    public Dictionary<string, FileEntry> Files = new Dictionary<string, FileEntry>(StringComparer.Ordinal);
+    /// <summary>Tautan ke folder lain di proyek ini, beserta tujuannya.</summary>
+    public Dictionary<string, string> Links = new Dictionary<string, string>(StringComparer.Ordinal);
 }
 
 public class VmWriteResult
@@ -28,6 +44,17 @@ public class VmWriteResult
     /// <summary>Tidak disentuh, karena di VM sudah berbeda dari yang diperkirakan.</summary>
     public List<string> Changed = new List<string>();
     public Dictionary<string, string> Failed = new Dictionary<string, string>(StringComparer.Ordinal);
+}
+
+/// <summary>Pola "vendor@composer.json": folder vendor di sebelah composer.json. Folder vendor lain, misalnya di resources/views, tidak ikut dilewati.</summary>
+public sealed record PackageRule(string Name, string File)
+{
+    /// <summary>null jika bukan pola seperti itu.</summary>
+    public static PackageRule Of(string pattern)
+    {
+        int at = pattern.IndexOf('@');
+        return at < 1 || at == pattern.Length - 1 || pattern.Contains('/') ? null : new PackageRule(pattern.Substring(0, at), pattern.Substring(at + 1));
+    }
 }
 
 /// <summary>File satu proyek di VM. Dipisah supaya sinkronisasi bisa diuji tanpa VM.</summary>
@@ -40,6 +67,10 @@ public interface IVmFiles
     Task<VmListing> List(IReadOnlyCollection<string> scope, IReadOnlyList<string> prune);
     /// <summary>Folder yang dilewati oleh prune, dengan ukurannya dalam KB.</summary>
     Task<List<(string Folder, long Kb)>> Folders(IReadOnlyList<string> prune);
+    /// <param name="known">Key yang terakhir diterima, atau kosong.</param>
+    Task<PackageListing> Packages(string known);
+    /// <summary>Seperti Pull, untuk file dari Packages.</summary>
+    Task PullPackages(IReadOnlyList<string> files, Func<Stream, Task> read);
     /// <summary>SHA-256. File yang tidak bisa dibaca tidak disertakan.</summary>
     Task<Dictionary<string, string>> Hashes(IReadOnlyList<string> files);
     /// <summary>File yang pasti tidak ada, bukan sekadar tidak bisa dibaca.</summary>
@@ -100,15 +131,21 @@ public class VmFiles : IVmFiles
     }
 
     /// <summary>Bagian find yang melewati folder tertentu, diakhiri "-o" jika ada.</summary>
-    public static string PruneExpression(IReadOnlyList<string> prune) => prune.Count == 0 ? "" : "\\( " +
-        string.Join(" -o ", prune.Select(x => x.StartsWith("/") ? "-path " + Shell.Quote("." + x.TrimEnd('/')) : "-name " + Shell.Quote(x.TrimEnd('/')))) + " \\) -prune -o ";
+    /// <param name="tell">Folder dari pola "nama@file" juga ditulis, dengan jenis "p".</param>
+    public static string PruneExpression(IReadOnlyList<string> prune, bool tell = false)
+    {
+        Func<IEnumerable<string>, string, string> group = (tests, then) => tests.Any() ? "\\( " + string.Join(" -o ", tests) + " \\) " + then + "-prune -o " : "";
+        var beside = prune.Select(PackageRule.Of).Where(r => r != null).Select(r => "-type d -name " + Shell.Quote(r.Name) + " -execdir test -f " + Shell.Quote(r.File) + " \\;");
+        var plain = prune.Where(x => PackageRule.Of(x) == null).Select(x => x.StartsWith("/") ? "-path " + Shell.Quote("." + x.TrimEnd('/')) : "-name " + Shell.Quote(x.TrimEnd('/')));
+        return tell ? group(beside, "-printf 'p\\t0\\t0\\t%p\\0' ") + group(plain, "") : group(beside.Concat(plain), "");
+    }
 
     public async Task<VmListing> List(IReadOnlyCollection<string> scope, IReadOnlyList<string> prune)
     {
         var from = scope == null ? "." : Quoted(scope.Select(s => "./" + s));
         var o = await Run("cd " + Shell.Quote(p.VmDir) + " 2>/dev/null || { echo @@NODIR; exit 0; }\n" +
             "printf '%s\\t%s\\0' \"$(stat -c '%i:%W' .)\" \"$(cat " + Shell.Quote(TokenFile) + " 2>/dev/null)\"\n" +
-            "find " + from + " " + PruneExpression(prune) + "\\( -type f -o -type l \\) -printf '%y\\t%s\\t%T@\\t%p\\0' 2>/dev/null\n" +
+            "find " + from + " " + PruneExpression(prune, true) + "\\( -type f -o -type l \\) -printf '%y\\t%s\\t%T@\\t%p\\0' 2>/dev/null\n" +
             "printf '@@END\\0'", 180, T.ReadFolderFailed);
         var list = new VmListing();
         if (o.StartsWith("@@NODIR"))
@@ -126,6 +163,8 @@ public class VmFiles : IVmFiles
             var name = f[3].Substring(2);
             if (f[0] == "l")
                 list.Links.Add(name);
+            else if (f[0] == "p")
+                list.Packages.Add(name);
             else
                 list.Files[name] = new FileEntry { Size = long.Parse(f[1], CultureInfo.InvariantCulture), Mtime = double.Parse(f[2], CultureInfo.InvariantCulture) };
         }
@@ -143,6 +182,32 @@ public class VmFiles : IVmFiles
             found.Add((row[1].Substring(2), long.Parse(row[0], CultureInfo.InvariantCulture)));
         return found;
     }
+
+    static readonly Lazy<string> PackageScript = new(() =>
+    {
+        using var r = new StreamReader(typeof(VmFiles).Assembly.GetManifestResourceStream("paket.py"));
+        return r.ReadToEnd().Replace("\r\n", "\n");
+    });
+
+    string PackageCommand(string mode) => "sudo -n python3 -c " + Shell.Quote(PackageScript.Value) + " " + mode + " " + Shell.Quote(p.VmDir);
+
+    public async Task<PackageListing> Packages(string known)
+    {
+        var rows = (await Run(PackageCommand("daftar") + " " + Shell.Quote(known), 300, T.ReadDependenciesFailed)).Split('\0');
+        if (rows.Length < 3 || rows[^2] != "@@END")
+            throw new Exception(T.ListCut);
+        var list = new PackageListing { Key = rows[0], Same = rows[1] == "SAMA" };
+        foreach (var f in rows.Skip(1).Take(rows.Length - 3).Select(r => r.Split('\t')).Where(f => f.Length == 5)) // nama yang berisi tab tidak didukung Windows
+            if (f[0] == "d")
+                list.Roots.Add(f[3]);
+            else if (f[0] == "l")
+                list.Links[f[3]] = f[4];
+            else
+                list.Files[f[3]] = new FileEntry { Size = long.Parse(f[1], CultureInfo.InvariantCulture), Mtime = double.Parse(f[2], CultureInfo.InvariantCulture) };
+        return list;
+    }
+
+    public Task PullPackages(IReadOnlyList<string> files, Func<Stream, Task> read) => Pull(PackageCommand("ambil"), string.Concat(files.Select(f => f + "\0")), read);
 
     public async Task<Dictionary<string, string>> Hashes(IReadOnlyList<string> files)
     {
@@ -299,14 +364,17 @@ public class VmFiles : IVmFiles
 
     // ---------- membaca dari VM ----------
 
-    public async Task Pull(IReadOnlyList<string> files, Func<Stream, Task> read)
+    public Task Pull(IReadOnlyList<string> files, Func<Stream, Task> read) => Pull(
+        "cd " + Shell.Quote(p.VmDir) + " && tar --format=posix --hard-dereference --no-recursion --ignore-failed-read -cf - --null -T -", string.Concat(files.Select(f => "./" + f + "\0")), read);
+
+    async Task Pull(string script, string names, Func<Stream, Task> read)
     {
-        var list = Encoding.UTF8.GetBytes(string.Concat(files.Select(f => "./" + f + "\0")));
+        var list = Encoding.UTF8.GetBytes(names);
         for (int attempt = 1; ; attempt++)
         {
             bool started = false;
             Exception broken = null;
-            var end = await Pipe("cd " + Shell.Quote(p.VmDir) + " && tar --format=posix --hard-dereference --no-recursion --ignore-failed-read -cf - --null -T -", input => input.Write(list), async o =>
+            var end = await Pipe(script, input => input.Write(list), async o =>
             {
                 var first = new byte[512];
                 int n = await o.ReadAtLeastAsync(first, 512, false);

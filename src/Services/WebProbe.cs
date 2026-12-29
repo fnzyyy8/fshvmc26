@@ -35,10 +35,12 @@ public class WebProbe
     }
 
     /// <param name="open">Port VM yang sudah bisa dibuka, dan port Windows-nya.</param>
+    /// <param name="apps">Port aplikasi yang berjalan langsung di VM, dan folder kerjanya.</param>
     /// <returns>true jika ada yang berubah.</returns>
-    public async Task<bool> Update(IEnumerable<ContainerInfo> containers, IReadOnlyDictionary<int, int> open)
+    public async Task<bool> Update(IEnumerable<ContainerInfo> containers, IReadOnlyDictionary<int, int> open, IEnumerable<(PublishedPort Port, string Dir)> apps = null)
     {
         var all = containers.Where(c => c.Running).SelectMany(c => DockerPorts.Parse(c.Ports).Select(p => (p.Port, p.Inner, c.Young, Owner: c.Name + " " + c.Image + " " + p.Inner)))
+            .Concat((apps ?? []).Select(a => (a.Port.Port, Inner: a.Port.Port, Young: true, Owner: a.Dir)))
             .GroupBy(x => x.Port).Select(g => g.First()).ToList();
         bool changed = false;
         lock (known)

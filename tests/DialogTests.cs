@@ -66,7 +66,7 @@ static partial class Tests
         await check("Perbarui Ubuntu", () => main.System.UpgradeCommand.ExecuteAsync(null), "Perbarui | Batal");
         await check("Bersihkan Docker", () => main.System.PruneCommand.ExecuteAsync(null), "Hapus | Batal", "tidak disentuh");
         using (app.BeginCommand(false))
-            await check("Keluar saat ada perintah terminal", () => run(() => main.Quit()), "Keluar | Batal", "1 perintah docker", "localhost");
+            await check("Keluar saat ada perintah terminal", () => run(() => main.Quit()), "Keluar | Batal", "1 perintah dari terminal", "localhost");
         ui.Asked.Clear();
         ui.Buttons.Clear();
         bool quit = true;

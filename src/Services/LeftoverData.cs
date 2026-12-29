@@ -24,7 +24,7 @@ public class LeftoverData
         {
             var q = new QemuService(config, null);
             string vm = Path.GetDirectoryName(q.Disk), key = Path.Combine(vm, "id_ed25519");
-            items.AddRange(new[] { q.Disk, q.SetupMarker, q.SeedIso, q.ConsoleLog, key, key + ".pub" });
+            items.AddRange(new[] { q.Disk, q.SetupMarker, q.SeedIso, q.ConsoleLog, q.EmulationMarker, key, key + ".pub" });
             if (File.Exists(q.QemuExe))
                 items.Add(Path.GetDirectoryName(q.QemuExe));
             folders = new[] { config.DataDir, vm, config.QemuDir };

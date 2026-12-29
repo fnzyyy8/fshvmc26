@@ -32,6 +32,9 @@
     <PackageReference Include="Velopack" Version="1.2.161" />
     <PackageReference Include="WPF-UI" Version="4.3.0" />
     <EmbeddedResource Include="..\assets\app.ico" LogicalName="app.ico" />
+    <EmbeddedResource Include="..\assets\mulai.php" LogicalName="mulai.php" />
+    <EmbeddedResource Include="..\assets\mulai.cjs" LogicalName="mulai.cjs" />
+    <EmbeddedResource Include="..\assets\paket.py" LogicalName="paket.py" />
     <!-- WithCulture: tanpa ini "cli.en.json" dipisah ke file DLL bahasa. -->
     <EmbeddedResource Include="Texts\*.json" LogicalName="texts.%(Filename)%(Extension)" WithCulture="false" />
     <!-- Dibuat lebih dulu oleh build.ps1. -->

@@ -30,7 +30,7 @@ static partial class Tests
             {
                 var o = AppConfig.Load(old);
                 var p = o.Projects.Single();
-                Ok(o.Extras && o.DockerTunnel && !o.StartAtLogin && p.Exclude == ProjectConfig.DefaultExclude && p.FirstCopyOnly == "/storage" && !p.UseGitIgnore && !p.NewVmDir && p.AutoSync, "setelan lama terbaca tanpa perubahan" + (i == 0 ? "" : ", juga setelah disimpan"));
+                Ok(o.Extras && !o.DockerTunnel && !o.StartAtLogin && p.Exclude == ProjectConfig.DefaultExclude && p.FirstCopyOnly == "/storage" && !p.UseGitIgnore && !p.NewVmDir && p.AutoSync, "setelan lama terbaca, dan akses Docker tanpa password tertutup" + (i == 0 ? "" : ", juga setelah disimpan"));
                 o.Save();
             }
 

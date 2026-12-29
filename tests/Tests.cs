@@ -41,10 +41,34 @@ static partial class Tests
             await OnOneThread(Scanning);
             await Setup();
             await ClockSuite();
+            await AccelerationSuite();
+            NewProjectRules();
+            PackageMirror();
+            await DiskSuite();
             FreshSuite();
             await MessageSuite();
             await ReportSuite();
             await ReleaseSuite();
+        }
+        else if (a[0] == "skrip-alat")
+        {
+            Console.WriteLine(ToolInstaller.Script(a.Skip(1)));
+            return 0;
+        }
+        else if (a[0] == "terminal")
+        {
+            PickService();
+            OffContainer();
+            OwnComputer();
+            await Cli();
+            await SettingsSuite();
+            Languages();
+        }
+        else if (a[0] == "paket")
+        {
+            NewProjectRules();
+            PackageMirror();
+            await DiskSuite();
         }
         else if (a[0] == "kosong")
             FreshSuite();
@@ -54,6 +78,8 @@ static partial class Tests
             await ReleaseSuite();
         else if (a[0] == "laporan")
             await ReportSuite();
+        else if (a[0] == "mesin")
+            await AccelerationSuite();
         else if (a[0] == "jam")
             await ClockSuite();
         else if (a[0] == "kerangka")
@@ -82,6 +108,12 @@ static partial class Tests
         else if (a[0] == "jam-vm")
         {
             await NewVm(a[1], a[2], ClockLive);
+            if (fail == 0)
+                Directory.Delete(a[1], true);
+        }
+        else if (a[0] == "disk-vm")
+        {
+            await NewVm(a[1], a[2], GrowLive(a[1]));
             if (fail == 0)
                 Directory.Delete(a[1], true);
         }
@@ -116,7 +148,12 @@ static partial class Tests
         PortConflicts();
         PortPicking();
         PortShift();
+        PickService();
+        OffContainer();
+        OwnComputer();
         ComposePortFiles();
+        MigrateFiles();
+        HostNames();
         PortSetting();
         ComposeLooks();
         Ok(ProjectConfig.IsSafeVmDir("/home/dev/toko-1/api", "dev"), "folder diterima");
@@ -245,7 +282,7 @@ static partial class Tests
                         cfg.Cpus = int.Parse(Regex.Match(cl, @"-smp (\d+)").Groups[1].Value);
                         cfg.MemoryMb = int.Parse(Regex.Match(cl, @"-m (\d+)").Groups[1].Value);
                         var old = ",hostfwd=tcp:127.0.0.1:8000-:8000,hostfwd=tcp:127.0.0.1:5173-:5173,hostfwd=tcp:127.0.0.1:8080-:8080";
-                        Ok(cl.Replace(old, "").EndsWith(qemu.QemuArgs()), "argumen QEMU sama dengan VM yang berjalan, tanpa penerus port web");
+                        Ok(cl.Replace(old, "").EndsWith(qemu.QemuArgs(cl.Contains("-accel whpx"))), "argumen QEMU sama dengan VM yang berjalan, tanpa penerus port web");
                     }
                 var logs = new List<string>();
                 await qemu.Start(logs.Add);
@@ -355,6 +392,21 @@ static partial class Tests
                 return;
             }
 
+            if (part == "vmc")
+            {
+                await VmcLive(ssh, root, name);
+                return;
+            }
+            if (part == "jaga")
+            {
+                await StartGuardLive(ssh, root, name);
+                return;
+            }
+            if (part == "paket-vm")
+            {
+                await PackageLive(ssh, root, name);
+                return;
+            }
             if (part == "port")
             {
                 await SharedPortLive(ssh, root, name);
@@ -424,7 +476,7 @@ static partial class Tests
                     Directory.Delete(root, true);
                     break;
                 }
-                catch (IOException) { if (i == 10) throw; Thread.Sleep(300); } // pemindai Windows bisa masih memegang file
+                catch (Exception e) when (i < 10 && (e is IOException || e is UnauthorizedAccessException)) { Thread.Sleep(300); } // pemindai Windows bisa masih memegang file, dan .NET menolak junction pada percobaan pertama
         }
     }
 }

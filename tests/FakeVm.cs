@@ -34,15 +34,29 @@ class FakeVm : IVmFiles
 
     static bool Skips(string path, IReadOnlyList<string> prune) => ProjectSync.Matches(path, prune.ToList());
 
+    /// <summary>Folder paket yang memuat path ini, atau null.</summary>
+    string Package(string path, IReadOnlyList<string> prune)
+    {
+        var part = path.Split('/');
+        for (int i = 0; i < part.Length - 1; i++)
+        {
+            var parent = string.Concat(part.Take(i).Select(x => x + "/"));
+            if (prune.Select(PackageRule.Of).Any(r => r != null && r.Name == part[i] && Files.ContainsKey(parent + r.File)))
+                return parent + part[i];
+        }
+        return null;
+    }
+
     public Task<VmListing> List(IReadOnlyCollection<string> scope, IReadOnlyList<string> prune) => Do("list", () =>
     {
         Lists++;
-        Func<string, bool> listed = f => !Hidden.Contains(f) && !Skips(f, prune) && (scope == null || scope.Any(s => f == s || f.StartsWith(s + "/")));
+        Func<string, bool> listed = f => !Hidden.Contains(f) && !Skips(f, prune) && Package(f, prune) == null && (scope == null || scope.Any(s => f == s || f.StartsWith(s + "/")));
         return !Exists ? new VmListing() : new VmListing
         {
             Exists = true,
             Folder = Folder,
             Token = Token,
+            Packages = Files.Keys.Select(f => Package(f, prune)).Where(f => f != null).Distinct().ToList(),
             Links = Links.Where(listed).ToList(),
             Files = Files.Where(f => listed(f.Key)).ToDictionary(f => f.Key, f => new FileEntry { Size = f.Value.Data.Length, Mtime = f.Value.Mtime }, StringComparer.Ordinal)
         };
@@ -51,18 +65,42 @@ class FakeVm : IVmFiles
     public Task<List<(string Folder, long Kb)>> Folders(IReadOnlyList<string> prune) => Do("folders", () =>
         Files.Keys.Concat(Links).Where(f => f.Contains('/')).Select(f => f.Substring(0, f.LastIndexOf('/'))).Where(d => Skips(d, prune)).Select(d => d.Split('/')[0]).Distinct().Select(d => (d, 4L)).ToList());
 
+    /// <summary>Folder paket, misalnya "vendor/x/a.php", dari mana pun asalnya di VM.</summary>
+    public readonly Dictionary<string, (byte[] Data, double Mtime)> Packed = new Dictionary<string, (byte[], double)>(StringComparer.Ordinal);
+    public readonly Dictionary<string, string> PackedLinks = new Dictionary<string, string>(StringComparer.Ordinal);
+    public string[] Roots = ["vendor", "node_modules", ".venv"];
+    public void Pack(string path, string text) => Packed[path] = (Encoding.UTF8.GetBytes(text), Tick());
+
+    public Task<PackageListing> Packages(string known) => Do("paket", () =>
+    {
+        var key = string.Join("|", Packed.Select(f => f.Key + f.Value.Mtime).Concat(PackedLinks.Select(l => l.Key + ">" + l.Value)).Order(StringComparer.Ordinal));
+        if (key == known)
+            return new PackageListing { Key = key, Same = true };
+        return new PackageListing
+        {
+            Key = key,
+            Roots = Roots.Where(r => Packed.Keys.Any(f => f.StartsWith(r + "/"))).ToHashSet(),
+            Files = Packed.ToDictionary(f => f.Key, f => new FileEntry { Size = f.Value.Data.Length, Mtime = f.Value.Mtime }, StringComparer.Ordinal),
+            Links = new Dictionary<string, string>(PackedLinks, StringComparer.Ordinal)
+        };
+    });
+
+    public Task PullPackages(IReadOnlyList<string> files, Func<Stream, Task> read) => Pull(files, Packed, read);
+
     public Task<Dictionary<string, string>> Hashes(IReadOnlyList<string> files) => Do("hash", () =>
         files.Where(f => Files.ContainsKey(f) && !Unreadable.Contains(f)).ToDictionary(f => f, f => Convert.ToHexString(SHA256.HashData(Files[f].Data)).ToLowerInvariant()));
 
     public Task<HashSet<string>> Missing(IReadOnlyList<string> files) => Do("missing", () => files.Where(f => !Files.ContainsKey(f)).ToHashSet());
 
-    public async Task Pull(IReadOnlyList<string> files, Func<Stream, Task> read)
+    public Task Pull(IReadOnlyList<string> files, Func<Stream, Task> read) => Pull(files, Files, read);
+
+    async Task Pull(IReadOnlyList<string> files, Dictionary<string, (byte[] Data, double Mtime)> from, Func<Stream, Task> read)
     {
         Before("pull");
         var m = new MemoryStream();
         using (var w = new System.Formats.Tar.TarWriter(m, TarEntryFormat.Pax, true))
             foreach (var f in files)
-                if (Files.TryGetValue(f, out var x) && !Unreadable.Contains(f))
+                if (from.TryGetValue(f, out var x) && !Unreadable.Contains(f))
                     w.WriteEntry(new PaxTarEntry(TarEntryType.RegularFile, "./" + f) { DataStream = new MemoryStream(x.Data), ModificationTime = DateTimeOffset.UnixEpoch.AddTicks((long)Math.Round(x.Mtime * 1e6) * 10) });
         Before("pull-baca");
         await read(new MemoryStream(m.ToArray()));

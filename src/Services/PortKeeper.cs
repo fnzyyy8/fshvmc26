@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
@@ -16,11 +17,12 @@ namespace VmControl;
 /// <param name="Command">Bagian perintah sebelum "up", misalnya "compose -f x.yml".</param>
 public record ComposeSet(string Dir, IReadOnlyList<string> Files, string Key, IReadOnlyList<string> Command, IReadOnlyDictionary<string, string> Env);
 
-/// <summary>File tambahan yang mengganti port, di luar folder proyek.</summary>
-public record PortFile(string Path, string Text)
+/// <summary>File tambahan yang mengganti port, melewati perintah skrip start, atau menambah alamat laptop ini, di luar folder proyek.</summary>
+/// <param name="Before">Skrip yang menyiapkan file lain yang dipakainya, atau kosong.</param>
+public record PortFile(string Path, string Text, string Before = "")
 {
     /// <summary>Selalu ditulis lagi, karena VM bisa dikembalikan ke snapshot lama.</summary>
-    public string Script => "mkdir -p " + Shell.Quote(Path.Substring(0, Path.LastIndexOf('/'))) + " && printf %s " + Shell.Quote(Text) + " > " + Shell.Quote(Path) + ".$$ && mv -f " +
+    public string Script => (Before.Length > 0 ? Before + " && " : "") + "mkdir -p " + Shell.Quote(Path.Substring(0, Path.LastIndexOf('/'))) + " && printf %s " + Shell.Quote(Text) + " > " + Shell.Quote(Path) + ".$$ && mv -f " +
         Shell.Quote(Path) + ".$$ " + Shell.Quote(Path);
 }
 
@@ -56,21 +58,25 @@ public class PortKeeper
             return;
         var id = string.Join(":", set.Files);
         List<ComposePort> ports = null;
+        List<GuardedService> guarded = null;
+        List<string> hosts = null;
         while (true)
         {
             var p = config.Projects.FirstOrDefault(x => x.Name == project.Name) ?? project; // setelannya bisa disimpan selama menunggu
             var known = p.PortSets.FirstOrDefault(s => s.Files == id);
-            if (ports != null || known != null && known.Key == set.Key && set.Key.Length > 0)
+            if (ports != null || known != null && known.Key == set.Key && set.Key.Length > 0 && known.Hosts != null && known.Guarded != null)
             {
                 var asked = ports != null ? ComposePorts.Asked(ports) : known.Asked;
                 var moved = Choose(p, asked);
                 if (ports != null || Same(moved, known.Moved))
                 {
                     if (ports != null)
-                        Record(p, new PortSet { Files = id, Key = set.Key, Asked = asked, Moved = moved, Override = ComposePorts.Override(ports, moved) });
+                        Record(p, new PortSet { Files = id, Key = set.Key, Asked = asked, Moved = moved, Override = ComposePorts.Override(ports, moved), Guarded = guarded, Hosts = hosts });
                     foreach (var m in moved)
                         if (User(p, m.Key) is string user)
                             info(T.PortMoved(m.Key, user, p.Name, m.Value));
+                    if (p.SkipMigrate && (guarded ?? known.Guarded).Count == 0 && File.Exists(Path.Combine(p.WindowsDir, "artisan")))
+                        info(T.StartNoService(p.Name));
                     return;
                 }
             }
@@ -81,22 +87,51 @@ public class PortKeeper
             try
             {
                 ports = ComposePorts.Parse(text);
+                guarded = ComposePorts.Guarded(text);
+                hosts = ComposePorts.Hosts(text);
             }
             catch (JsonException) { return; }
         }
     }
 
-    static string ReadScript(ComposeSet set) => "cd " + Shell.Quote(set.Dir) + " && env " + string.Concat(set.Env.Select(e => Shell.Quote(e.Key + "=" + e.Value) + " ")) +
+    internal static string ReadScript(ComposeSet set) => "cd " + Shell.Quote(set.Dir) + " && env " + string.Concat(set.Env.Select(e => Shell.Quote(e.Key + "=" + e.Value) + " ")) +
         "docker " + string.Join(" ", set.Command.Select(Shell.Quote)) + " --profile '*' config --format json";
 
-    /// <summary>File tambahan untuk kumpulan file compose ini, atau null jika tidak ada port yang dialihkan.</summary>
-    public PortFile FileFor(ProjectConfig p, ComposeSet set)
+    /// <summary>File tambahan untuk kumpulan file compose ini, atau null jika tidak ada yang perlu diganti.</summary>
+    /// <param name="creating">Perintahnya membuat container. Hanya itu yang perlu alamat laptop ini dan penjaga perintah start, dan daftar layanannya baru saja dibaca Prepare.
+    /// Untuk perintah lain daftarnya bisa sudah lama, dan docker menolak file tambahan yang menyebut layanan yang sudah dihapus.</param>
+    public PortFile FileFor(ProjectConfig p, ComposeSet set, bool creating = false)
     {
-        if (p == null || p.FixedPorts || set == null)
+        if (p == null || set == null)
             return null;
         var id = string.Join(":", set.Files);
         var known = p.PortSets.FirstOrDefault(s => s.Files == id);
-        return known == null || known.Override.Length == 0 ? null : new PortFile("/home/" + config.User + "/.vmcontrol/port/" + Hash(p.VmDir + "\n" + id).Substring(0, 16) + ".yaml", known.Override);
+        var text = known == null || p.FixedPorts ? "" : known.Override;
+        bool guard = false;
+        if (creating && known != null && known.Key == set.Key)
+        {
+            if (p.SkipMigrate || p.SkipInstall)
+            {
+                var plain = text;
+                text = StartGuard.AddTo(text, known.Guarded ?? new(), config.User, p.SkipMigrate, p.SkipInstall, path => ReadProjectFile(p, path));
+                guard = text != plain;
+            }
+            if (known.Hosts?.Count > 0)
+                text = ComposePorts.AddHosts(text, known.Hosts);
+        }
+        return text.Length == 0 ? null : new PortFile("/home/" + config.User + "/.vmcontrol/port/" + Hash(p.VmDir + "\n" + id).Substring(0, 16) + ".yaml", text, guard ? StartGuard.Script(config.User) : "");
+    }
+
+    /// <summary>File di VM, dibaca dari pasangannya di Windows. "" jika di luar proyek atau tidak terbaca.</summary>
+    static string ReadProjectFile(ProjectConfig p, string vmPath)
+    {
+        if (!vmPath.StartsWith(p.VmDir + "/", StringComparison.Ordinal))
+            return "";
+        try
+        {
+            return File.ReadAllText(Path.Combine(p.WindowsDir, vmPath.Substring(p.VmDir.Length + 1)));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException) { return ""; }
     }
 
     /// <summary>Port milik proyek yang belum pernah dibaca diambil dari container-nya, supaya proyek lain tidak merebutnya saat proyek itu dimatikan.</summary>

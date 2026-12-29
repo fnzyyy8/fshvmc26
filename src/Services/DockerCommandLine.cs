@@ -27,6 +27,8 @@ public class DockerCommandLine
     public List<string> EnvNames = new List<string>();
 
     readonly List<string> args;
+    /// <summary>Path Windows bisa ditulis /c/folder.</summary>
+    readonly bool gitBash;
     /// <summary>Argumen yang berisi path: nomor argumen dan cara menerjemahkannya.</summary>
     readonly Dictionary<int, Func<Func<string, string>, string>> edits = new Dictionary<int, Func<Func<string, string>, string>>();
 
@@ -46,11 +48,15 @@ public class DockerCommandLine
     static readonly HashSet<string> Writing = Set("up down stop start restart kill run exec cp save export");
     static readonly string[] Remote = { "https://", "http://", "git://", "ssh://", "oci://", "git@", "github.com/" };
 
-    DockerCommandLine(IReadOnlyList<string> args) { this.args = args.ToList(); }
-
-    public static DockerCommandLine Parse(IReadOnlyList<string> args)
+    DockerCommandLine(IReadOnlyList<string> args, bool gitBash)
     {
-        var c = new DockerCommandLine(args);
+        this.args = args.ToList();
+        this.gitBash = gitBash;
+    }
+
+    public static DockerCommandLine Parse(IReadOnlyList<string> args, bool gitBash = false)
+    {
+        var c = new DockerCommandLine(args, gitBash);
         c.Read();
         return c;
     }
@@ -61,6 +67,8 @@ public class DockerCommandLine
 
     bool Leaves(string command, int from) => command == "start" || command == "restart" ||
         (command == "up" || command == "run") && args.Skip(from).Any(a => a == "--detach" || a == "--wait" || Regex.IsMatch(a, "^-[a-zA-Z]*d[a-zA-Z]*\\z"));
+
+    string Windows(string typed) => gitBash ? TerminalInput.Drive(typed) : typed;
 
     string At(int i) => i < args.Count ? args[i] : "";
 
@@ -123,7 +131,7 @@ public class DockerCommandLine
         i = Options(i, ComposeValues.Contains, (o, v, at) =>
         {
             if (o == "-f" || o == "--file")
-                ComposeFiles.Add(v.Text);
+                ComposeFiles.Add(Windows(v.Text));
             if (o == "-f" || o == "--file" || o == "--env-file" || o == "--project-directory")
                 Local(at, v);
         });
@@ -205,13 +213,13 @@ public class DockerCommandLine
         if (v.Text.Length == 0 || v.Text == "-" || Remote.Any(r => v.Text.StartsWith(r, StringComparison.OrdinalIgnoreCase)))
             return;
         NeedsProject = true;
-        edits[at] = toVm => v.Prefix + toVm(v.Text);
+        edits[at] = toVm => v.Prefix + toVm(Windows(v.Text));
     }
 
     /// <summary>Path di Windows yang akan ditulis. Docker menulisnya di VM, lalu sinkronisasi membawanya ke Windows.</summary>
     void Output(int at, Value v)
     {
-        Outputs.Add(v.Text);
+        Outputs.Add(Windows(v.Text));
         Local(at, v);
     }
 
@@ -221,7 +229,7 @@ public class DockerCommandLine
         int end = v.Text.IndexOf(':', IsDrive(v.Text) ? 2 : 0);
         if (end < 0)
             return;
-        var source = v.Text.Substring(0, end);
+        var source = Windows(v.Text.Substring(0, end));
         if (!IsLocal(source))
             return;
         NeedsProject = true;
@@ -234,11 +242,11 @@ public class DockerCommandLine
     void Fields(int at, Value v, bool local, params string[] keys)
     {
         var fields = v.Text.Split(',');
-        Func<string, bool> path = f => keys.Any(k => f.StartsWith(k + "=")) && IsLocal(f.Substring(f.IndexOf('=') + 1));
+        Func<string, bool> path = f => keys.Any(k => f.StartsWith(k + "=")) && IsLocal(Windows(f.Substring(f.IndexOf('=') + 1)));
         if (!local || !fields.Any(path))
             return;
         NeedsProject = true;
-        edits[at] = toVm => v.Prefix + string.Join(",", fields.Select(f => path(f) ? f.Substring(0, f.IndexOf('=') + 1) + toVm(f.Substring(f.IndexOf('=') + 1)) : f));
+        edits[at] = toVm => v.Prefix + string.Join(",", fields.Select(f => path(f) ? f.Substring(0, f.IndexOf('=') + 1) + toVm(Windows(f.Substring(f.IndexOf('=') + 1))) : f));
     }
 
     /// <summary>Nilai opsi, dan bagian argumen di depannya jika ditulis menyatu, misalnya "--file=".</summary>

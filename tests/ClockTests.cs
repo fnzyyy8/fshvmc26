@@ -82,11 +82,13 @@ static partial class Tests
         await Task.Delay(60000);
         NtResumeProcess(qemu.Handle);
         double asleep = await behind();
-        Ok(asleep > 5, "setelah dibekukan 60 detik jam VM tertinggal " + asleep.ToString("0.00") + " dtk");
-        for (int i = 0; i < 5 && logged.Count == 0; i++)
+        // Dengan WHPX, jam VM mengikuti jam Windows walaupun QEMU dibekukan.
+        bool fast = Acceleration.Available();
+        Ok(fast ? Math.Abs(asleep) < 2 : asleep > 5, "setelah dibekukan 60 detik jam VM tertinggal " + asleep.ToString("0.00") + " dtk" + (fast ? " (WHPX)" : ""));
+        for (int i = 0; i < (fast ? 1 : 5) && logged.Count == 0; i++)
             await clock.Ready();
         double after = await behind();
-        Ok(Math.Abs(after) < 2 && logged.Count == 1, "jam VM dibetulkan, selisihnya " + after.ToString("0.00") + " dtk");
+        Ok(Math.Abs(after) < 2 && logged.Count == (fast ? 0 : 1), "jam VM cocok setelahnya, selisihnya " + after.ToString("0.00") + " dtk");
         await ssh.Run("date -s '-5 hours'", 15, true);
         var fresh = new VmClock((script, root) => ssh.Run(script, 15, root), Console.WriteLine);
         await fresh.Ready();
