@@ -227,6 +227,10 @@ static partial class Tests
             Ok(r.Code == 7 && r.Out == "baru", "simpanan terakhir ikut, dan kode keluar diteruskan: " + r.Code + " " + r.Out);
             r = await vmc(dir, "tidak-ada-program");
             Ok(r.Code is 126 or 127, "program yang tidak ada: kode dari docker: " + r.Code + " " + r.Err);
+            r = await vmc(dir, "-e", "UJI=a b'c", "-e", @"LETAK=" + sub, "sh", "-c", "echo \"$UJI|$LETAK|$1\"", "x", "--file=" + Path.Combine(dir, "src", "a.sh"));
+            Ok(r.Out == "a b'c|/app/Src|--file=/app/Src/a.sh", "variabel dan path absolut di container: " + r.Out + " " + r.Err);
+            r = await RunGitBash(exe, config, sub, "vmc ls /etc/hostname \"$PWD/a.sh\" && vmc docker compose exec -T app ls /etc/hostname");
+            Ok(r.Code == 0 && r.Out == "/app/Src/a.sh\n/etc/hostname\n/etc/hostname", "Git Bash: path Linux dan path proyek: " + r.Out + " " + r.Err);
             r = await vmc(dir, "-s", "db", "sh", "-c", "pwd; ls /app");
             Ok(r.Code != 0 && r.Out == "/" && app.Get(a => a.Config.Projects.Single().Services.Count) == 0, "-s: layanan lain, sekali saja: " + r.Out);
             r = await vmc(dir, "-s", "salah", "ls");
@@ -247,6 +251,8 @@ static partial class Tests
             r = await vmc(sub, "sh", "-c", "pwd; echo isi > dari-sementara.txt; exit 7");
             Ok(r is { Code: 7, Out: "/kerja/Src" } && r.Err.StartsWith("[VM Control]") && r.Err.Contains("temporary container") && !r.Err.Contains('\n'), "container mati: berjalan di container sementara, dan kode keluar diteruskan: " + r.Code + " " + r.Out + " " + r.Err);
             Ok(File.Exists(Path.Combine(sub, "dari-sementara.txt")), "file buatannya muncul di Windows");
+            r = await vmc(sub, "-e", "UJI=satu dua", "sh", "-c", "echo \"$UJI|$1\"", "x", Path.Combine(sub, "a.sh"));
+            Ok(r.Out == "satu dua|/kerja/Src/a.sh", "variabel dan path absolut di container sementara: " + r.Out + " " + r.Err);
             r = await vmc(sub, "-s", "app", "sh", "-c", "pwd; ls /app");
             Ok(r.Code == 0 && r.Out.StartsWith("/app/Src") && !r.Out.Contains("skrip-start"), "skrip start tidak dijalankan: " + r.Out + " " + r.Err);
             Ok(await containers("") == "" && await containers("-a") == old, "container proyek tidak dinyalakan, dan yang sementara dihapus");
@@ -305,6 +311,8 @@ static partial class Tests
         File.WriteAllText(Path.Combine(dir, "src", "a.txt"), "dua");
         r = await vmc(Path.Combine(dir, "src"), ["cat", @".\a.txt"]);
         Ok(r is { Code: 0, Out: "dua", Err: "" }, "perubahan di Windows langsung terbaca, tanpa pesan tambahan: " + r.Out + " " + r.Err);
+        r = await vmc(dir, ["-e", "UJI=satu dua", "sh", "-c", "echo \"$UJI\"; cat \"$1\"", "x", Path.Combine(dir, "src", "a.txt")]);
+        Ok(r.Out == "satu dua\ndua", "variabel dan path absolut langsung di VM: " + r.Out + " " + r.Err);
         r = await vmc(dir, ["sh", "-c", "exit 7"]);
         Ok(r.Code == 7, "kode keluar diteruskan: " + r.Code);
         r = await vmc(dir, ["tidak-ada-program"]);

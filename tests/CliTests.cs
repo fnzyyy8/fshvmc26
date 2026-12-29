@@ -16,6 +16,7 @@ static partial class Tests
         Finder();
         CommandLine();
         Environments();
+        TerminalInputs();
         SyncRules();
         await Host();
         await SlowVm();
@@ -26,6 +27,7 @@ static partial class Tests
         await Releasing();
         await DockerProgram();
         await VmcProgram();
+        await GitBashProgram();
     }
 
     static string TempDir()

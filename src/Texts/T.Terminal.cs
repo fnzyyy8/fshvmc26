@@ -10,6 +10,8 @@ public static partial class T
     public static string AskKnownFolder(string folder) => Lang.Text([folder]);
     public static string KnownFolder(string folder) => Lang.Text([folder]);
     public static string VmcOption(string option) => Lang.Text([option]);
+    public static string VmcNoVariable(string name) => Lang.Text([name]);
+    public static string VmcVariables(string names) => Lang.Text([names]);
     public static string VmcBadPackage(string name) => Lang.Text([name]);
     public static string VmcInstallWhat => Lang.Text();
     public static string VmcInstalling(string names) => Lang.Text([names]);

@@ -119,6 +119,7 @@ public class CliInstaller
         else
             Remove("docker");
         Replace("vmc", content);
+        File.WriteAllText(Path.Combine(binDir, "vmc"), TerminalInput.GitBashScript);
         File.WriteAllText(Path.Combine(binDir, "app.path"), Environment.ProcessPath);
     }
 

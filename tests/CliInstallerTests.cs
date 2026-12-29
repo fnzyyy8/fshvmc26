@@ -63,13 +63,14 @@ static partial class Tests
             Func<bool> clean = () =>
             {
                 cli.Update();
-                return Directory.GetFiles(bin).Length == 2;
+                return Directory.GetFiles(bin).Length == 3;
             };
             // Windows bisa memegang salinannya lebih dari 5 detik.
             Ok(await Eventually(clean) || await Eventually(clean) || await Eventually(clean), "sisa docker.exe lama dibersihkan: " + string.Join(", ", Directory.GetFiles(bin).Select(Path.GetFileName)));
 
             var docker = Path.Combine(bin, "docker.exe");
             Ok(!cli.Docker && !File.Exists(docker) && cli.FindOther() == null, "hanya vmc.exe yang dipasang, docker tanpa vmc tidak");
+            Ok(File.ReadAllText(Path.Combine(bin, "vmc")) == TerminalInput.GitBashScript && !TerminalInput.GitBashScript.Contains('\r'), "skrip vmc untuk Git Bash dipasang");
             cli.Docker = true;
             content = Encoding.ASCII.GetBytes("empat");
             cli.Update();

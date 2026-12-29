@@ -646,6 +646,8 @@
   "VmcWhichService": "Perintah vmc di proyek {0} dijalankan di layanan mana? Jawabannya diingat.",
   "VmcNotChosen": "Tidak ada yang dijalankan. Ulangi perintahnya, lalu pilih salah satu nomor.",
   "VmcChosen": "Perintah vmc di proyek {0} sekarang dijalankan di layanan {1}.",
+  "VmcNoVariable": "Variabel {0} tidak ada di terminal ini. Isi dulu, atau jalankan dengan nilainya: vmc -e {0}=nilai perintah",
+  "VmcVariables": "Variabel dari terminal ini ikut dipakai: {0}.",
   "VmcBadPackage": "{0} bukan nama paket yang benar. Pakai misalnya: vmc install php node",
   "VmcInstallWhat": "Pilih yang ingin dipasang: php (Composer), node (npm), java (Maven), python (pip), go. Nama paket Ubuntu lain juga bisa. Contoh: vmc install php node",
   "VmcInstalling": "Terminal: memasang {0} di VM.",

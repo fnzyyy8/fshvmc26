@@ -47,10 +47,11 @@ public static class TemporaryRun
         "done; exit 0";
 
     /// <param name="inside">Folder kerja di container, atau null untuk bawaan image.</param>
-    public static List<string> Arguments(string service, string inside, string name, bool tty, IEnumerable<string> command) =>
+    /// <param name="env">Variabel sebagai NAMA=nilai.</param>
+    public static List<string> Arguments(string service, string inside, string name, bool tty, IEnumerable<string> command, IEnumerable<string> env = null) =>
         // "env" menggantikan skrip start milik image, dan menjalankan programnya apa adanya.
         new[] { "compose", "--progress", "quiet", "run", "--rm", "--no-deps", "--pull", "never", "--name", name, "--label", Label + "=1", "--entrypoint", "env" }
-            .Concat(tty ? [] : ["-T"]).Concat(inside == null ? [] : ["-w", inside]).Append(service).Concat(command).ToList();
+            .Concat(tty ? [] : ["-T"]).Concat(inside == null ? [] : ["-w", inside]).Concat((env ?? []).SelectMany(v => new[] { "-e", v })).Append(service).Concat(command).ToList();
 
     /// <summary>File compose tambahan: tanpa init, Ctrl+C tidak menghentikan program yang menjadi proses pertama container.</summary>
     public static string Override(string json, string service) =>

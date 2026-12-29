@@ -646,6 +646,8 @@
   "VmcWhichService": "Which service should vmc commands in project {0} run in? The answer is remembered.",
   "VmcNotChosen": "Nothing was run. Run the command again, then choose a number.",
   "VmcChosen": "vmc commands in project {0} now run in service {1}.",
+  "VmcNoVariable": "Variable {0} is not set in this terminal. Set it first, or run with its value: vmc -e {0}=value command",
+  "VmcVariables": "Variables from this terminal are used: {0}.",
   "VmcBadPackage": "{0} is not a valid package name. Use, for example: vmc install php node",
   "VmcInstallWhat": "Choose what to install: php (Composer), node (npm), java (Maven), python (pip), go. Other Ubuntu package names work too. Example: vmc install php node",
   "VmcInstalling": "Terminal: installing {0} in the VM.",

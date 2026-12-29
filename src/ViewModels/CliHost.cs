@@ -189,15 +189,26 @@ public class CliHost : IDisposable
         if (args.Length > 0 && args[0] == "git")
             throw new InvalidOperationException(T.VmcGit);
         string asked = null;
-        if (args.Length > 0 && args[0].StartsWith('-'))
+        var env = new List<string>();
+        while (args.Length > 0 && args[0].StartsWith('-'))
         {
-            if (args[0] is not ("-s" or "--service") || args.Length < 2)
+            if (args[0] is not ("-s" or "--service" or "-e" or "--env") || args.Length < 2)
                 throw new InvalidOperationException(T.VmcOption(args[0]));
-            asked = args[1];
+            if (args[0] is "-e" or "--env")
+                env.Add(TerminalInput.Variable(args[1], q.Env));
+            else
+                asked = args[1];
             args = args.Skip(2).ToArray();
         }
-        if (asked == null && args.Length == 0)
-            throw new InvalidOperationException(T.VmcOption("-s"));
+        if (args.Length == 0 && (asked == null || env.Count > 0))
+            throw new InvalidOperationException(T.VmcOption(env.Count > 0 ? "-e" : "-s"));
+        if (args.Length > 0)
+        {
+            var known = TerminalInput.Variables(match.Project, q.Cwd, q.Env, env);
+            if (known.Count > 0)
+                info(T.VmcVariables(string.Join(", ", known.Select(v => v.Substring(0, v.IndexOf('='))))));
+            env.InsertRange(0, known);
+        }
         bool compose = ProjectFinder.HasCompose(match.Project, q.Cwd);
         using (app.BeginCommand(false))
         {
@@ -209,24 +220,24 @@ public class CliHost : IDisposable
                 throw new InvalidOperationException(T.DockerNotAnswering);
             var near = ServicePicker.Near(ServicePicker.Parse(r.Out), match.Project, match.VmPath, asked != null);
             if (near.Count > 0)
-                await InContainer(q, args, asked, match, near, inbox, send, info, ct);
+                await InContainer(q, args, env, asked, match, near, inbox, send, info, ct);
             else if (compose || asked != null)
-                await InTemporary(q, args, asked, match, T.VmcNoContainer(match.Project.Name), inbox, send, info, ct);
+                await InTemporary(q, args, env, asked, match, T.VmcNoContainer(match.Project.Name), inbox, send, info, ct);
             else
-                await InVm(q, args, match, inbox, send, info, ct);
+                await InVm(q, args, env, match, inbox, send, info, ct);
         }
     }
 
-    async Task InContainer(CliMessage q, string[] args, string asked, ProjectMatch match, List<ServiceContainer> near, Channel<CliMessage> inbox, Func<CliMessage, Task> send, Action<string> info, CancellationToken ct)
+    async Task InContainer(CliMessage q, string[] args, List<string> env, string asked, ProjectMatch match, List<ServiceContainer> near, Channel<CliMessage> inbox, Func<CliMessage, Task> send, Action<string> info, CancellationToken ct)
     {
         var p = match.Project;
-        var service = asked ?? await Service(near, p, match.VmPath, args[0], q.CanAsk, inbox, send, ct);
+        var service = asked ?? await Service(near, p, match.VmPath, args.Length > 0 ? TerminalInput.Program(args[0]) : "", q.CanAsk, inbox, send, ct);
         var all = near.Where(c => c.Service == service).ToList();
         if (service == null || all.Count == 0 || args.Length > 0 && !all.Any(c => c.Running))
         {
             if (all.Any(c => c.State == "restarting"))
                 throw new InvalidOperationException(Stopped(all));
-            await InTemporary(q, args, service, match, asked != null && all.Count == 0 ? T.VmcNoService(asked, string.Join(", ", near.Select(c => c.Service).Distinct())) : Stopped(all.Count > 0 ? all : near), inbox, send, info, ct);
+            await InTemporary(q, args, env, service, match, asked != null && all.Count == 0 ? T.VmcNoService(asked, string.Join(", ", near.Select(c => c.Service).Distinct())) : Stopped(all.Count > 0 ? all : near), inbox, send, info, ct);
             return;
         }
         if (args.Length == 0)
@@ -239,12 +250,13 @@ public class CliHost : IDisposable
         var target = all.First(c => c.Running);
         await Flush(p, info, ct);
         var inside = target.Inside(match.VmPath);
+        Func<string, string> typed = a => TerminalInput.Argument(a, p, target.Inside, TerminalInput.FromGitBash(q.Env));
         var plan = new CliPlan
         {
             VmPath = p.VmDir,
             Folders = [match.VmPath], // folder kosong tidak disinkronkan, jadi bisa belum ada di VM
             Env = new Dictionary<string, string>(),
-            Args = new[] { "exec", "-i" }.Concat(q.Tty ? ["-t"] : []).Concat(inside == null ? [] : ["-w", inside]).Append(target.Name).Concat(args.Select(ServicePicker.Argument)).ToList()
+            Args = new[] { "exec", "-i" }.Concat(q.Tty ? ["-t"] : []).Concat(inside == null ? [] : ["-w", inside]).Concat(env.SelectMany(v => new[] { "-e", typed(v) })).Append(target.Name).Concat(args.Select(typed)).ToList()
         };
         int code = await Execute(plan, q.Tty, inbox, send, ct);
         await FetchFiles(p, info, ct);
@@ -254,7 +266,7 @@ public class CliHost : IDisposable
     /// <summary>Container layanannya mati atau belum ada. Container proyek dan layanan lain tidak dinyalakan.</summary>
     /// <param name="service">null jika belum dipilih.</param>
     /// <param name="unknown">Pesan jika file compose-nya tidak ditemukan dari folder ini.</param>
-    async Task InTemporary(CliMessage q, string[] args, string service, ProjectMatch match, string unknown, Channel<CliMessage> inbox, Func<CliMessage, Task> send, Action<string> info, CancellationToken ct)
+    async Task InTemporary(CliMessage q, string[] args, List<string> env, string service, ProjectMatch match, string unknown, Channel<CliMessage> inbox, Func<CliMessage, Task> send, Action<string> info, CancellationToken ct)
     {
         var p = match.Project;
         await Flush(p, info, ct); // file compose dibaca di VM
@@ -281,7 +293,7 @@ public class CliHost : IDisposable
             service = chosen;
         var options = service != null ? [service] : TemporaryRun.Candidates(all, match.VmPath);
         var images = all.Where(s => options.Contains(s.Service)).Select(s => s.Name);
-        var found = (await app.Ssh.Run(TemporaryRun.Look(images, options.Count > 1 && !args[0].Contains('/') ? args[0] : null), 120, false, null, ct)).Out.Split('\n', StringSplitOptions.TrimEntries).ToHashSet();
+        var found = (await app.Ssh.Run(TemporaryRun.Look(images, options.Count > 1 && !TerminalInput.Program(args[0]).Contains('/') ? args[0] : null), 120, false, null, ct)).Out.Split('\n', StringSplitOptions.TrimEntries).ToHashSet();
         var having = options.Where(o => found.Contains("PUNYA " + all.First(s => s.Service == o).Name)).ToList();
         service ??= await Choose(having.Count > 0 ? having : options, p, folder, q.CanAsk, inbox, send, ct);
         var target = all.First(s => s.Service == service);
@@ -289,7 +301,8 @@ public class CliHost : IDisposable
             throw new InvalidOperationException(T.VmcNotBuilt(service));
 
         info(T.VmcTemporary(service));
-        plan.Args = TemporaryRun.Arguments(service, target.Inside(match.VmPath), name, q.Tty, args.Select(ServicePicker.Argument));
+        Func<string, string> typed = a => TerminalInput.Argument(a, p, target.Inside, TerminalInput.FromGitBash(q.Env));
+        plan.Args = TemporaryRun.Arguments(service, target.Inside(match.VmPath), name, q.Tty, args.Select(typed), env.Select(typed));
         plan.Attach(set, new PortFile("/home/" + app.Config.User + "/.vmcontrol/sementara/" + PortKeeper.Hash(string.Join(":", set.Files) + "\n" + service).Substring(0, 16) + ".yaml", TemporaryRun.Override(r.Out, service)));
         plan.Before += " && " + TemporaryRun.Cleanup(name);
         plan.Env["COMPOSE_IGNORE_ORPHANS"] = "1"; // peringatannya hanya berguna untuk "up"
@@ -367,18 +380,23 @@ public class CliHost : IDisposable
         await send(new CliMessage { Type = "done" });
     }
 
-    async Task InVm(CliMessage q, string[] args, ProjectMatch match, Channel<CliMessage> inbox, Func<CliMessage, Task> send, Action<string> info, CancellationToken ct)
+    async Task InVm(CliMessage q, string[] args, List<string> env, ProjectMatch match, Channel<CliMessage> inbox, Func<CliMessage, Task> send, Action<string> info, CancellationToken ct)
     {
         var p = match.Project;
         await Flush(p, info, ct);
         if (!p.TwoWay)
             info(T.VmcOneWay(p.Name));
+        Func<string, string> typed = a => TerminalInput.Argument(a, p, x => x, TerminalInput.FromGitBash(q.Env));
+        args = args.Select(typed).ToArray();
+        var variables = new Dictionary<string, string>();
+        foreach (var v in env.Select(typed))
+            variables[v.Substring(0, v.IndexOf('='))] = v.Substring(v.IndexOf('=') + 1);
         var plan = new CliPlan
         {
             OnVm = true,
             VmPath = match.VmPath,
-            Env = new Dictionary<string, string>(),
-            Args = args.Select(ServicePicker.Argument).ToList(),
+            Env = variables,
+            Args = args.ToList(),
             Before = ToolInstaller.Prepare(args[0], Lang.English(ToolInstaller.For(args[0]) is string tool ? T.VmcMissing(args[0], tool) : T.VmcMissingUnknown(args[0])))
         };
         int code;

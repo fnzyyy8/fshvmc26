@@ -26,7 +26,7 @@ public class CliPlan
 
     public static CliPlan Create(AppConfig config, IReadOnlyList<string> args, string cwd, IReadOnlyDictionary<string, string> windowsEnv)
     {
-        var c = new CliPlan { Command = DockerCommandLine.Parse(args), VmPath = "/home/" + config.User };
+        var c = new CliPlan { Command = DockerCommandLine.Parse(args, TerminalInput.FromGitBash(windowsEnv)), VmPath = "/home/" + config.User };
         if (!c.Command.NeedsProject)
         {
             c.Args = args.ToList();

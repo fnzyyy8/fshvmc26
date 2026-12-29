@@ -146,6 +146,9 @@ Setelah `up -d`, layanannya ditampilkan:
 - Jika container-nya mati atau belum ada, perintahnya berjalan di container sementara dari image proyek, lalu container itu dihapus. Skrip start dan layanan lain, termasuk database, tidak ikut jalan, dan portnya tidak terbuka di `localhost`. Image yang belum pernah dibuat perlu `vmc docker compose up -d` dulu.
 - Di container, perintahnya berjalan di folder yang sama dengan folder terminal, jika folder itu dipasang (`volumes:`). Selain itu, di folder kerja container.
 - Layanannya dipilih sendiri: yang berisi kode proyek dan punya programnya. Jika ada beberapa, Anda ditanya sekali. Pakai `vmc -s NAMA perintah` untuk sekali ini, atau `vmc -s NAMA` untuk seterusnya.
+- Variabel dari terminal Windows ikut dipakai jika namanya ada di file `.env*` proyek, atau `APP_ENV`, `NODE_ENV`, `CI`, dan `XDEBUG_MODE`. Terminal menampilkan namanya, tanpa nilainya. Yang nilainya sama dengan di `.env` tidak dikirim. Variabel lain dikirim dengan `vmc -e NAMA perintah` atau `vmc -e NAMA=nilai perintah`. `vmc docker` memakai aturan Docker.
+- Path absolut Windows di dalam proyek, misalnya `C:\proyek\tests\a.php` atau `--file=C:\proyek\a.xml`, diterjemahkan ke path di container atau VM. Path di luar proyek, dan path proyek yang tidak dipasang ke container, dibiarkan.
+- Di Git Bash, path Linux seperti `/etc/hosts` diteruskan apa adanya. Ketik `vmc`, bukan `vmc.exe`.
 - Docker dipakai lewat `vmc docker`. Perintah `docker` tanpa `vmc` tidak tersedia, kecuali **Izinkan juga perintah docker tanpa vmc** dicentang, misalnya untuk ekstensi IDE yang memanggil `docker`.
 - Agar terbuka di `localhost`, aplikasi di container harus mendengarkan di `0.0.0.0`, bukan `127.0.0.1`, dan portnya ditulis di `ports:`.
 
@@ -342,6 +345,7 @@ Service utama:
 | `VmReader`, `VmWatcher`, `RecoveryStore` | Mengambil file dari VM, memantau perubahannya, dan menyimpan cadangan |
 | `ProjectFinder`, `DockerCommandLine`, `ComposeEnvironment` | Menerjemahkan folder, argumen, dan variabel perintah docker ke VM |
 | `ServicePicker` | Memilih container untuk perintah `vmc` |
+| `TerminalInput` | Path dan variabel dari terminal Windows untuk perintah `vmc` |
 | `CliInstaller` | Memasang `vmc.exe`, `docker.exe` jika dipilih, dan PATH pengguna |
 | `ToolInstaller` | `vmc install`: memasang alat di VM |
 | `Removal` | Yang dilepas saat aplikasi dicopot |
