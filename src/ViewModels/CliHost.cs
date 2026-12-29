@@ -181,6 +181,11 @@ public class CliHost : IDisposable
             await Ping(match.Project, send, info);
             return;
         }
+        if (args.Length == 1 && args[0] == "langs")
+        {
+            await ListLanguages(match, send, info, ct);
+            return;
+        }
         if (args.Length > 0 && args[0] == "install")
         {
             await Install(q, args.Skip(1).ToList(), inbox, send, info, ct);
@@ -378,6 +383,32 @@ public class CliHost : IDisposable
     {
         info(T.VmcPing(p.Name, p.WindowsDir, await Task.Run(() => app.Qemu.IsRunning) ? T.VmcPingOn : T.VmcPingOff));
         await send(new CliMessage { Type = "done" });
+    }
+
+    /// <summary>"vmc langs": bahasa di VM dan di container proyek yang sedang berjalan. Tidak menyalakan apa pun dan tidak menyalin file.</summary>
+    async Task ListLanguages(ProjectMatch match, Func<CliMessage, Task> send, Action<string> info, CancellationToken ct)
+    {
+        using (app.BeginCommand(false))
+        {
+            if (!SetupService.Needed(app.Config) && app.Power == PowerPhase.None && !await Task.Run(() => app.Qemu.IsRunning))
+                throw new InvalidOperationException(T.VmcLanguagesVmOff);
+            await app.EnsureVm(info, ct);
+            var vm = app.Ssh.Run(ToolInstaller.Paths + "\n" + LanguageCheck.Script, 180, false, null, ct);
+            var list = await app.Ssh.Run(ServicePicker.Script, 60, false, null, ct);
+            var running = !list.Ok ? [] : ServicePicker.Near(ServicePicker.Parse(list.Out), match.Project, match.VmPath).Where(c => c.Running).DistinctBy(c => c.Service).ToList();
+            var inside = running.Select(c => app.Ssh.Run("docker exec " + Shell.Quote(c.Name) + " sh -c " + Shell.Quote(LanguageCheck.Script), 180, false, null, ct)).ToList();
+            var r = await vm;
+            await Task.WhenAll(inside);
+            if (!r.Ok)
+                throw app.Ssh.Failure(T.VmcLanguagesFailed, r);
+            // Image tanpa sh tidak bisa diperiksa, jadi tidak ditampilkan seolah-olah kosong.
+            var all = running.Zip(inside, (c, t) => (c.Service, t.Result)).Where(x => x.Result.Ok).Select(x => (x.Service, LanguageCheck.Read(x.Result.Out))).Prepend(("VM", LanguageCheck.Read(r.Out))).ToList();
+            info(T.VmcLanguages(LanguageCheck.Table(all)));
+            var missing = LanguageCheck.Missing(all);
+            if (missing.Count > 0)
+                info(T.VmcLanguagesMissing(string.Join(", ", missing)));
+            await send(new CliMessage { Type = "done" });
+        }
     }
 
     async Task InVm(CliMessage q, string[] args, List<string> env, ProjectMatch match, Channel<CliMessage> inbox, Func<CliMessage, Task> send, Action<string> info, CancellationToken ct)

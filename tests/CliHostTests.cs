@@ -98,6 +98,8 @@ static partial class Tests
                 Ok(m.Type == "fail" && m.Text.Contains("not a valid package name"), "nama paket berbahaya ditolak: " + m.Text);
                 m = await Ask(pipe, Path.Combine(root, "lama"), 1, "exec", ["ls"]);
                 Ok(m.Type == "fail" && m.Text.StartsWith("The VM is off") && app.Power == PowerPhase.None, "vmc saat VM mati: ditolak, VM tidak dinyalakan: " + m.Text);
+                m = await Ask(pipe, Path.Combine(root, "lama"), 1, "exec", ["langs"]);
+                Ok(m.Type == "fail" && m.Text.Contains("languages cannot be checked") && app.Power == PowerPhase.None, "vmc langs saat VM mati: VM tidak dinyalakan: " + m.Text);
                 m = await Ask(pipe, Path.Combine(root, "lama"), 1, "exec", ["git", "status"]);
                 Ok(m.Type == "fail" && m.Text.Contains("Use git in Windows"), "vmc git diarahkan ke git di Windows: " + m.Text);
                 m = await Ask(pipe, Path.Combine(root, "lama"), 1, "exec", ["-x"]);

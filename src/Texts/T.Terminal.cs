@@ -12,6 +12,10 @@ public static partial class T
     public static string VmcOption(string option) => Lang.Text([option]);
     public static string VmcNoVariable(string name) => Lang.Text([name]);
     public static string VmcVariables(string names) => Lang.Text([names]);
+    public static string VmcLanguages(string table) => Lang.Text([table]);
+    public static string VmcLanguagesMissing(string names) => Lang.Text([names]);
+    public static string VmcLanguagesVmOff => Lang.Text();
+    public static string VmcLanguagesFailed => Lang.Text();
     public static string VmcBadPackage(string name) => Lang.Text([name]);
     public static string VmcInstallWhat => Lang.Text();
     public static string VmcInstalling(string names) => Lang.Text([names]);

@@ -94,6 +94,8 @@ vmc install php node
 
 Yang dikenal: `php` (dengan Composer), `node` (dengan npm), `java` (dengan Maven), `python` (dengan pip), `go`, `mysql`, `psql`, `redis-cli`, `pnpm`, dan `yarn`. Nama lain dianggap nama paket Ubuntu. Alat yang sudah ada tidak dipasang lagi. Node diambil dari nodejs.org dan dicocokkan dengan hash-nya; yang lain dari Ubuntu. VM hanya punya satu versi tiap alat. Proyek yang butuh versi lain menentukannya di `Dockerfile`. Begitu juga alat untuk proyek dengan file Compose, karena perintahnya berjalan di container.
 
+`vmc langs` menampilkan bahasa pemrograman yang ada di VM dan di container proyek yang sedang berjalan. Tiap program sungguh dijalankan untuk membaca versinya; `broken` berarti programnya ada tetapi gagal berjalan. Perintah ini tidak menyalakan VM atau container, dan tidak memeriksa program di Windows.
+
 **3. Buat proyek, tanpa Docker**
 
 ```powershell
@@ -347,6 +349,7 @@ Service utama:
 | `ServicePicker` | Memilih container untuk perintah `vmc` |
 | `TerminalInput` | Path dan variabel dari terminal Windows untuk perintah `vmc` |
 | `CliInstaller` | Memasang `vmc.exe`, `docker.exe` jika dipilih, dan PATH pengguna |
+| `LanguageCheck` | `vmc langs`: memeriksa bahasa pemrograman di VM dan container |
 | `ToolInstaller` | `vmc install`: memasang alat di VM |
 | `Removal` | Yang dilepas saat aplikasi dicopot |
 | `Farewell`, `LeftoverData` | Pilihan simpan atau hapus data setelah dicopot |

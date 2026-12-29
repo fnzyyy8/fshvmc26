@@ -75,11 +75,13 @@ public static class ToolInstaller
         return s.ToString();
     }
 
+    public const string Paths = "export PATH=\"$HOME/.local/bin:$HOME/.config/composer/vendor/bin:$HOME/go/bin:$PATH\"";
+
     /// <summary>
     /// Disiapkan sebelum perintah berjalan langsung di VM: program dari "npm install -g", "composer global require", dan "pip install" ikut ditemukan,
     /// dan alat yang belum ada dijelaskan cara memasangnya.
     /// </summary>
     public static string Prepare(string command, string missing) =>
-        "export PATH=\"$HOME/.local/bin:$HOME/.config/composer/vendor/bin:$HOME/go/bin:$PATH\" NPM_CONFIG_PREFIX=\"$HOME/.local\" PIP_BREAK_SYSTEM_PACKAGES=1" +
+        Paths + " NPM_CONFIG_PREFIX=\"$HOME/.local\" PIP_BREAK_SYSTEM_PACKAGES=1" +
         (command.Contains('/') ? "" : " && { command -v " + Shell.Quote(command) + " >/dev/null || { echo " + Shell.Quote("[VM Control] " + missing) + " >&2; exit 127; }; }");
 }

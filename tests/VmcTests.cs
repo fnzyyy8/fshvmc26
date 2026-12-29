@@ -86,6 +86,12 @@ static partial class Tests
         Ok(Throws(() => ToolInstaller.Script(["-y"])) && Throws(() => ToolInstaller.Script(["a b"])) && Throws(() => ToolInstaller.Script(["a\nb"])), "nama paket yang bisa menjadi opsi atau perintah ditolak");
         Ok(ToolInstaller.For("composer") == "php" && ToolInstaller.For("npx") == "node" && ToolInstaller.For("mvn") == "java" && ToolInstaller.For("jq") == null, "alat yang belum ada: nama untuk vmc install");
 
+        var here = LanguageCheck.Read("PHP\tOK\tPHP 8.3.6 (cli) (built: Jan 1 2026)\nGo\tOK\tgo version go1.22.2 linux/amd64\nJava\tRUSAK\terror 1.2\nrusak\n");
+        var there = LanguageCheck.Read("PHP\tOK\tPHP 8.4.1\r\n");
+        var languages = LanguageCheck.Table([("VM", here), ("app", there)]);
+        Ok(languages == "\n  LANGUAGE   VM       app\n  PHP        8.3.6    8.4.1\n  Java       broken   -\n  Go         1.22.2   -", "vmc langs: tabel: " + languages);
+        Ok(LanguageCheck.Missing([("VM", here), ("app", there)]) is var none && none.Contains("Rust") && !none.Contains("Java"), "vmc langs: yang tidak ditemukan");
+
         s = ToolInstaller.Script(["mysql", "psql", "redis-cli", "pnpm", "yarn"]);
         Ok(s.Contains("mysql-client") && s.Contains("postgresql-client") && s.Contains("redis-tools") && s.Contains("nodejs.org") && s.Contains("npm install -g") && !s.Contains("dpkg-query"), "nama program yang bukan nama paket dipetakan ke paket yang benar");
 
@@ -216,6 +222,8 @@ static partial class Tests
             extra = app.Get(a => a.Keeper.FileFor(a.Config.Projects.Single(), CliPlan.SetOf(a.Config.Projects.Single()), true)?.Path);
             r = await vmc(sub, "ping");
             Ok(r.Code == 0 && r.Err.Contains(name + "-vmc is registered in VM Control.") && r.Err.Contains("Folder: " + dir) && r.Err.EndsWith("VM: on"), "vmc ping: " + r.Err);
+            r = await vmc(sub, "langs");
+            Ok(r.Code == 0 && r.Err.Contains("LANGUAGE") && System.Text.RegularExpressions.Regex.IsMatch(r.Err, @"LANGUAGE +VM +app +db") && System.Text.RegularExpressions.Regex.IsMatch(r.Err, @"Perl +5\.\d+[.\d]* +- +-"), "vmc langs: VM dan container: " + r.Err);
             r = await vmc(dir, "init");
             Ok(r.Code == 0 && r.Err.Contains("is already registered") && app.Get(a => a.Config.Projects.Count) == 1, "vmc init kedua kali: " + r.Err);
             r = await vmc(sub, "pwd");
