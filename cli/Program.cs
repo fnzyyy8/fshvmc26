@@ -5,6 +5,7 @@ using System.Diagnostics;
 using System.IO;
 using System.IO.Pipes;
 using System.Reflection;
+using System.Security.Principal;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -131,10 +132,14 @@ static class Program
 
     static async Task<NamedPipeClientStream> Open(string name, int timeout)
     {
-        var pipe = new NamedPipeClientStream(".", name, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        var pipe = new NamedPipeClientStream(".", name, PipeDirection.InOut, PipeOptions.Asynchronous);
         try
         {
             await pipe.ConnectAsync(timeout);
+            using var me = WindowsIdentity.GetCurrent();
+            var owner = (SecurityIdentifier)pipe.GetAccessControl().GetOwner(typeof(SecurityIdentifier));
+            if (!CliProtocol.Trusted(owner, me.User, new WindowsPrincipal(me).IsInRole(WindowsBuiltInRole.Administrator)))
+                throw new UnauthorizedAccessException();
             return pipe;
         }
         catch

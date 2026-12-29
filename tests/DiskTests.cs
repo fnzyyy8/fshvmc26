@@ -64,14 +64,18 @@ static partial class Tests
     static async Task DiskSetting(AppState app, SettingsViewModel s)
     {
         s.Cpus = "2";
+        s.FreeBytes = _ => 100L << 30; // tidak bergantung pada ruang kosong komputer yang menjalankan tes
         File.WriteAllBytes(app.Qemu.Disk, Header(20));
         await s.Load();
-        Ok(s.DiskGb == "20" && s.DiskHint.StartsWith("20 sampai "), "ukuran disk sekarang tampil: " + s.DiskGb + " | " + s.DiskHint);
+        Ok(s.DiskGb == "20" && s.DiskHint.StartsWith("20 sampai 90,"), "ukuran disk sekarang tampil: " + s.DiskGb + " | " + s.DiskHint);
         s.SaveCapacityCommand.Execute(null);
         Ok(app.Config.DiskGb == 0, "disk yang tidak diubah tidak ikut disimpan");
         s.DiskGb = "10";
         s.SaveCapacityCommand.Execute(null);
         Ok(app.Config.DiskGb == 0 && app.StatusText.StartsWith("Disk harus 20 sampai "), "disk tidak bisa dikecilkan: " + app.StatusText);
+        s.DiskGb = "91";
+        s.SaveCapacityCommand.Execute(null);
+        Ok(app.Config.DiskGb == 0 && app.StatusText.StartsWith("Disk harus 20 sampai 90 "), "disk tidak bisa melebihi ruang kosong di Windows: " + app.StatusText);
         s.DiskGb = "21";
         s.SaveCapacityCommand.Execute(null);
         Ok(AppConfig.Load(app.Config.FilePath).DiskGb == 21, "ukuran disk baru tersimpan: " + app.StatusText);

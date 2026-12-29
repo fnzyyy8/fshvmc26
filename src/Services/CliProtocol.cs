@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Security.Cryptography;
+using System.Security.Principal;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -41,6 +42,14 @@ public static class CliProtocol
     /// <summary>Nama yang sama untuk file setelan yang sama. Juga menjadi nama pipe.</summary>
     public static string InstanceId(string configPath) =>
         "VMControl-" + BitConverter.ToString(SHA256.HashData(Encoding.UTF8.GetBytes(Path.GetFullPath(configPath).ToLowerInvariant())), 0, 8);
+
+    /// <summary>
+    /// Pipe itu dibuat akun ini. PipeOptions.CurrentUserOnly tidak cukup untuk terminal: pada akun admin, Windows mencatat grup Administrators sebagai pemilik,
+    /// sedangkan Git Bash mengubah pemilik di token programnya menjadi akunnya sendiri, jadi keduanya tidak pernah sama.
+    /// </summary>
+    /// <param name="admin">Program ini berjalan sebagai admin.</param>
+    public static bool Trusted(SecurityIdentifier pipeOwner, SecurityIdentifier user, bool admin) =>
+        pipeOwner != null && (pipeOwner == user || admin && pipeOwner.IsWellKnown(WellKnownSidType.BuiltinAdministratorsSid));
 
     /// <summary>Satu pesan adalah satu baris JSON.</summary>
     public static async Task Write(Stream s, CliMessage m, CancellationToken ct)

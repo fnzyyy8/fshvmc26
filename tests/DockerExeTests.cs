@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.IO;
 using System.IO.Pipes;
 using System.Linq;
+using System.Security.Principal;
 using System.Text;
 using System.Threading.Tasks;
 using VmControl;
@@ -112,6 +113,9 @@ static partial class Tests
 
     static async Task VmcProgram()
     {
+        var (me, other, admins) = (new SecurityIdentifier("S-1-5-21-1-2-3-1001"), new SecurityIdentifier("S-1-5-21-1-2-3-1002"), new SecurityIdentifier("S-1-5-32-544"));
+        Ok(CliProtocol.Trusted(me, me, false) && CliProtocol.Trusted(me, me, true) && CliProtocol.Trusted(admins, me, true), "pipe milik akun sendiri diterima, juga di akun admin");
+        Ok(!CliProtocol.Trusted(other, me, false) && !CliProtocol.Trusted(other, me, true) && !CliProtocol.Trusted(admins, me, false) && !CliProtocol.Trusted(null, me, true), "pipe milik akun lain ditolak");
         var root = TempDir();
         try
         {

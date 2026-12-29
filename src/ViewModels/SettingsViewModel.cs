@@ -63,6 +63,8 @@ public partial class SettingsViewModel : PageViewModel
     public string CpuHint => T.CpuRange(Environment.ProcessorCount);
     /// <summary>Disk hanya bisa dibesarkan. 0 jika ukurannya tidak terbaca.</summary>
     int MinDisk => app.Qemu.DiskGb();
+    /// <summary>Ruang kosong di drive tempat file itu. Diganti oleh tes.</summary>
+    public Func<string, long> FreeBytes = file => new DriveInfo(Path.GetPathRoot(file)).AvailableFreeSpace;
     /// <summary>Yang sudah dipakai file disknya, ditambah ruang kosong di Windows dikurangi 10 GB.</summary>
     int MaxDisk
     {
@@ -71,7 +73,7 @@ public partial class SettingsViewModel : PageViewModel
             try
             {
                 var file = new FileInfo(app.Qemu.Disk);
-                return Math.Max(MinDisk, (int)((file.Length + new DriveInfo(Path.GetPathRoot(file.FullName)).AvailableFreeSpace >> 30) - 10));
+                return Math.Max(MinDisk, (int)((file.Length + FreeBytes(file.FullName) >> 30) - 10));
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is ArgumentException) { return MinDisk; }
         }
